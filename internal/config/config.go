@@ -10,13 +10,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/robfig/cron/v3"
 	"gopkg.in/yaml.v3"
 
+	"macro-collector/internal/period"
 	"macro-collector/internal/transform"
 )
 
@@ -66,6 +69,9 @@ type Config struct {
 	Eurostat      NumericSource     `yaml:"eurostat"`
 	STOXX         NumericSource     `yaml:"stoxx"`
 	ZEW           NumericSource     `yaml:"zew"`
+	USTCurve      NumericSource     `yaml:"ust_curve"` // Treasury par yield curve: the morning brief
+	BoE           NumericSource     `yaml:"boe"`       // Bank of England gilt spot curve: the morning brief
+	Daily         Daily             `yaml:"daily"`     // the morning brief (daily/morning.md)
 	Manual        Manual            `yaml:"manual"`
 	Finanzagentur Finanzagentur     `yaml:"finanzagentur"`
 	Issuers       Issuers           `yaml:"issuers"`
@@ -139,6 +145,67 @@ type Export struct {
 	// the agent folders as instructions.md (§21.5); relative to the config
 	// file, default DefaultPromptsDir.
 	PromptsDir string `yaml:"prompts_dir"`
+	// Texts picks the paragraphs of official texts in the weekly files.
+	Texts Texts `yaml:"texts"`
+}
+
+// Texts configures the paragraph selection of official texts (speeches,
+// statements, Treasury documents): whole paragraphs only, never cut by
+// characters inside one.
+type Texts struct {
+	// PolicyKeywords are RE2 patterns (case-insensitive, whole words) of a
+	// section on monetary policy: matched in its heading or first paragraph.
+	PolicyKeywords []string `yaml:"policy_keywords"`
+	// SelectDocTypes are the document types picked by policy sections; the
+	// others show their opening paragraphs up to LeadChars.
+	SelectDocTypes []string `yaml:"select_doc_types"`
+	MaxSections    int      `yaml:"max_sections"`   // sections of a speech with headings
+	MaxParagraphs  int      `yaml:"max_paragraphs"` // paragraphs (or Q&A pairs) of a text without headings
+	MaxChars       int      `yaml:"max_chars"`      // backstop per document, applied at paragraph boundaries
+	LeadChars      int      `yaml:"lead_chars"`     // opening paragraphs of the other types
+
+	Policy *regexp.Regexp `yaml:"-"` // resolved PolicyKeywords
+}
+
+// DefaultTexts is export.texts when the config leaves it out or a field
+// empty.
+var DefaultTexts = Texts{
+	PolicyKeywords: []string{`monetary policy`, `policy rates?`, `interest rates?`, `inflation`, `outlook`, `tightening`, `easing`,
+		`rate (cuts?|hikes?|increases?|reductions?)`, `\bFOMC\b`, `federal funds`, `price stability`, `policy (path|stance)`, `deposit facility`},
+	SelectDocTypes: []string{"speech", "testimony", "ecb_speech", "ecb_interview"},
+	MaxSections:    5, MaxParagraphs: 8, MaxChars: 12000, LeadChars: 3000,
+}
+
+// resolve fills the defaults and compiles the keywords.
+func (t *Texts) resolve() error {
+	d := DefaultTexts
+	if len(t.PolicyKeywords) == 0 {
+		t.PolicyKeywords = d.PolicyKeywords
+	}
+	if t.SelectDocTypes == nil {
+		t.SelectDocTypes = d.SelectDocTypes
+	}
+	var errs []error
+	for _, f := range []struct {
+		name string
+		v    *int
+		def  int
+	}{{"max_sections", &t.MaxSections, d.MaxSections}, {"max_paragraphs", &t.MaxParagraphs, d.MaxParagraphs},
+		{"max_chars", &t.MaxChars, d.MaxChars}, {"lead_chars", &t.LeadChars, d.LeadChars}} {
+		switch {
+		case *f.v == 0:
+			*f.v = f.def
+		case *f.v < 0:
+			errs = append(errs, fmt.Errorf("export.texts.%s %d: want a positive number", f.name, *f.v))
+		}
+	}
+	if _, err := compileAny("export.texts.policy_keywords", t.PolicyKeywords); err != nil {
+		errs = append(errs, err)
+	} else {
+		// Whole words: "easing" must not match "increasing".
+		t.Policy = regexp.MustCompile(`(?i)\b(?:` + strings.Join(t.PolicyKeywords, `|`) + `)\b`)
+	}
+	return errors.Join(errs...)
 }
 
 // DefaultPromptsDir is export.prompts_dir when the config does not set it.
@@ -364,8 +431,13 @@ type CFTC struct {
 	Endpoint  string         `yaml:"endpoint"`
 	CheckCron string         `yaml:"check_cron"` // config timezone
 	Contracts []CFTCContract `yaml:"contracts"`
+	// DelayedReleases are the release days the CFTC schedule moves from the
+	// Friday for a federal holiday ("2026-11-16"), so that a report not yet
+	// out reads as awaited, not stale.
+	DelayedReleases []string `yaml:"delayed_releases"`
 
 	TagRegion map[string]string `yaml:"-"` // series tag → region id, filled by Load
+	Delayed   []time.Time       `yaml:"-"` // DelayedReleases parsed by validate
 }
 
 // CFTCContract is one COT contract, identified by its CFTC market code.
@@ -471,10 +543,36 @@ func load(path, dir, dataDir string) (*Config, error) {
 		c.TemplatesDir = filepath.Join(dir, c.TemplatesDir)
 	}
 	regionsErr := c.resolveRegions()
-	if err := errors.Join(regionsErr, c.validate(), c.validatePosts(dir), c.validateSentiment(), c.validateDelivery(), c.validateSite(), c.validateRegions(), c.validateDashboard(), c.validateForecast()); err != nil {
+	if err := errors.Join(regionsErr, c.validate(), c.validatePosts(dir), c.validateSentiment(), c.validateDelivery(), c.validateSite(), c.validateRegions(), c.validateDashboard(), c.validateForecast(), c.validateDaily()); err != nil {
 		return nil, fmt.Errorf("config validate %s: %w", path, err)
 	}
+	day, hour, minute, _ := WeekBoundary(c.Export.WeeklyCron) // checked by validate
+	period.SetEnd(day, hour, minute)
 	return &c, nil
+}
+
+// WeekBoundary is the export week boundary given by export.weekly_cron
+// (ТЗ §17.1): the cron must name one weekly time, "M H * * D", and the
+// export it fires closes the week ending at that time. A cron that fired
+// before the boundary would export the previous week again (W46 on
+// 2026-11-22 08:00 with the boundary at 16:00).
+func WeekBoundary(spec string) (day time.Weekday, hour, minute int, err error) {
+	f := strings.Fields(spec)
+	bad := fmt.Errorf("want one weekly time \"M H * * D\" (it is also the end of the export week), e.g. \"0 8 * * 0\" — Sunday 08:00")
+	if len(f) != 5 || f[2] != "*" || f[3] != "*" {
+		return 0, 0, 0, bad
+	}
+	num := func(s string, max int) (int, bool) {
+		n, err := strconv.Atoi(s)
+		return n, err == nil && n >= 0 && n <= max
+	}
+	m, ok1 := num(f[0], 59)
+	h, ok2 := num(f[1], 23)
+	d, ok3 := num(f[4], 7)
+	if !ok1 || !ok2 || !ok3 {
+		return 0, 0, 0, bad
+	}
+	return time.Weekday(d % 7), h, m, nil
 }
 
 // LogDir is where log files are written.
@@ -508,9 +606,14 @@ func (c *Config) validate() error {
 	}
 	if _, err := cron.ParseStandard(c.Export.WeeklyCron); err != nil {
 		errs = append(errs, fmt.Errorf("export.weekly_cron %q: %w", c.Export.WeeklyCron, err))
+	} else if _, _, _, err := WeekBoundary(c.Export.WeeklyCron); err != nil {
+		errs = append(errs, fmt.Errorf("export.weekly_cron %q: %w", c.Export.WeeklyCron, err))
 	}
 	if c.Export.MaxFileChars < 0 {
 		errs = append(errs, errors.New("export.max_file_chars must not be negative"))
+	}
+	if err := c.Export.Texts.resolve(); err != nil {
+		errs = append(errs, err)
 	}
 	loc, err := time.LoadLocation(c.Timezone)
 	if err != nil || c.Timezone == "" {
@@ -651,6 +754,15 @@ func (c *CFTC) validate(cfg *Config) error {
 		}
 		seen[k.Code] = true
 		errs = append(errs, cfg.checkAgent(where, k.Agent))
+	}
+	c.Delayed = nil
+	for i, d := range c.DelayedReleases {
+		t, err := time.Parse(time.DateOnly, d)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("cftc.delayed_releases[%d] %q: want YYYY-MM-DD", i, d))
+			continue
+		}
+		c.Delayed = append(c.Delayed, t)
 	}
 	return errors.Join(errs...)
 }

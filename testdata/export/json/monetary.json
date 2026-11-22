@@ -19,6 +19,23 @@
       "yahoo"
     ],
     "stale_series": [],
+    "price_dates": [
+      {
+        "source": "fred",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "yahoo",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "fred",
+        "freq": "w",
+        "date": "2026-10-17"
+      }
+    ],
     "title": "USA Monetary — 2026-W43"
   },
   "released": [
@@ -243,7 +260,7 @@
         "unit": "percent"
       },
       "z": {
-        "value": null,
+        "value": -7.737492174099806,
         "unit": "sigma"
       }
     },
@@ -375,7 +392,7 @@
         "unit": "percent"
       },
       "z": {
-        "value": null,
+        "value": -1.6626150502880992,
         "unit": "sigma"
       }
     },
@@ -408,7 +425,7 @@
         "unit": "percent"
       },
       "z": {
-        "value": null,
+        "value": 2.0436358676131925,
         "unit": "sigma"
       }
     }
@@ -454,7 +471,7 @@
         "unit": "pp"
       },
       "z": {
-        "value": null,
+        "value": 1.858938245827931,
         "unit": "sigma"
       }
     }
@@ -486,7 +503,7 @@
       },
       "average": null,
       "z": {
-        "value": null,
+        "value": 1.8036705008881748,
         "unit": "sigma"
       }
     },
@@ -656,7 +673,7 @@
       },
       "average": null,
       "z": {
-        "value": null,
+        "value": 1.51264949218841,
         "unit": "sigma"
       }
     },
@@ -686,7 +703,7 @@
       },
       "average": null,
       "z": {
-        "value": null,
+        "value": -1.1747844566038763,
         "unit": "sigma"
       }
     },
@@ -716,7 +733,7 @@
       },
       "average": null,
       "z": {
-        "value": null,
+        "value": 1.3975681284066253,
         "unit": "sigma"
       }
     },
@@ -961,6 +978,32 @@
       },
       "a6m": {
         "value": -0.5699522898509057,
+        "unit": "percent"
+      }
+    },
+    {
+      "id": "CUSR0000SACL1E",
+      "source": "fred",
+      "label": "Core goods CPI (товары без еды и энергии)",
+      "date": "2026-09-01",
+      "freq": "m",
+      "kind": "index",
+      "flags": [],
+      "quality": "official",
+      "yoy": {
+        "value": 3.0277560220825617,
+        "unit": "percent"
+      },
+      "mom": {
+        "value": -0.058370625677517385,
+        "unit": "percent"
+      },
+      "a3m": {
+        "value": 0.0760549694697854,
+        "unit": "percent"
+      },
+      "a6m": {
+        "value": 1.5103890664057706,
         "unit": "percent"
       }
     },
@@ -1303,6 +1346,7 @@
     }
   ],
   "credit": [],
+  "fed_compare": [],
   "fed_path": {
     "rows": [
       {
@@ -1544,7 +1588,13 @@
       },
       "yoy": {
         "value": null,
-        "unit": "percent"
+        "unit": "percent",
+        "missing": {
+          "reason": "no_history",
+          "transform": "yoy",
+          "period": "2026-09-01",
+          "text": "YoY: в базе ряд только с 2026-09-01 — базы для расчёта нет"
+        }
       }
     },
     {
@@ -1593,7 +1643,7 @@
         "unit": "ratio"
       },
       "z": {
-        "value": null,
+        "value": -1.1747844566038763,
         "unit": "sigma"
       }
     }
@@ -1606,8 +1656,13 @@
         "source": "fed",
         "author": "Governor Christopher J. Waller",
         "title": "Economic Outlook",
-        "excerpt": "Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. […]",
-        "url": "https://www.federalreserve.gov/newsevents/speech/waller20261021a.htm"
+        "excerpt": "Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal.",
+        "url": "https://www.federalreserve.gov/newsevents/speech/waller20261021a.htm",
+        "selection": "policy",
+        "paragraphs_total": 1,
+        "paragraphs_kept": 1,
+        "omitted_sections": [],
+        "no_policy": false
       },
       {
         "published": "2026-10-22",
@@ -1616,7 +1671,12 @@
         "author": "",
         "title": "Beige Book",
         "excerpt": "Overall Economic Activity\n\nEconomic activity was little changed in most Districts.",
-        "url": "https://www.federalreserve.gov/monetarypolicy/beigebook202611-summary.htm"
+        "url": "https://www.federalreserve.gov/monetarypolicy/beigebook202611-summary.htm",
+        "selection": "lead",
+        "paragraphs_total": 2,
+        "paragraphs_kept": 2,
+        "omitted_sections": [],
+        "no_policy": false
       }
     ],
     "held": null,
@@ -1627,6 +1687,7 @@
   },
   "missing": {
     "stale": [],
+    "manual": [],
     "failures": [
       {
         "key": "yahoo:DX-Y.NYB",

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/PuerkitoBio/goquery"
 
@@ -147,6 +148,40 @@ func (m *MeetingDocs) transcript(ctx context.Context, day time.Time) (model.Docu
 	return pressConference(u, b, modified, now)
 }
 
+// moderatorRunes bounds a moderator's turn: a name, "Thank you.", "Okay,
+// we'll go to Victoria for the last question."
+const moderatorRunes = 100
+
+// dropModerator removes the turns of the moderator (B6): a speaker other
+// than the first (the Chair) whose every turn is short and asks nothing,
+// like "MICHELLE SMITH. Colby.".
+func dropModerator(body string) string {
+	turns := strings.Split(body, "\n\n")
+	short := map[string]bool{} // speaker → all turns short so far
+	first := ""
+	for _, t := range turns {
+		m := speakerTurn.FindStringSubmatch(" " + t)
+		if m == nil {
+			continue
+		}
+		name := m[1]
+		if first == "" {
+			first = name
+		}
+		said := strings.TrimPrefix(t, name+". ")
+		ok, seen := short[name]
+		short[name] = (!seen || ok) && utf8.RuneCountInString(said) <= moderatorRunes && !strings.Contains(said, "?")
+	}
+	out := turns[:0]
+	for _, t := range turns {
+		if m := speakerTurn.FindStringSubmatch(" " + t); m != nil && m[1] != first && short[m[1]] {
+			continue
+		}
+		out = append(out, t)
+	}
+	return strings.Join(out, "\n\n")
+}
+
 // pressConference makes the transcript document. It is dated by the PDF's
 // Last-Modified (when it was posted), else by when it was fetched.
 func pressConference(u string, b []byte, modified, fetched time.Time) (model.Document, error) {
@@ -162,7 +197,7 @@ func pressConference(u string, b []byte, modified, fetched time.Time) (model.Doc
 	if published.IsZero() {
 		published = fetched
 	}
-	d := newDocument(u, DocPressConference, title, "", body, published.UTC())
+	d := newDocument(u, DocPressConference, title, "", dropModerator(body), published.UTC())
 	d.ExternalID = strings.TrimSuffix(d.ExternalID, ".pdf")
 	return d, nil
 }

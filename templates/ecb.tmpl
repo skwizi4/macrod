@@ -3,7 +3,8 @@
 region: {{.Header.Region}}
 agent: {{.Header.Agent}}
 iso_week: {{.Header.ISOWeek}}
-period: {{period .Header.Period}}
+{{if .Notice}}refreshed_in: {{.Notice.RefreshedIn}}
+{{end}}period: {{period .Header.Period}}
 generated_at: {{rfc3339 .Header.GeneratedAt}}
 kind: {{.Header.Kind}}
 decision: {{ecbTime .Decision.Published}}
@@ -39,14 +40,17 @@ previous: {{if .PreviousDecision}}{{ecbTime .PreviousDecision.Published}}{{else}
 {{end}}{{if .Statement}}{{if .PreviousStatement}}
 ## Заявление: изменения текста
 
-{{ecbDiffMarkdown .StatementDiff}}{{else}}
+{{if .StatementDiffFirstWeek}}{{ecbDiffBrief .StatementDiff}}
+Полный текст заявления с разметкой — в экспорте {{.StatementDiffFirstWeek}} (`archive/{{.StatementDiffFirstWeek}}/{{.Header.File}}`).
+{{else}}{{ecbDiffMarkdown .StatementDiff}}{{end}}{{else}}
 ## Заявление: текст
 
 {{.Statement.Body}}
 {{end}}{{end}}{{range .Documents}}
 ## Пресс-конференция: вопросы и ответы (опубликовано {{ecbTime .Published}})
 
-{{.Body}}
-{{if .URL}}
+{{if .FirstWeek}}Полный текст — в экспорте {{.FirstWeek}} (`archive/{{.FirstWeek}}/{{$.Header.File}}`); на этой неделе не изменился.
+{{else}}{{.Body}}
+{{end}}{{if .URL}}
 Ссылка: {{.URL}}
 {{end}}{{end}}{{end}}

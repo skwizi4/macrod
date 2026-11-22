@@ -103,6 +103,9 @@ func TestEuropeBondsGolden(t *testing.T) {
 		"| 2026-11-03 | Bobl 5 Y | DE000BU25075 | доразм. | 2.90% | 5.0 млрд € | 5.3 млрд € | 3.8 млрд € | 1.2 млрд € | 3.140% |",
 		"2026-11-11 11:30 Bund 30 years (DE000BU2D012)",
 		"| 2s10s Bund | 2026-11-06 | 29 б.п. |",
+		// bids short of the plan are flagged (EA9), others are not
+		"| 3.0 млрд € | 2.1 млрд € · недоподписан |",
+		"| 1.0 млрд € | 1.8 млрд € | 0.800 млрд € |",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("fiscal_bonds has no %q", want)

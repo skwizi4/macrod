@@ -11,17 +11,17 @@
 | Показатель | Дата | Уровень | Δ1w | Δ4w | z | Флаги |
 |---|---|---|---|---|---|---|
 {{range .Liquidity}}| {{if eq .ID "NET_LIQUIDITY"}}**{{.Label}}**{{else}}{{.Label}}{{end}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}
+{{end}}{{gapNotes .Liquidity}}
 ### 2.2 Фондирование
 | Показатель | Дата | Уровень | Δ1w (б.п.) | Флаги |
 |---|---|---|---|---|
 {{range .Funding}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{flags .Flags}} |
-{{end}}
+{{end}}{{gapNotes .Funding}}
 ### 2.3 Бюджет и долг
 | Показатель | Дата | Уровень | Изменение | Скольз. 12m | YoY¹ | Флаги |
 |---|---|---|---|---|---|---|
 {{range .Budget}}| {{.Label}} | {{obsDate .Date .Freq}} | {{levelCell .Kind .SAAR .Level}} | {{change .Kind .Change true}} | {{billions .Sum12M}} | {{pct1 .YoY}} | {{flags .Flags}} |
-{{end}}
+{{end}}{{gapNotes .Budget}}
 ¹ Для MTS и дефицита — скользящая 12-месячная сумма к такой же сумме годом раньше (YoY отдельного месяца искажают календарные сдвиги платежей); у дефицита плюс — дефицит вырос. Для квартальных рядов — к тому же кварталу год назад. SAAR — годовой темп с поправкой на сезонность (квартальный поток × 4).
 
 ### 2.4 Аукционы недели
@@ -29,7 +29,7 @@
 {{if .Coupons}}| Дата (ET) | Бумага | Объём | High yield | ≈tail (б.п.)¹ | BTC | Δ BTC² | Indirect | Δ² | Direct | Δ² | Dealers | Δ² |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 {{range .Coupons}}| {{couponWhen .}} | {{couponName .}} | {{billions .Amount}} | {{yield3 .HighYield}} | {{couponTail .}} | {{num2 .BTC}} | {{signed2 .BTCDev}} | {{pct1 .Indirect}} | {{ppUnit .IndirectDev}} | {{pct1 .Direct}} | {{ppUnit .DirectDev}} | {{pct1 .Dealers}} | {{ppUnit .DealersDev}} |
-{{end}}
+{{end}}{{gapNotes .Coupons}}
 ¹ Приближение: high yield минус CMT того же срока на закрытие дня аукциона (FRED). Настоящий tail считается к when-issued в 13:00, а WI-доходность бесплатно не публикуется. Для TIPS и FRN — `—`.
 ² Отклонение от среднего {{.AuctionWindow}} предыдущих аукционов того же срока.
 {{else}}Аукционов купонных бумаг за неделю не было.
@@ -38,7 +38,7 @@
 {{if .Bills}}| Срок | Аукционов | Объём | High rate (инвест.) | BTC | Δ BTC² |
 |---|---|---|---|---|---|
 {{range .Bills}}| {{.Name}} | {{.Count}} | {{billions .Amount}} | {{rate2 .HighRate}} | {{num2 .BTC}} | {{signed2 .BTCDev}} |
-{{end}}{{else}}Аукционов bills за неделю не было.
+{{end}}{{gapNotes .Bills}}{{else}}Аукционов bills за неделю не было.
 {{end}}
 ### 2.5 Предложение долга и байбэки
 {{template "supply" .Supply}}
@@ -46,12 +46,12 @@
 | Показатель | Дата | Уровень | Δ1w (б.п.) | Δ4w (б.п.) | z |
 |---|---|---|---|---|---|
 {{range .Curve}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} |
-{{end}}
+{{end}}{{gapNotes .Curve}}
 ## 3. Производные
 | Показатель | Значение | Δ1w | Δ4w | z |
 |---|---|---|---|---|
 {{range .Derived}}| {{.Label}} | {{level .Kind .Level}} | {{change .Kind .Change1W true}} | {{change .Kind .Change4W true}} | {{z .Z}} |
-{{end}}
+{{end}}{{gapNotes .Derived}}
 ## 4. Официальные тексты Treasury
 
 ### Quarterly Refunding
@@ -75,7 +75,7 @@
 {{if .Buybacks}}| Дата (ET) | Тип | Бумаги | Корзина | Предложено | Принято |
 |---|---|---|---|---|---|
 {{range .Buybacks}}| {{date .Date}} {{.StartTime}} | {{.Type}} | {{.Security}} | {{bucket .Bucket}} | {{billions .ParOffered}} | {{billions .ParAccepted}} |
-{{end}}{{else}}Байбэков за неделю не было.
+{{end}}{{gapNotes .Buybacks}}{{else}}Байбэков за неделю не было.
 {{end}}{{end}}
 
 {{- define "treasury_texts" -}}

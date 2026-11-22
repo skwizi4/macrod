@@ -108,6 +108,11 @@ func (t *Telegram) call(ctx context.Context, method string, body any) (json.RawM
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	return t.do(req, method)
+}
+
+// do sends req and decodes the Bot API answer.
+func (t *Telegram) do(req *http.Request, method string) (json.RawMessage, error) {
 	resp, err := t.HTTP.Do(req)
 	if err != nil {
 		// *url.Error carries the URL with the token: keep only the cause.

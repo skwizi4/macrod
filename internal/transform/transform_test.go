@@ -223,6 +223,18 @@ func TestMovingAverageDistance(t *testing.T) {
 	r := compute(t, Input{Freq: "d", Obs: o}, MA50, MA200)
 	want(t, r, MA50, 96.078431372549, 1e-9) // (50 / 25.5 − 1)·100
 	wantMissing(t, r, MA200)
+	// the level behind the distance: close / (1 + distance)
+	in := Input{Freq: "d", Obs: o}
+	if m := MovingAverage(in, 50); !m.OK || math.Abs(m.V-25.5) > 1e-9 || math.Abs(50/(1+r.Values[MA50].V/100)-m.V) > 1e-9 {
+		t.Errorf("MA50 level = %+v", m)
+	}
+	if m := MovingAverage(in, 200); m.OK {
+		t.Errorf("MA200 level with 50 observations = %+v", m)
+	}
+	in.AsOf = d.AddDate(0, 0, 9)
+	if m := MovingAverage(in, 10); !m.OK || m.V != 5.5 {
+		t.Errorf("MA10 level as of the 10th day = %+v", m)
+	}
 }
 
 func TestEdgeCases(t *testing.T) {
@@ -332,5 +344,51 @@ func TestZScoreShortHistory(t *testing.T) {
 	in.AsOf = obs[99].Date
 	if have, short := ZHistory(in); have != 100 || !short {
 		t.Errorf("ZHistory as of the 100th day = %d, %v", have, short)
+	}
+}
+
+// A missing base says which observation is absent: CPI without 2025-10
+// has no YoY for 2026-10 (no_base, 2025-10), but a MoM; a series that
+// starts later has no_history; a value that exists has no reason.
+func TestGapReasons(t *testing.T) {
+	var obs []model.Observation
+	for m := time.Date(2025, 8, 1, 0, 0, 0, 0, time.UTC); !m.After(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)); m = m.AddDate(0, 1, 0) {
+		if m.Equal(time.Date(2025, 10, 1, 0, 0, 0, 0, time.UTC)) {
+			continue
+		}
+		obs = append(obs, model.Observation{Date: m, Value: 100 + float64(m.Month())})
+	}
+	res, err := Compute(Input{Obs: obs, Freq: "m"}, []string{YoY, MoM, A3M, Avg3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	yoy := res.Values[YoY]
+	if yoy.OK || yoy.Why == nil || yoy.Why.Code != GapNoBase || !yoy.Why.Date.Equal(time.Date(2025, 10, 1, 0, 0, 0, 0, time.UTC)) ||
+		yoy.Why.Transform != YoY || yoy.Why.Freq != "m" {
+		t.Errorf("yoy over the hole = %+v %+v", yoy, yoy.Why)
+	}
+	for _, code := range []string{MoM, A3M, Avg3} {
+		if v := res.Values[code]; !v.OK || v.Why != nil {
+			t.Errorf("%s = %+v, want a value without a reason", code, v)
+		}
+	}
+	// 2026-11 has its base (2025-11): no reason.
+	obs = append(obs, model.Observation{Date: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), Value: 120})
+	res, _ = Compute(Input{Obs: obs, Freq: "m"}, []string{YoY})
+	if v := res.Values[YoY]; !v.OK || v.Why != nil {
+		t.Errorf("yoy past the hole = %+v", v)
+	}
+	// A series that starts after the base: no_history from its first month.
+	res, _ = Compute(Input{Obs: obs[2:4], Freq: "m"}, []string{Avg3, YoY})
+	if v := res.Values[Avg3]; v.OK || v.Why == nil || v.Why.Code != GapNoHistory {
+		t.Errorf("avg3 of a short series = %+v %+v", v, v.Why)
+	}
+	if v := res.Values[YoY]; v.Why == nil || v.Why.Code != GapNoHistory || !v.Why.Date.Equal(obs[2].Date) {
+		t.Errorf("yoy of a short series = %+v %+v", v, v.Why)
+	}
+	// A 3-month average across the hole names the missing month.
+	res, _ = Compute(Input{Obs: obs[:5], Freq: "m"}, []string{Avg3})
+	if v := res.Values[Avg3]; v.Why == nil || v.Why.Code != GapNoBase || !v.Why.Date.Equal(time.Date(2025, 10, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("avg3 across the hole = %+v %+v", v, v.Why)
 	}
 }

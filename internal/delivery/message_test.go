@@ -26,7 +26,7 @@ func TestTextLeavesOutJSON(t *testing.T) {
 	js := write("json/usa/monetary/current_week.json", `{"header":{}}`)
 	arch := write("archive/2026-W44/json/usa/monetary/current_week.json", `{}`)
 	got := Text(export.Exported{Kind: export.KindWeekly, Region: "usa", ISOWeek: "2026-W44", Files: []string{md, js, arch}}, "США", "")
-	if !strings.Contains(got, "Файлы (1):") || !strings.Contains(got, "monetary — current_week.md") || strings.Contains(got, ".json") {
+	if !strings.Contains(got, "Файлы (1):") || !strings.Contains(got, "monetary — current_week ") || strings.Contains(got, ".json") || strings.Contains(got, ".md") {
 		t.Errorf("message:\n%s", got)
 	}
 }

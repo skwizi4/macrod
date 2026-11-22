@@ -11,15 +11,15 @@ sources_failed: []
 
 # EU Micro — 2026-W46
 
-Компании: SAP (SAP.DE), Siemens (SIE.DE), Allianz (ALV.DE), Airbus (AIR.DE), Deutsche Telekom (DTE.DE), Siemens Energy (ENR.DE), Rheinmetall (RHM.DE), Mercedes-Benz (MBG.DE). Цены — Yahoo, закрытие Xetra. Даты отчётов — из финансовых календарей эмитентов: внесены вручную или прочитаны со страницы календаря («(автоматически)» в источнике; `оценка` — дата не подтверждена эмитентом). Реакция цены: отчёт до открытия — close дня отчёта к close предыдущей сессии; после закрытия — close следующей сессии к close дня отчёта; до close — «ждём close MM-DD». Δ кап. ≈ реакция цены × средневзвешенное число акций последнего года × close перед отчётом; без числа акций в структурированных данных — `—`. Квартальных структурированных данных у немецких эмитентов нет (ESAP — не раньше июля 2027): квартальные цифры, консенсус и сюрприз — см. EU News.
+Компании: SAP (SAP.DE), Siemens (SIE.DE), Allianz (ALV.DE), Airbus (AIR.DE), Deutsche Telekom (DTE.DE), Siemens Energy (ENR.DE), Rheinmetall (RHM.DE), Mercedes-Benz (MBG.DE). Цены — Yahoo, закрытие Xetra. Даты отчётов — из финансовых календарей эмитентов: внесены вручную или прочитаны со страницы календаря («(автоматически)» в источнике; `оценка` — дата не подтверждена эмитентом). Реакция цены: отчёт до открытия — close дня отчёта к close предыдущей сессии; после закрытия — close следующей сессии к close дня отчёта; до close — «ждём close MM-DD». Δ кап. ≈ реакция цены × средневзвешенное число акций последнего года × close перед отчётом; без числа акций в структурированных данных — `нет числа акций`. Квартальных структурированных данных у немецких эмитентов нет (ESAP — не раньше июля 2027): квартальные цифры — см. EU News. Консенсус и сюрприз не считаются (D11).
 
 ## 1. Отчёты за неделю
 
 | Компания | Отчёт | Период | Реакция цены | Δ кап. |
 |---|---|---|---|---|
-| Siemens | 2026-11-12, до открытия | Q4 FY2026 | +5.1% (11-12) | — |
-| Allianz | 2026-11-12, до открытия | Q3 2026 | +0.1% (11-12) | — |
-| Siemens Energy | 2026-11-11, до открытия | Q4 FY2026 | +0.5% (11-11) | — |
+| Siemens | 2026-11-12, до открытия | Q4 FY2026 | +5.1% (11-12) | нет числа акций |
+| Allianz | 2026-11-12, до открытия | Q3 2026 | +0.1% (11-12) | нет числа акций |
+| Siemens Energy | 2026-11-11, до открытия | Q4 FY2026 | +0.5% (11-11) | нет числа акций |
 
 ## 2. Ближайшие отчёты
 
@@ -71,7 +71,7 @@ sources_failed: []
 
 ## 5. Пресс-релизы недели
 
-Из релизов — только абзацы об outlook/guidance и цитаты руководства (до 1500 знаков на релиз), числа из текстов не извлекаются.
+Из релизов — только абзацы об outlook/guidance и цитаты руководства, целыми (до 1500 знаков на релиз), числа из текстов не извлекаются. Релизы без абзацев об outlook/guidance (заказы, поставки, рекорды) — строкой в «Ещё релизы».
 
 ### Siemens — 2026-11-09 — «Siemens to expand portfolio for semiconductor design and verification with the planned acquisition of Lauterbach»
 
@@ -81,17 +81,12 @@ sources_failed: []
 
 > Lauterbach and Siemens solutions are already used by numerous mutual customers. The increasing complexity of modern semiconductors and embedded software, driven by trends such as artificial intelligence, software-defined vehicles, Internet of Things (IoT), multi-core architectures, cybersecurity and functional safety, is leading to greater convergence between hardware and software development. On that basis, Siemens expects significant revenue synergies from the transaction.
 
-> “The increasing conver…
+[Опущено абзацев: не вошло в лимит целиком — 3.]
 
 Ссылка: https://press.siemens.com/global/en/pressrelease/siemens-expand-portfolio-semiconductor-design-and-verification-planned-acquisition
 
-### Airbus — 2026-11-11 — «The Cathay Group orders 14 additional Airbus aircraft»
-
-> “The A330 and A320 aircraft families have been serving the Cathay Group well, and we are pleased to be adding more of these state-of-the-art, fuel-efficient aircraft to our fleet,” said Cathay Chief Operations and Service Delivery Officer Alex McGowan. “This latest order for 14 additional A330-900s and A321neos enables us to further expand and upgrade our fleet, supporting not only our regional operations across Asia-Pacific, but also providing greater flexibility to operate longer flights, further strengthening connectivity at our home hub, Hong Kong.”
-
-> “This additional order from the Cathay Group, an experienced operator of the A330ceo and the A320 Family, is a strong endorsement of the value these aircraft bring in supporting the airline’s growth,” said Benoit de Saint-Exupery, Airbus EVP Sales of the Commercial Aircraft business. “Together the A330-900 and A321neo aircraft give the airline the flexibility to match capacity to demand, bringing versatility while benefiting from lower fuel burn and the efficiencies of a streamlined Airbus fleet. We are proud to support the Cathay Group through its exciting next stage of fleet renewal and growth.”
-
-Ссылка: https://www.airbus.com/en/newsroom/press-releases/2026-11-the-cathay-group-orders-14-additional-airbus-aircraft
+Ещё релизы:
+- Airbus — 2026-11-11 — The Cathay Group orders 14 additional Airbus aircraft — https://www.airbus.com/en/newsroom/press-releases/2026-11-the-cathay-group-orders-14-additional-airbus-aircraft
 
 Без открытой ленты релизов (не обходим защиту и скрипты): Allianz, Deutsche Telekom, Siemens Energy, Rheinmetall, Mercedes-Benz.
 

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -393,6 +394,7 @@ func TestLoadValidation(t *testing.T) {
 		{"bad derived transform", "transforms: [level, d] }", "transforms: [level, dd] }", `derived[0] UST_2S10S: unknown transform "dd"`},
 		{"bad importance", "20: medium", "20: urgent", "calendar.release_importance[20]"},
 		{"bad weekly cron", `"0 16 * * 0"`, `"0 16 * *"`, "export.weekly_cron"},
+		{"weekly cron twice a week", `"0 16 * * 0"`, `"0 16 * * 0,3"`, "end of the export week"},
 		{"no reports dir", `reports_dir: "${data_dir}/reports"`, `reports_dir: ""`, "export.reports_dir"},
 		{"bad yahoo endpoint", "chart/{symbol}", "chart/", "yahoo.endpoint"},
 		{"bad yahoo poll", `"22:30"`, `"22.30"`, "regions[0].yahoo_poll"},
@@ -483,8 +485,8 @@ func TestCommittedConfigsLoad(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if n := len(c.FRED.Series); n != 65 {
-				t.Errorf("fred series = %d, want 65", n)
+			if n := len(c.FRED.Series); n != 66 {
+				t.Errorf("fred series = %d, want 66", n)
 			}
 			if n := len(c.Calendar.Times); n != 19 {
 				t.Errorf("calendar release times = %d, want 19", n)
@@ -608,5 +610,42 @@ func TestSelectRegions(t *testing.T) {
 	}
 	if _, err := c.SelectRegions("mars"); err == nil || !strings.Contains(err.Error(), "usa, eu or all") {
 		t.Errorf("mars: %v", err)
+	}
+}
+
+// export.texts (W46 audit, batch 4) is optional: left out, the defaults;
+// a bad pattern or a negative bound is an error.
+func TestExportTexts(t *testing.T) {
+	t.Setenv(EnvDataDir, "")
+	c, err := Load(writeConfig(t, minimal))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx := c.Export.Texts
+	if tx.MaxSections != 5 || tx.MaxParagraphs != 8 || tx.MaxChars != 12000 || tx.LeadChars != 3000 ||
+		tx.Policy == nil || !tx.Policy.MatchString("The Path Forward for Monetary Policy") || len(tx.SelectDocTypes) != 4 {
+		t.Errorf("defaults = %+v", tx)
+	}
+	bad := strings.Replace(minimal, "  max_file_chars: 60000\n", "  max_file_chars: 60000\n  texts:\n    policy_keywords: ['(']\n    max_chars: -1\n", 1)
+	if bad == minimal {
+		t.Fatal("minimal config changed")
+	}
+	_, err = Load(writeConfig(t, bad))
+	if err == nil || !strings.Contains(err.Error(), "export.texts.policy_keywords") || !strings.Contains(err.Error(), "export.texts.max_chars") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestWeekBoundary(t *testing.T) {
+	for spec, want := range map[string]string{"0 8 * * 0": "Sunday 08:00", "30 16 * * 7": "Sunday 16:30", "0 7 * * 1": "Monday 07:00"} {
+		d, h, m, err := WeekBoundary(spec)
+		if got := fmt.Sprintf("%s %02d:%02d", d, h, m); err != nil || got != want {
+			t.Errorf("%q: %s, %v; want %s", spec, got, err, want)
+		}
+	}
+	for _, spec := range []string{"0 8 * * *", "0 8 1 * 0", "*/5 8 * * 0", "0 8-9 * * 0", "0 8 * * MON"} {
+		if _, _, _, err := WeekBoundary(spec); err == nil {
+			t.Errorf("%q: no error", spec)
+		}
 	}
 }

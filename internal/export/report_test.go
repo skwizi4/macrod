@@ -87,6 +87,16 @@ func (g *schemaGen) of(typ reflect.Type) map[string]any {
 			"properties": map[string]any{
 				"value": map[string]any{"type": []string{"number", "null"}},
 				"unit":  map[string]any{"type": "string", "enum": schemaUnits},
+				"missing": map[string]any{
+					"type": "object", "additionalProperties": false, "required": []string{"reason", "text"},
+					"properties": map[string]any{
+						"reason":    map[string]any{"type": "string", "enum": []string{reasonNoBase, reasonNoHistory, reasonNotEntered, reasonAwaiting, reasonNoShares}},
+						"transform": map[string]any{"type": "string"},
+						"period":    map[string]any{"type": "string"},
+						"release":   map[string]any{"type": "string", "pattern": `^\d{4}-\d{2}-\d{2}$`},
+						"text":      map[string]any{"type": "string"},
+					},
+				},
 			},
 		}
 		return map[string]any{"$ref": "#/$defs/Quantity"}
@@ -339,7 +349,7 @@ func TestKindUnits(t *testing.T) {
 		level, change string
 	}{{kindRate, unitPercent, unitBP}, {kindPct, unitPercent, unitPP}, {kindBn, unitUSDBn, unitUSDBn}, {kindThous, unitThous, unitThous},
 		{kindCount, unitCount, unitCount}, {kindUSD0, unitUSD, unitUSD}, {kindRatio, unitRatio, unitRatio}, {kindBP, unitBP, unitBP}, {kindPx, unitIndex, unitIndex},
-		{kindBnEUR, unitEURBn, unitEURBn}, {kindEUR, unitEUR, unitEUR}} {
+		{kindBnEUR, unitEURBn, unitEURBn}, {kindEUR, unitEUR, unitEUR}, {kindFX2, unitIndex, unitIndex}, {kindIndex3, unitIndex, unitIndex}} {
 		if c.k.levelUnit() != c.level || c.k.changeUnit() != c.change {
 			t.Errorf("%v: %s, %s", c.k, c.k.levelUnit(), c.k.changeUnit())
 		}
@@ -423,6 +433,27 @@ func TestYahooKind(t *testing.T) {
 	}
 	if got := kindFX.level(some(1.16342)); got != "1.1634" {
 		t.Errorf("fx level = %s", got)
+	}
+	// EC2: decimals by magnitude — a yen cross in two, a stress index below 1 in three.
+	for _, c := range []struct {
+		k             kind
+		level         float64
+		want          kind
+		lvl, d1w, d4w string
+	}{
+		{kindFX, 176.83, kindFX2, "176.83", "+0.06", "−1.20"},
+		{kindFX, 1.16342, kindFX, "1.1634", "+0.0600", "−1.2000"},
+		{kindIndex, 0.0462, kindIndex3, "0.046", "+0.060", "−1.200"},
+		{kindIndex, -0.5, kindIndex3, "−0.500", "+0.060", "−1.200"},
+		{kindIndex, 66.1, kindIndex, "66.1", "+0.1", "−1.2"},
+	} {
+		k := c.k.byMagnitude(some(c.level))
+		if k != c.want || k.level(some(c.level)) != c.lvl || k.change(some(0.06), false) != c.d1w || k.change(some(-1.2), false) != c.d4w {
+			t.Errorf("%v %v → %v: %s %s %s", c.k, c.level, k, k.level(some(c.level)), k.change(some(0.06), false), k.change(some(-1.2), false))
+		}
+	}
+	if kindFX.byMagnitude(transform.Value{}) != kindFX {
+		t.Error("no level changes the kind")
 	}
 	if got := kindBnEUR.level(some(5913.173)); got != "5 913 млрд €" {
 		t.Errorf("euro amount = %q", got)

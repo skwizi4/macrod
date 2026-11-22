@@ -57,7 +57,7 @@ var reportTables = map[string][]string{
 // has the data adds them (Europe's money and credit, batch 11f), older
 // configs stay valid.
 var optionalTables = map[string][]string{
-	ReportMonetary: {"credit"},
+	ReportMonetary: {"credit", "fed_compare"},
 }
 
 // Text sources an agent may read.
@@ -84,6 +84,10 @@ var newsTopicNames = []string{TopicFed, TopicFiscal, TopicPolitics, TopicEnergy,
 // KeyRowFedPath is the id of the key metrics row showing the FOMC path
 // priced by fed funds futures; it is not a stored series.
 const KeyRowFedPath = "FED_PATH"
+
+// TableFedCompare is the optional monetary table of another region's Fed
+// rows (EA4): series ids or KeyRowFedPath, written as key_metrics rows.
+const TableFedCompare = "fed_compare"
 
 // TreasurySeries are the Treasury Fiscal Data series tables can show.
 var TreasurySeries = []string{"TGA_DTS", "MTS_RECEIPTS", "MTS_OUTLAYS"}
@@ -495,7 +499,7 @@ func (c *Config) validateReport(where string, a *Agent, rep *Report, series map[
 			continue
 		}
 		for _, id := range rep.Tables[name] {
-			if !series[id] {
+			if !series[id] && !(name == TableFedCompare && id == KeyRowFedPath) {
 				errs = append(errs, fmt.Errorf("%s.tables.%s: %q is not a configured series", where, name, id))
 			}
 		}

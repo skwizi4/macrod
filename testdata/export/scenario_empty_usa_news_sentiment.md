@@ -75,7 +75,7 @@ Put/call Cboe — объём путов к коллам за день; рост 
 
 ## 6. Позиционирование
 
-CFTC COT, TFF — Futures Only: данные на вторник, публикация в пятницу 15:30 ET. Нетто = long − short, в контрактах; `z` — z-score нетто за 52 нед. Leveraged Funds — хедж-фонды и CTA (быстрые деньги), Asset Managers — институционалы.
+CFTC COT, TFF — Futures Only: данные на вторник, публикация в пятницу 15:30 ET (в праздничные недели CFTC переносит выход — тогда у даты `ждём COT MM-DD`; `stale` — день выхода прошёл, а отчёта нет). Нетто = long − short, в контрактах; `z` — z-score нетто за 52 нед. Leveraged Funds — хедж-фонды и CTA (быстрые деньги), Asset Managers — институционалы.
 
 | Контракт | Дата отчёта | Leveraged Funds нетто | Δ1w | z | Asset Managers нетто | Δ1w | z | Open interest |
 |---|---|---|---|---|---|---|---|---|

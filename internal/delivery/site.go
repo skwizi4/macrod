@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -108,10 +107,7 @@ func NewSiteRepo(cfg *config.Config, root *slog.Logger) *gitsync.Repo {
 	if !s.Enabled {
 		return nil
 	}
-	known := filepath.Join(cfg.Dir, KnownHostsFile)
-	if _, err := os.Stat(known); err != nil {
-		known = ""
-	}
+	known := knownHosts(cfg)
 	return &gitsync.Repo{Dir: s.Dir, Remote: s.Remote, Branch: s.Branch,
 		AuthorName: cfg.Git.AuthorName, AuthorEmail: cfg.Git.AuthorEmail,
 		SSHKey: os.Getenv(config.EnvSiteSSHKey), KnownHosts: known,

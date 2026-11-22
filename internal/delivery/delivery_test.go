@@ -105,8 +105,8 @@ func TestChainWeekly(t *testing.T) {
 	msg := n.sent[0]
 	for _, want := range []string{
 		"✅ Недельный экспорт 2026-W45 — США готов\nПериод: 2026-11-01 16:00 → 2026-11-08 16:00 (Europe/Bratislava)",
-		"Файлы (2):\n• master — markets_usa.md ",
-		"\n• news — current_week.md 1.",
+		"Файлы (2):\n• master — markets_usa ",
+		"\n• news — current_week 1.",
 		"⚠ Не ответили: yahoo",
 		"⚠ Устаревшие ряды (2): CCSA, ULCNFB",
 		"git: abc1234 → https://github.com/example/macro_exchange/commit/abc1234",
@@ -141,7 +141,7 @@ func TestChainFOMCWithoutGit(t *testing.T) {
 	_ = c.Exported(context.Background(), e)
 	c.Wait()
 	if len(n.sent) != 1 || !strings.HasPrefix(n.sent[0], "🏛 FOMC statement экспортирован (2026-W45)") ||
-		!strings.Contains(n.sent[0], "• monetary — fomc_diff.md") || strings.Contains(n.sent[0], "git:") {
+		!strings.Contains(n.sent[0], "• monetary — fomc_diff") || strings.Contains(n.sent[0], "fomc_diff.md") || strings.Contains(n.sent[0], "git:") {
 		t.Errorf("sent %q", n.sent)
 	}
 }
@@ -155,7 +155,7 @@ func TestChainECBMessage(t *testing.T) {
 	_ = c.Exported(context.Background(), e)
 	c.Wait()
 	if len(n.sent) != 1 || !strings.HasPrefix(n.sent[0], "🏛 ЕЦБ: решение экспортировано (2026-W51)") ||
-		!strings.Contains(n.sent[0], "• monetary_macro — ecb_diff.md") {
+		!strings.Contains(n.sent[0], "• monetary_macro — ecb_diff") {
 		t.Errorf("sent %q", n.sent)
 	}
 }

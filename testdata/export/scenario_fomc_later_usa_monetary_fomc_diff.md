@@ -2,6 +2,7 @@
 region: usa
 agent: monetary
 iso_week: 2026-W44
+refreshed_in: 2026-W45
 period: 2026-10-25 16:00 → 2026-10-28 19:00 (Europe/Bratislava)
 generated_at: 2026-11-08T16:00:04+01:00
 kind: event_fomc
@@ -38,9 +39,7 @@ previous: 2026-09-16 14:00 ET
 
 —
 
-## Полный текст с разметкой
-
-The **Federal Open Market** Committee **approved the following statement for release by a 10 – 2 vote: The Committee** decided to ~~raise~~ **maintain** the target range for the federal funds rate ~~by 1/4 percentage point to~~ **at** 3-3/4 to 4 percent. **Voting against the monetary policy action were Lisa D. Cook and Beth M. Hammack, who preferred to raise the target range for the federal funds rate by 1/4 percentage point at this meeting.**
+Полный текст statement с разметкой — в экспорте 2026-W44 (`archive/2026-W44/usa/monetary/fomc_diff.md`).
 
 ## Implementation Note (2026-10-28 14:00 ET)
 
@@ -50,4 +49,4 @@ The Board voted to maintain IORB at 3.90 percent.
 
 ## Пресс-конференция: Transcript of Chair's Press Conference (расшифровка опубликована 2026-10-29 11:22 ET)
 
-CHAIRMAN. Good day.
+Полный текст — в экспорте 2026-W44 (`archive/2026-W44/usa/monetary/fomc_diff.md`); на этой неделе не изменился.

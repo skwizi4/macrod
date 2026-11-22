@@ -30,11 +30,11 @@ type command struct {
 
 var commands = map[string]command{
 	"backfill": {
-		usage: "backfill --source fred|treasury|yahoo|cftc|cboe|prediction|telegram|rss|finanzagentur|ecb|bundesbank|eurostat|stoxx|zew [--since 2000-01-01]   (telegram|rss: reload history_days)",
+		usage: "backfill --source fred|treasury|yahoo|cftc|cboe|prediction|telegram|rss|finanzagentur|ecb|bundesbank|eurostat|stoxx|zew|ust_curve|boe [--since 2000-01-01]   (telegram|rss: reload history_days)",
 		run:   backfill,
 	},
 	"fetch": {
-		usage: "fetch --source fred|fed|ecb_texts|treasury|yahoo|cftc|cboe|prediction|intraday|telegram|rss|posts|views|finanzagentur|ecb|bundesbank|eurostat|stoxx|zew|all   (views: Telegram views of the last 8 days)",
+		usage: "fetch --source fred|fed|ecb_texts|treasury|yahoo|cftc|cboe|prediction|intraday|telegram|rss|posts|views|finanzagentur|ecb|bundesbank|eurostat|stoxx|zew|ust_curve|boe|all   (views: Telegram views of the last 8 days)",
 		run:   fetch,
 	},
 	"calendar": {
@@ -42,7 +42,7 @@ var commands = map[string]command{
 		run:   calendarCmd,
 	},
 	"export": {
-		usage: "export [--region usa|eu|all] [--week 2026-W43] [--dry-run] [--no-deliver]   (writes exchange/, then git push, webhook and Telegram if configured)",
+		usage: "export [--region usa|eu|all] [--week 2026-W43] [--dry-run] [--no-deliver] | export --daily [--dry-run [--out FILE]] [--no-deliver]   (writes exchange/, then git push, webhook and Telegram if configured)",
 		run:   exportCmd,
 	},
 	"diff": {
@@ -90,14 +90,14 @@ var commands = map[string]command{
 		run:   inputCmd,
 	},
 	"record-fixtures": {
-		usage: "record-fixtures [--source fred|treasury|yahoo|cftc|gemini|edgar|edgar-instances|finanzagentur|ecb|bundesbank|eurostat|stoxx|zew] [--dir testdata/<source>]   (overwrites fixtures with live responses; gemini: answers on testdata/classify/labeled.json)",
+		usage: "record-fixtures [--source fred|treasury|yahoo|cftc|gemini|edgar|edgar-instances|finanzagentur|ecb|bundesbank|eurostat|stoxx|zew|ust_curve|boe] [--dir testdata/<source>]   (overwrites fixtures with live responses; gemini: answers on testdata/classify/labeled.json)",
 		run:   recordFixtures,
 	},
 }
 
 func recordFixtures(env *app.Env, args []string) error {
 	fs := flag.NewFlagSet("record-fixtures", flag.ExitOnError)
-	source := fs.String("source", "fred", "source: fred | treasury | ecb_texts | yahoo | cftc | gemini | edgar | edgar-instances | finanzagentur | ecb | bundesbank | eurostat | stoxx | zew")
+	source := fs.String("source", "fred", "source: fred | treasury | ecb_texts | yahoo | cftc | gemini | edgar | edgar-instances | finanzagentur | ecb | bundesbank | eurostat | stoxx | zew | ust_curve | boe")
 	dir := fs.String("dir", "", "output directory (default testdata/<source>)")
 	_ = fs.Parse(args)
 	if *dir == "" {

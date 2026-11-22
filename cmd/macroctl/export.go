@@ -22,7 +22,12 @@ func exportCmd(env *app.Env, args []string) error {
 	weekStr := fs.String("week", "", "ISO week, e.g. 2026-W43 (default: the last finished week)")
 	dry := fs.Bool("dry-run", false, "render without writing files")
 	noDeliver := fs.Bool("no-deliver", false, "write files only: no git push, webhook or Telegram message")
+	daily := fs.Bool("daily", false, "the morning brief (daily/morning.md) as of now instead of the weekly export; delivery: git only")
+	out := fs.String("out", "", "with --daily --dry-run: also write the brief to this file")
 	_ = fs.Parse(args)
+	if *daily {
+		return dailyCmd(env, *dry, *noDeliver, *out)
+	}
 	regions, err := env.Config.SelectRegions(*region)
 	if err != nil {
 		return err
@@ -111,6 +116,54 @@ func exportCmd(env *app.Env, args []string) error {
 			fmt.Printf("  %s: %d scored now, %d pending, %d reports without a usable block\n",
 				res.Forecast.Path, res.Forecast.Score.Scored, res.Forecast.Score.Pending, len(res.Forecast.Import.Notes))
 		}
+	}
+	return nil
+}
+
+// dailyCmd writes the morning brief now (macroctl export --daily).
+func dailyCmd(env *app.Env, dry, noDeliver bool, out string) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	st, err := store.Open(ctx, env.Config.DBPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	x := &export.Daily{Store: st, Config: env.Config, Log: logging.For(env.Root, "export")}
+	var chain *delivery.Chain
+	if !noDeliver && !dry {
+		repo := delivery.NewRepo(env.Config, env.Root)
+		if repo != nil {
+			repo.Retry = nil // one attempt; the daemon's hourly job pushes what is left
+		}
+		if chain = delivery.NewDaily(ctx, env.Config, repo, env.Root); chain != nil {
+			x.Sink = chain
+		}
+	}
+	res, err := x.Run(ctx, dry)
+	if chain != nil {
+		chain.Wait()
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("daily %s: %d chars (≈%d tokens)\n", res.Date, res.Chars, res.Chars/4)
+	for _, c := range res.Cut {
+		fmt.Printf("  cut by the size limit: %s\n", c)
+	}
+	if dry {
+		if out != "" {
+			if err := os.WriteFile(out, []byte(res.Body), 0o644); err != nil {
+				return err
+			}
+			fmt.Printf("dry run: written to %s only\n", out)
+			return nil
+		}
+		fmt.Println("dry run: nothing written")
+		return nil
+	}
+	for _, f := range res.Files {
+		fmt.Printf("  %s\n", f)
 	}
 	return nil
 }

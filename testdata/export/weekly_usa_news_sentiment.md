@@ -8,6 +8,7 @@ generated_at: 2026-10-25T16:00:04+01:00
 kind: weekly
 sources_ok: [fred, cboe, cftc, kalshi, polymarket]
 sources_failed: [yahoo]
+price_dates: Yahoo 2026-10-23; FRED 2026-10-23; Cboe 2026-10-23; Kalshi 2026-10-23; Polymarket 2026-10-23; FRED 2026-10-21 (недельный)
 ---
 
 # USA Sentiment — 2026-W43
@@ -80,7 +81,7 @@ Put/call Cboe — объём путов к коллам за день; рост 
 
 ## 6. Позиционирование
 
-CFTC COT, TFF — Futures Only: данные на вторник, публикация в пятницу 15:30 ET. Нетто = long − short, в контрактах; `z` — z-score нетто за 52 нед. Leveraged Funds — хедж-фонды и CTA (быстрые деньги), Asset Managers — институционалы.
+CFTC COT, TFF — Futures Only: данные на вторник, публикация в пятницу 15:30 ET (в праздничные недели CFTC переносит выход — тогда у даты `ждём COT MM-DD`; `stale` — день выхода прошёл, а отчёта нет). Нетто = long − short, в контрактах; `z` — z-score нетто за 52 нед. Leveraged Funds — хедж-фонды и CTA (быстрые деньги), Asset Managers — институционалы.
 
 | Контракт | Дата отчёта | Leveraged Funds нетто | Δ1w | z | Asset Managers нетто | Δ1w | z | Open interest |
 |---|---|---|---|---|---|---|---|---|

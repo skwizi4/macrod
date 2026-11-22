@@ -63,6 +63,7 @@ UMich: FRED публикует с задержкой ~1 мес.
 | Core CPI | — | — | — | — | — |  |
 | Shelter CPI | — | — | — | — | — |  |
 | Supercore CPI (услуги без жилья) | — | — | — | — | — |  |
+| Core goods CPI (товары без еды и энергии) | — | — | — | — | — |  |
 | Sticky CPI | — | — | — | — | — |  |
 | PPI Final Demand | — | — | — | — | — |  |
 | Core PPI | — | — | — | — | — |  |

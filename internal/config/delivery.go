@@ -42,6 +42,11 @@ type Notify struct {
 	TelegramBot     bool          `yaml:"telegram_bot"`
 	APIURL          string        `yaml:"api_url"`           // default https://api.telegram.org
 	SourceDownAfter time.Duration `yaml:"source_down_after"` // default 24h
+	// FileRecipients are extra chat ids that get the export's Markdown
+	// files themselves (documents) after each export; they talk to the same
+	// bot (TG_BOT_TOKEN) and must have started it. The bot answers only
+	// TG_CHAT_ID.
+	FileRecipients []string `yaml:"file_recipients"`
 }
 
 // Webhook posts each export as JSON to WEBHOOK_URL (§21.6, phase 14).

@@ -2,6 +2,7 @@ package export
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"slices"
 	"sort"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"macro-collector/internal/model"
+	"macro-collector/internal/textsel"
 	"macro-collector/internal/transform"
 )
 
@@ -126,18 +128,21 @@ func (w *week) releasedRows(ctx context.Context, vs []view) ([]ReleaseRow, error
 }
 
 // factNames are the cell prefixes of the transforms in section 1.
-var factNames = map[string]string{transform.QoQA: "QoQa", transform.MoM: "MoM", transform.YoY: "YoY"}
+var factNames = map[string]string{transform.QoQA: "QoQa", transform.QoQ: "кв/кв", transform.MoM: "MoM", transform.YoY: "YoY"}
 
 func factPart(r ReleaseRow, code string, q Quantity) string {
 	x := q.val()
 	var s string
-	switch code {
-	case transform.Level:
+	blank, isBlank := q.blank()
+	switch {
+	case isBlank:
+		s = blank
+	case code == transform.Level:
 		s = r.Kind.level(x)
 		if r.SAAR && x.OK {
 			s += " в год (SAAR)"
 		}
-	case transform.Diff:
+	case code == transform.Diff:
 		s = r.Kind.change(x, true)
 	default:
 		s = pct1(x)
@@ -194,6 +199,11 @@ func factChangeCell(r ReleaseRow) string {
 	for _, f := range r.Fact {
 		a, b := f.Current.val(), f.Previous.val()
 		s := dash
+		if blank, ok := f.Current.blank(); ok {
+			s = blank
+		} else if blank, ok := f.Previous.blank(); ok {
+			s = blank
+		}
 		if a.OK && b.OK {
 			switch f.Code {
 			case transform.Diff:
@@ -228,6 +238,7 @@ const (
 	factLevel  fact = iota
 	factDiff        // change, in the series' units (payrolls, thous.)
 	factQoQA        // quarterly series
+	factQoQ         // quarterly series read quarter on quarter, not annualised
 	factMoMYoY      // monthly price indices and wages
 	factMoM         // other monthly series with MoM (PCE)
 	factYoY
@@ -239,6 +250,8 @@ func factOf(v view) fact {
 		return factLevel
 	case v.has(transform.Diff):
 		return factDiff
+	case v.Freq == "q" && v.has(transform.QoQ) && !v.has(transform.QoQA):
+		return factQoQ // the European convention for GDP: not annualised
 	case v.Freq == "q":
 		return factQoQA
 	case v.Freq == "m" && (v.Kind == kindIndex || v.Kind == kindUSD):
@@ -259,6 +272,8 @@ func (f fact) codes() []struct{ code, name string } {
 		return []c{{transform.Diff, ""}}
 	case factQoQA:
 		return []c{{transform.QoQA, "QoQa"}}
+	case factQoQ:
+		return []c{{transform.QoQ, "кв/кв"}}
 	case factMoMYoY:
 		return []c{{transform.MoM, "MoM"}, {transform.YoY, "YoY"}}
 	case factMoM:
@@ -308,8 +323,17 @@ type SourceFailure struct {
 // database at the export is listed; polling timeouts stay in the logs and
 // `macroctl status` (a release that never came shows as a stale series).
 type MissingSection struct {
-	Stale    []StaleSeries   `json:"stale"`
+	Stale []StaleSeries `json:"stale"`
+	// Manual are manual series without a value typed in.
+	Manual   []ManualGap     `json:"manual"`
 	Failures []SourceFailure `json:"failures"`
+}
+
+// ManualGap is a manual series of the missing section and why it is empty.
+type ManualGap struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Text  string `json:"text"`
 }
 
 // missingSection builds the last section: stale series of vs and failing
@@ -319,8 +343,11 @@ func (w *week) missingSection(ctx context.Context, vs []view, sources []string) 
 	if err != nil {
 		return MissingSection{}, err
 	}
-	m := MissingSection{Stale: []StaleSeries{}}
+	m := MissingSection{Stale: []StaleSeries{}, Manual: []ManualGap{}}
 	for _, v := range vs {
+		if v.Gap != "" {
+			m.Manual = append(m.Manual, ManualGap{ID: v.ID, Label: v.Label, Text: v.Gap})
+		}
 		if !v.stale() {
 			continue
 		}
@@ -337,9 +364,6 @@ func (w *week) missingSection(ctx context.Context, vs []view, sources []string) 
 	return m, nil
 }
 
-// excerptChars bounds an official text in the weekly files (examples/).
-const excerptChars = 3000
-
 var docTypeNames = map[string]string{
 	"fomc_statement": "FOMC statement", "minutes": "FOMC minutes", "sep": "SEP", "speech": "Речь",
 	"testimony": "Testimony", "beige_book": "Beige Book",
@@ -349,20 +373,78 @@ var docTypeNames = map[string]string{
 	"ecb_accounts": "Accounts ЕЦБ", "ecb_speech": "Речь", "ecb_interview": "Интервью",
 }
 
-// DocumentItem is one official text of a file, its excerpt bounded.
+// DocumentItem is one official text of a file: its paragraphs picked by
+// export.texts (whole paragraphs, sections on policy for speeches) and what
+// was left out.
 type DocumentItem struct {
 	Published Day    `json:"published"`
 	DocType   string `json:"doc_type"`
 	Source    string `json:"source"`
 	Author    string `json:"author"`
 	Title     string `json:"title"`
-	Excerpt   string `json:"excerpt"`
+	Excerpt   string `json:"excerpt"` // the kept paragraphs, blank-line separated
 	URL       string `json:"url"`
+	// Selection is "policy" (sections on monetary policy) or "lead" (the
+	// opening paragraphs).
+	Selection       string   `json:"selection"`
+	ParagraphsTotal int      `json:"paragraphs_total"`
+	ParagraphsKept  int      `json:"paragraphs_kept"`
+	OmittedSections []string `json:"omitted_sections"`
+	// NoPolicy: a speech without a section on monetary policy; the
+	// excerpt is empty.
+	NoPolicy bool `json:"no_policy"`
 }
 
+// Selections of DocumentItem.
+const (
+	selectionPolicy = "policy"
+	selectionLead   = "lead"
+)
+
 func (w *week) documentItem(d model.Document) DocumentItem {
-	return DocumentItem{Published: Day{d.PublishedAt.In(w.et)}, DocType: d.DocType, Source: d.Source, Author: d.Author, Title: d.Title,
-		Excerpt: excerpt(d.Body, excerptChars), URL: d.URL}
+	t := w.cfg.Export.Texts
+	item := DocumentItem{Published: Day{d.PublishedAt.In(w.et)}, DocType: d.DocType, Source: d.Source, Author: d.Author, Title: d.Title,
+		URL: d.URL, Selection: selectionLead}
+	var r textsel.Result
+	if slices.Contains(t.SelectDocTypes, d.DocType) {
+		item.Selection = selectionPolicy
+		r = textsel.Select(d.Body, textsel.Rules{Keywords: t.Policy, MaxSections: t.MaxSections, MaxParagraphs: t.MaxParagraphs, MaxChars: t.MaxChars})
+	} else {
+		r = textsel.Lead(d.Body, t.LeadChars)
+	}
+	item.Excerpt, item.ParagraphsTotal, item.ParagraphsKept, item.NoPolicy = r.Text(), r.Total, len(r.Paragraphs), r.NoMatch
+	item.OmittedSections = r.OmittedSections
+	if item.OmittedSections == nil || item.NoPolicy {
+		item.OmittedSections = []string{}
+	}
+	return item
+}
+
+// documentOmitted is the line after a text on what was left out, or "".
+func documentOmitted(d DocumentItem) string {
+	if d.NoPolicy {
+		return fmt.Sprintf("Раздела о денежной политике нет (абзацев в тексте: %d) — только заголовок и ссылка.", d.ParagraphsTotal)
+	}
+	left := d.ParagraphsTotal - d.ParagraphsKept
+	if left <= 0 {
+		return ""
+	}
+	s := fmt.Sprintf("[Опущено %d из %s", left, paragraphsCount(d.ParagraphsTotal))
+	if len(d.OmittedSections) > 0 {
+		s += "; разделы: «" + strings.Join(d.OmittedSections, "», «") + "»"
+	}
+	if d.Selection == selectionLead {
+		s += "; полный текст — по ссылке"
+	}
+	return s + ".]"
+}
+
+// paragraphsCount is "1 абзаца", "28 абзацев" (genitive after «из»/«опущено»).
+func paragraphsCount(n int) string {
+	if n%10 == 1 && n%100 != 11 {
+		return fmt.Sprintf("%d абзаца", n)
+	}
+	return fmt.Sprintf("%d абзацев", n)
 }
 
 // documentHeading is "2026-10-21 — Речь — Powell — «Title»".

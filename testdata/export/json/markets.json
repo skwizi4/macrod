@@ -19,6 +19,18 @@
       "yahoo"
     ],
     "stale_series": [],
+    "price_dates": [
+      {
+        "source": "yahoo",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "fred",
+        "freq": "d",
+        "date": "2026-10-23"
+      }
+    ],
     "title": "USA Markets — 2026-W43"
   },
   "rows": [
@@ -51,8 +63,16 @@
         "value": 4.028994505961703,
         "unit": "percent"
       },
+      "ma50": {
+        "value": 29829.229400000007,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": 27836.018350000006,
+        "unit": "index"
+      },
       "z": {
-        "value": null,
+        "value": 0.7194351316601307,
         "unit": "sigma"
       }
     },
@@ -85,8 +105,16 @@
         "value": null,
         "unit": "percent"
       },
-      "z": {
+      "ma50": {
         "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": 1.1040710995298908,
         "unit": "sigma"
       }
     },
@@ -119,8 +147,16 @@
         "value": null,
         "unit": "percent"
       },
-      "z": {
+      "ma50": {
         "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": -0.344560417236406,
         "unit": "sigma"
       }
     },
@@ -152,6 +188,14 @@
       "from_ma200": {
         "value": null,
         "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
       },
       "z": {
         "value": 0.4457534937461053,
@@ -187,6 +231,14 @@
         "value": null,
         "unit": "percent"
       },
+      "ma50": {
+        "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
       "z": {
         "value": 1.3431275786628953,
         "unit": "sigma"
@@ -218,6 +270,14 @@
         "unit": "percent"
       },
       "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma200": {
         "value": null,
         "unit": "percent"
       },
@@ -255,8 +315,16 @@
         "value": null,
         "unit": "percent"
       },
-      "z": {
+      "ma50": {
         "value": null,
+        "unit": "percent"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "z": {
+        "value": 1.8952407039358696,
         "unit": "sigma"
       }
     },
@@ -291,8 +359,16 @@
         "value": null,
         "unit": "percent"
       },
-      "z": {
+      "ma50": {
         "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": 1.8741178244999146,
         "unit": "sigma"
       }
     },
@@ -325,8 +401,16 @@
         "value": null,
         "unit": "percent"
       },
-      "z": {
+      "ma50": {
         "value": null,
+        "unit": "usd"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "usd"
+      },
+      "z": {
+        "value": 0.2848042252594931,
         "unit": "sigma"
       }
     },
@@ -359,8 +443,16 @@
         "value": null,
         "unit": "percent"
       },
-      "z": {
+      "ma50": {
         "value": null,
+        "unit": "usd"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "usd"
+      },
+      "z": {
+        "value": -0.32039248893209366,
         "unit": "sigma"
       }
     },
@@ -395,14 +487,23 @@
         "value": null,
         "unit": "percent"
       },
-      "z": {
+      "ma50": {
         "value": null,
+        "unit": "usd"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "usd"
+      },
+      "z": {
+        "value": -0.17813766401374173,
         "unit": "sigma"
       }
     }
   ],
   "missing": {
     "stale": [],
+    "manual": [],
     "failures": [
       {
         "key": "yahoo:DX-Y.NYB",

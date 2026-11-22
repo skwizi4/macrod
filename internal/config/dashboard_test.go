@@ -46,6 +46,7 @@ func TestDashboardValidation(t *testing.T) {
 		{"unknown allow", "    - fred/WALCL", "    - fred/NOPE", `unknown series "fred/NOPE"`},
 		{"market price allowed", "    - fred/WALCL", `    - "yahoo/^VIX"`, "cannot be redistributed"},
 		{"ratio allowed", "    - fred/WALCL", `    - "ratio/RSP:SPY"`, "cannot be redistributed"},
+		{"bank of england allowed", "    - fred/WALCL", "    - boe/GILT_10Y", "personal use only"},
 		{"unknown part", "ref: derived/NET_LIQUIDITY", "ref: derived/NET_LIQUIDITY, part: past", `part "past"`},
 	}
 	for _, tc := range cases {

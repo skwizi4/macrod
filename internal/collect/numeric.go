@@ -10,11 +10,13 @@ import (
 	"macro-collector/internal/ingest"
 	"macro-collector/internal/logging"
 	"macro-collector/internal/sources"
+	"macro-collector/internal/sources/boe"
 	"macro-collector/internal/sources/bundesbank"
 	"macro-collector/internal/sources/ecbdata"
 	"macro-collector/internal/sources/eurostat"
 	"macro-collector/internal/sources/httpx"
 	"macro-collector/internal/sources/stoxx"
+	"macro-collector/internal/sources/ustcurve"
 	"macro-collector/internal/sources/zew"
 	"macro-collector/internal/store"
 )
@@ -43,6 +45,10 @@ func NewNumericSource(cfg *config.Config, name string, root *slog.Logger) (sourc
 		return stoxx.New(sec.Endpoint, h, log), true
 	case config.SourceZEW:
 		return zew.New(sec.Endpoint, sec.Sheet, h, log), true
+	case config.SourceBoE:
+		return boe.New(sec.Endpoint, h, log), true
+	case config.SourceUSTCurve:
+		return ustcurve.New(sec.Endpoint, h, log), true
 	}
 	return nil, false
 }

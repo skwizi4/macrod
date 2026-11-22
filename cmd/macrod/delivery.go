@@ -29,9 +29,26 @@ func deliverySetup(ctx context.Context, cfg *config.Config, root *slog.Logger, s
 	if chain != nil {
 		sink = chain
 	}
+	var daily *delivery.Chain
+	if cfg.Daily.Enabled {
+		daily = delivery.NewDaily(ctx, cfg, repo, root)
+		dlog := logging.For(root, "export")
+		x := &export.Daily{Store: st, Config: cfg, Log: dlog}
+		if daily != nil {
+			x.Sink = daily
+		}
+		jobs = append(jobs, scheduler.Job{Name: "daily brief", Spec: cfg.Daily.Cron, Run: func(ctx context.Context) {
+			if _, err := x.Run(ctx, false); err != nil {
+				dlog.Error("daily brief failed", "err", err)
+			}
+		}})
+	}
 	wait = func() {
 		if chain != nil {
 			chain.Wait()
+		}
+		if daily != nil {
+			daily.Wait()
 		}
 		if site != nil {
 			site.Wait()

@@ -152,6 +152,9 @@ func (c *Config) validateDashboard() error {
 		if strings.HasPrefix(ref, SourceRatio+"/") || strings.HasPrefix(ref, "yahoo/") {
 			errs = append(errs, fmt.Errorf("dashboard.demo_allow[%d]: %q: market prices cannot be redistributed", i, ref))
 		}
+		if strings.HasPrefix(ref, SourceBoE+"/") { // bankofengland.co.uk/legal: personal, non-commercial use
+			errs = append(errs, fmt.Errorf("dashboard.demo_allow[%d]: %q: Bank of England data is for personal use only", i, ref))
+		}
 		if allowed[ref] {
 			errs = append(errs, fmt.Errorf("dashboard.demo_allow[%d]: duplicate %q", i, ref))
 		}

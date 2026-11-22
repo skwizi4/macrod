@@ -16,7 +16,7 @@ func WeekEnd(t time.Time, loc *time.Location) time.Time { return period.WeekEnd(
 func ISOWeek(t time.Time, loc *time.Location) string { return period.ISOWeek(t, loc) }
 
 // PeriodEndOfWeek is period.EndOfWeek: the end of the export period of an
-// ISO week ("2026-W43"), its Sunday 16:00 in loc.
+// ISO week ("2026-W43"): its boundary (export.weekly_cron) in loc.
 func PeriodEndOfWeek(isoWeek string, loc *time.Location) (time.Time, error) {
 	return period.EndOfWeek(isoWeek, loc)
 }

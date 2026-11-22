@@ -91,6 +91,9 @@
             "null"
           ]
         },
+        "diff_first_week": {
+          "type": "string"
+        },
         "documents": {
           "items": {
             "$ref": "#/$defs/FOMCMeetingDoc"
@@ -198,6 +201,9 @@
         "doc_type": {
           "type": "string"
         },
+        "first_week": {
+          "type": "string"
+        },
         "published": {
           "format": "date-time",
           "type": "string"
@@ -235,6 +241,9 @@
             "null"
           ]
         },
+        "refreshed_in": {
+          "type": "string"
+        },
         "weeks_ago": {
           "type": "integer"
         }
@@ -242,7 +251,8 @@
       "required": [
         "last_meeting",
         "weeks_ago",
-        "next"
+        "next",
+        "refreshed_in"
       ],
       "type": "object"
     },
@@ -267,6 +277,15 @@
         },
         "period": {
           "$ref": "#/$defs/Period"
+        },
+        "price_dates": {
+          "items": {
+            "$ref": "#/$defs/PriceDate"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "region": {
           "type": "string"
@@ -339,6 +358,30 @@
         "from",
         "to",
         "tz"
+      ],
+      "type": "object"
+    },
+    "PriceDate": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "freq": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "freq",
+        "date"
       ],
       "type": "object"
     }

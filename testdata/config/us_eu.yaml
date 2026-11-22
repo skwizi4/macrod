@@ -38,7 +38,7 @@ regions:
               growth: [GDPC1, GDPNOW, GDP, GDPDEF, PCE, NETEXP, PSAVERT]
               sentiment: [UMCSENT, MICH]
               labor: [UNRATE, PAYEMS, ICSA, CCSA, JTSJOL, JTSJOR, U_V, JTSQUR, JTSHIL, CES0500000003, ECIALLCIV, ULCNFB, OPHNFB]
-              inflation: [CPIAUCSL, CPILFESL, CUSR0000SAH1, CUSR0000SASL2RS, STICKCPIM159SFRBATL, PPIFIS, PPIFES, WPSFD49116, PCEPI, PCEPILFE]
+              inflation: [CPIAUCSL, CPILFESL, CUSR0000SAH1, CUSR0000SASL2RS, CUSR0000SACL1E, STICKCPIM159SFRBATL, PPIFIS, PPIFES, WPSFD49116, PCEPI, PCEPILFE]
               expectations: [T5YIE, T5YIFR, T10YIE]
               fed: [DFF, DGS2, M2SL]
               energy: ["CL=F", "NG=F"]
@@ -220,6 +220,7 @@ regions:
               expectations: [CES_1Y, CES_3Y, SPF_NEXT_YEAR, SPF_LT, EC_PRICE_EXP]
               fed: [ECB_DFR, ESTR, ESTR_DFR, ECB_ASSETS, EXCESS_LIQ, ILM_GOV_DEP]
               credit: [M3_YOY, LOANS_NFC_YOY, LOANS_HH_YOY, MIR_NFC, MIR_HOUSE, BLS_NFC_STD, BLS_NFC_DEM, BLS_HH_STD, BLS_HH_DEM]
+              fed_compare: [DFF, FED_PATH, DGS2]   # ФРС для сравнения (EA4): строки как в key_metrics_usa
               energy: ["TTF=F", "BZ=F", "EURUSD=X", "CNY=X"]
           - {report: ecb_diff, file: ecb_diff.md, title: "EU Monetary & Macro", max_chars: 100000}
       - id: fiscal_bonds
@@ -235,7 +236,7 @@ regions:
               curve: [BUND_2Y, BUND_5Y, BUND_10Y, BUND_30Y, BUND_2S10S, ECB_YC_AAA_10Y, ECB_YC_ALL_10Y]
               spreads: [BTP_BUND, OAT_BUND, UST_BUND, ECB_ALL_AAA_10Y, "MIT10.AS", "MFR10.AS", "MDE10.AS"]
               monthly: [IRS_IT_10Y, IRS_FR_10Y, IRS_ES_10Y, IRS_DE_10Y]
-              debt: [EA_DEBT_GDP, DE_DEBT_GDP, FR_DEBT_GDP, IT_DEBT_GDP, ES_DEBT_GDP, EA_DEFICIT_GDP, FR_DEFICIT_GDP, IT_DEFICIT_GDP, ES_DEFICIT_GDP, EA_INTEREST_GDP, TARGET_IT, TARGET_DE]
+              debt: [EA_DEBT_GDP, DE_DEBT_GDP, FR_DEBT_GDP, IT_DEBT_GDP, ES_DEBT_GDP, EA_DEFICIT_GDP, DE_DEFICIT_GDP, FR_DEFICIT_GDP, IT_DEFICIT_GDP, ES_DEFICIT_GDP, EA_INTEREST_GDP, TARGET_IT, TARGET_DE]
       - id: micro
         series_tags: [eu_micro]
         companies: [SAP, SIE, ALV, AIR, DTE, ENR, RHM, MBG]
@@ -304,7 +305,7 @@ regions:
             file: markets_eu.md
             title: "EU Markets"
             tables:
-              rows: [ECB_DFR, ESTR, ECB_ASSETS, HICP, HICP_CORE, HICP_SA, HICP_CORE_SA, HICP_DE, ECB_YC_AAA_10Y, ECB_YC_ALL_10Y, IRS_IT_10Y, IRS_FR_10Y, IRS_DE_10Y, BUND_2Y, BUND_10Y, BUND_30Y, DE_ORDERS, DE_PRODUCTION, GDP_EA, GDP_DE, DE_DEBT_GDP, IT_DEFICIT_GDP, EC_ICI_DE, EC_ESI_DE, VDAX_NEW, VSTOXX, ZEW_SENTIMENT, ZEW_SITUATION, "^GDAXI", "^STOXX50E", "EURUSD=X", "CNY=X", "BZ=F", "TTF=F", "MIT10.AS", "MFR10.AS", "MDE10.AS", BTP_BUND, OAT_BUND, UST_BUND, BUND_2S10S, ECB_ALL_AAA_10Y, GER40_NDX, IFO_CLIMATE, IFO_EXPECTATIONS, UNEMP_EA, M3_YOY, CES_1Y, SPF_LT, BUND_5Y, CISS, EUR_NEER, EURGBP, EURJPY]
+              rows: [ECB_DFR, ESTR, BUND_2Y, BUND_5Y, BUND_10Y, BUND_30Y, BUND_2S10S, BTP_BUND, OAT_BUND, UST_BUND, ECB_ALL_AAA_10Y, "MIT10.AS", "MFR10.AS", VDAX_NEW, VSTOXX, "^GDAXI", "^STOXX50E", GER40_NDX, "EURUSD=X", EURGBP, EURJPY, EUR_NEER, "CNY=X", "BZ=F", "TTF=F", CISS]
           - {report: calendar, file: calendar_eu.md, title: "EU Calendar"}
           # 12 строк ТЗ §12.7; строк сентимента США (sentiment_rows) нет
           - report: key_metrics
@@ -625,6 +626,7 @@ fred:
     - {id: CPILFESL, agent: usa_monetary, label: "Core CPI", transforms: [yoy, mom, a3m, a6m]}
     - {id: CUSR0000SAH1, agent: usa_monetary, label: "Shelter CPI", transforms: [yoy, a3m]}
     - {id: CUSR0000SASL2RS, agent: usa_monetary, label: "Supercore CPI (услуги без жилья)", transforms: [yoy, mom, a3m, a6m]}
+    - {id: CUSR0000SACL1E, agent: usa_monetary, label: "Core goods CPI (товары без еды и энергии)", transforms: [yoy, mom, a3m, a6m]}
     - {id: STICKCPIM159SFRBATL, agent: usa_monetary, label: "Sticky CPI", transforms: [level]}
     - {id: PPIFIS, agent: usa_monetary, label: "PPI Final Demand", transforms: [yoy, mom]}
     - {id: PPIFES, agent: usa_monetary, label: "Core PPI", transforms: [yoy, mom]}
@@ -708,7 +710,7 @@ yahoo:
     # доходности Euronext MTS: обе ноги спредов BTP-Bund и OAT-Bund из одного источника (D25)
     - {symbol: "MIT10.AS", agent: eu_fiscal, label: "BTP 10Y (MTS)", transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true}
     - {symbol: "MFR10.AS", agent: eu_fiscal, label: "OAT 10Y (MTS)", transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true}
-    - {symbol: "MDE10.AS", agent: eu_fiscal, label: "Bund 10Y (MTS)", transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true}
+    - {symbol: "MDE10.AS", agent: eu_fiscal, label: "Bund 10Y (MTS, нога спредов)", transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true}
   fed_funds_futures:
     # траектория ставки (замена FedWatch): ближайшие N месячных контрактов
     # ZQ<код месяца CME><YY>.CBT, напр. ZQX26.CBT = ноябрь 2026 (LOOKUP Y3)
@@ -1264,6 +1266,7 @@ eurostat:
     - {id: EA_DEBT_GDP, key: "gov_10q_ggdebt?geo=EA21&unit=PC_GDP&sector=S13&na_item=GD", agent: eu_fiscal, label: "Госдолг еврозоны", frequency: q, units: "Percent of GDP", transforms: [level]}
     - {id: FR_DEFICIT_GDP, key: "gov_10q_ggnfa?geo=FR&unit=PC_GDP&sector=S13&na_item=B9&s_adj=SCA", agent: eu_fiscal, label: "Баланс бюджета Франции (SCA)", frequency: q, units: "Percent of GDP", transforms: [level]}
     - {id: ES_DEFICIT_GDP, key: "gov_10q_ggnfa?geo=ES&unit=PC_GDP&sector=S13&na_item=B9&s_adj=SCA", agent: eu_fiscal, label: "Баланс бюджета Испании (SCA)", frequency: q, units: "Percent of GDP", transforms: [level]}
+    - {id: DE_DEFICIT_GDP, key: "gov_10q_ggnfa?geo=DE&unit=PC_GDP&sector=S13&na_item=B9&s_adj=SCA", agent: eu_fiscal, label: "Баланс бюджета Германии (SCA)", frequency: q, units: "Percent of GDP", transforms: [level, d]}
     - {id: EA_DEFICIT_GDP, key: "gov_10q_ggnfa?geo=EA21&unit=PC_GDP&sector=S13&na_item=B9&s_adj=SCA", agent: eu_fiscal, label: "Баланс бюджета еврозоны (SCA)", frequency: q, units: "Percent of GDP", transforms: [level]}
     - {id: EA_INTEREST_GDP, key: "gov_10q_ggnfa?geo=EA21&unit=PC_GDP&sector=S13&na_item=D41PAY&s_adj=NSA", agent: eu_fiscal, label: "Процентные расходы еврозоны (NSA)", frequency: q, units: "Percent of GDP", transforms: [level]}
 stoxx:
@@ -1336,7 +1339,7 @@ release_calendars:
       - {match: "First release sector accounts (households and businesses)", name: "Счета секторов: сбережения домохозяйств", importance: low, series: [SAVING_EA], previous: {series: SAVING_EA, code: level, name: "норма сбережений"}}
       - {match: "Second release sector accounts (households)", name: "Счета секторов (уточнение)", importance: low, series: [SAVING_EA]}
       - {match: "Quarterly government debt", name: "Госдолг стран ЕС (квартал)", importance: low, series: [DE_DEBT_GDP, FR_DEBT_GDP, ES_DEBT_GDP, IT_DEBT_GDP, EA_DEBT_GDP], previous: {series: DE_DEBT_GDP, code: level, name: "долг DE"}}
-      - {match: "Quarterly government deficit", name: "Дефицит бюджетов стран ЕС (квартал)", importance: low, series: [IT_DEFICIT_GDP, FR_DEFICIT_GDP, ES_DEFICIT_GDP, EA_DEFICIT_GDP, EA_INTEREST_GDP], previous: {series: IT_DEFICIT_GDP, code: level, name: "баланс IT"}}
+      - {match: "Quarterly government deficit", name: "Дефицит бюджетов стран ЕС (квартал)", importance: low, series: [IT_DEFICIT_GDP, DE_DEFICIT_GDP, FR_DEFICIT_GDP, ES_DEFICIT_GDP, EA_DEFICIT_GDP, EA_INTEREST_GDP], previous: {series: IT_DEFICIT_GDP, code: level, name: "баланс IT"}}
   - name: ecb_statscal
     horizon_days: 120 # квартальные релизы (стоимость труда, ULC, BLS) — дальше общего горизонта; нужно для флага stale
     kind: ecb_statscal

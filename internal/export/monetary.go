@@ -140,8 +140,11 @@ type MonetaryReport struct {
 	Fed          []RateRow      `json:"fed"`
 	// Credit is the optional table of money and credit (Europe, batch 11f);
 	// empty for a region without it.
-	Credit   []GrowthRow   `json:"credit"`
-	FedPath  FedPathReport `json:"fed_path"`
+	Credit []GrowthRow `json:"credit"`
+	// FedCompare are the Fed rows of another region's file (EA4), written
+	// as key_metrics_usa writes them; empty without the table fed_compare.
+	FedCompare []KeyMetricRow `json:"fed_compare"`
+	FedPath    FedPathReport  `json:"fed_path"`
 	Energy   []EnergyRow   `json:"energy"`
 	Derived  []DerivedRow  `json:"derived"`
 	FedTexts FedTexts      `json:"fed_texts"`
@@ -288,14 +291,26 @@ func (w *week) monetary(ctx context.Context) (string, error) {
 			return "", err
 		}
 	}
+	compare := []KeyMetricRow{}
+	for i, id := range w.table(config.TableFedCompare) {
+		r, _, err := w.keyRow(ctx, i+1, "", id, "")
+		if err != nil {
+			return "", err
+		}
+		compare = append(compare, r)
+	}
 	all := concat(growth, sentiment, labor, inflation, expect, fed, credit)
 	var ids []string
-	for _, t := range []string{"growth", "sentiment", "labor", "inflation", "expectations", "fed", "credit", "energy"} {
+	for _, t := range []string{"growth", "sentiment", "labor", "inflation", "expectations", "fed", "credit", "energy", "fed_compare"} {
 		ids = append(ids, w.table(t)...)
 	}
-	sources := w.sourcesWithTexts(w.seriesSources(ids)...)
+	srcs := w.seriesSources(ids)
+	if slices.Contains(w.table(config.TableFedCompare), config.KeyRowFedPath) && !slices.Contains(srcs, config.SourceYahoo) {
+		srcs = append(srcs, config.SourceYahoo) // the ZQ contracts of the path
+	}
+	sources := w.sourcesWithTexts(srcs...)
 
-	m := MonetaryReport{Header: w.newHeader("", w.title(), sources, staleIDs(all, energy), w.from, w.to), FedPath: fedPathReport(path), Credit: []GrowthRow{}}
+	m := MonetaryReport{Header: w.newHeader("", w.title(), sources, staleIDs(all, energy), w.from, w.to), FedPath: fedPathReport(path), Credit: []GrowthRow{}, FedCompare: compare}
 	if m.Released, err = w.releasedRows(ctx, all); err != nil {
 		return "", err
 	}
@@ -350,6 +365,9 @@ func growthCell(k kind, g *Tagged) string {
 	if g == nil {
 		return dash
 	}
+	if s, ok := g.Value.blank(); ok {
+		return s
+	}
 	switch g.Code {
 	case transform.QoQA, transform.QoQ, transform.MoM:
 		return pct1(g.Value.val())
@@ -363,6 +381,9 @@ func growthCell(k kind, g *Tagged) string {
 func laborChange(k kind, c *Tagged) string {
 	if c == nil {
 		return dash
+	}
+	if s, ok := c.Value.blank(); ok {
+		return s
 	}
 	switch c.Code {
 	case transform.D:
@@ -380,6 +401,9 @@ func laborAverage(k kind, a *Tagged) string {
 	if a == nil {
 		return dash
 	}
+	if s, ok := a.Value.blank(); ok {
+		return s
+	}
 	switch a.Code {
 	case transform.A3M:
 		return pct1(a.Value.val())
@@ -396,7 +420,7 @@ func growthRates(gs []Tagged) string {
 	names := map[string]string{transform.YoY: "YoY", transform.A3M: "3mA"}
 	var parts []string
 	for _, g := range gs {
-		parts = append(parts, names[g.Code]+" "+pct1(g.Value.val()))
+		parts = append(parts, names[g.Code]+" "+gapped(pct1)(g.Value))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -523,7 +547,8 @@ func quoteKind(symbol string) kind {
 // fedPath computes FED_PATH as of the period end.
 func (w *week) fedPath(ctx context.Context) (derived.FedPath, error) {
 	f := w.cfg.Yahoo.FedFundsFutures
-	evs, err := w.releasesBetween(ctx, w.from.AddDate(0, 0, -7), w.to.AddDate(0, 0, 400))
+	// FOMC meetings whatever the region (another region compares, EA4)
+	evs, err := w.st.Releases(ctx, w.from.AddDate(0, 0, -7), w.to.AddDate(0, 0, 400))
 	if err != nil {
 		return derived.FedPath{}, err
 	}

@@ -147,6 +147,8 @@ type FOMCNotice struct {
 	LastMeeting Day `json:"last_meeting"`
 	WeeksAgo    int `json:"weeks_ago"`
 	Next        Day `json:"next"`
+	// RefreshedIn is the weekly export that repeats the file (C4).
+	RefreshedIn string `json:"refreshed_in"`
 }
 
 // FOMCDissent is a group of votes against the decision.
@@ -182,19 +184,25 @@ type FOMCMeetingDoc struct {
 	Published time.Time `json:"published"`
 	Body      string    `json:"body"`
 	URL       string    `json:"url"`
+	// FirstWeek is the earlier export that carried the body; the Markdown
+	// of a repeated file then names it instead of the body (B1).
+	FirstWeek string `json:"first_week,omitempty"`
 }
 
 // FOMCDiffReport is usa/monetary/fomc_diff.md: the decision, the diff with
 // the previous statement (null without one) and the meeting's other
 // documents in full.
 type FOMCDiffReport struct {
-	Header    Header           `json:"header"`
-	Notice    *FOMCNotice      `json:"notice"`
-	Statement FOMCDocument     `json:"statement"`
-	Previous  *FOMCDocument    `json:"previous"`
-	Decisions []FOMCDecision   `json:"decisions"`
-	Diff      []DiffEntry      `json:"diff"`
-	Documents []FOMCMeetingDoc `json:"documents"`
+	Header    Header         `json:"header"`
+	Notice    *FOMCNotice    `json:"notice"`
+	Statement FOMCDocument   `json:"statement"`
+	Previous  *FOMCDocument  `json:"previous"`
+	Decisions []FOMCDecision `json:"decisions"`
+	Diff      []DiffEntry    `json:"diff"`
+	// DiffFirstWeek is the earlier export with the whole marked statement;
+	// a repeated file keeps only the changed sentences (B1).
+	DiffFirstWeek string           `json:"diff_first_week,omitempty"`
+	Documents     []FOMCMeetingDoc `json:"documents"`
 }
 
 var diffKinds = map[textdiff.Kind]string{textdiff.Equal: "equal", textdiff.Added: "added", textdiff.Removed: "removed", textdiff.Changed: "changed"}
@@ -237,7 +245,9 @@ func fomcReport(owner config.ReportOwner, st, prev model.Document, docs []model.
 }
 
 // diffMarkdown renders the comparison of two statements.
-func diffMarkdown(entries []DiffEntry) string {
+func diffMarkdown(entries []DiffEntry) string { return diffOf(entries).Markdown() }
+
+func diffOf(entries []DiffEntry) textdiff.Diff {
 	d := textdiff.Diff{}
 	for _, e := range entries {
 		var k textdiff.Kind
@@ -248,7 +258,7 @@ func diffMarkdown(entries []DiffEntry) string {
 		}
 		d.Entries = append(d.Entries, textdiff.Entry{Kind: k, Old: e.Old, New: e.New, Para: e.Para})
 	}
-	return d.Markdown()
+	return d
 }
 
 func fomcETime(t time.Time) string { return t.Format("2006-01-02 15:04") + " ET" }
@@ -261,6 +271,23 @@ func fomcLink(d FOMCDocument) string {
 }
 
 // fomcNotice writes the first line of the file in a week without a meeting.
+// firstWeek is the export week that first carried d, or "" when d is new
+// in the period starting at from: published or first stored in it. A file
+// repeated every week keeps a long text only in the week it first went out.
+func firstWeek(d model.Document, from time.Time, loc *time.Location) string {
+	seen := d.PublishedAt
+	if d.FetchedAt.After(seen) {
+		seen = d.FetchedAt
+	}
+	if !seen.Before(from) {
+		return ""
+	}
+	return ISOWeek(seen, loc)
+}
+
+// diffBrief is diffMarkdown without the whole marked text.
+func diffBrief(entries []DiffEntry) string { return diffOf(entries).Brief() }
+
 func fomcNoticeLine(n FOMCNotice) string {
 	next := "нет в календаре"
 	if !n.Next.IsZero() {
@@ -427,7 +454,8 @@ func (w *week) fomcRefresh(ctx context.Context) (f File, ok bool, err error) {
 	}
 	var notice *FOMCNotice
 	if st.PublishedAt.Before(w.from) {
-		notice = &FOMCNotice{LastMeeting: Day{st.PublishedAt.In(w.et)}, WeeksAgo: int(w.to.Sub(st.PublishedAt).Hours() / 24 / 7), Next: nextDay} // whole weeks
+		notice = &FOMCNotice{LastMeeting: Day{st.PublishedAt.In(w.et)}, WeeksAgo: int(w.to.Sub(st.PublishedAt).Hours() / 24 / 7), Next: nextDay, // whole weeks
+			RefreshedIn: w.iso}
 	}
 	mdocs, err := meetingDocs(ctx, w.st, st, w.to, w.et)
 	if err != nil {
@@ -436,7 +464,19 @@ func (w *week) fomcRefresh(ctx context.Context) (f File, ok bool, err error) {
 	stWeek := ISOWeek(st.PublishedAt, w.loc)
 	from := WeekEnd(st.PublishedAt, w.loc).AddDate(0, 0, -7)
 	owner := config.ReportOwner{Region: w.region, Agent: w.agent, Report: w.rep}
-	body, err := w.report(w.path(), config.ReportFOMCDiff, fomcReport(owner, st, prev, mdocs, stWeek, from, w.now, w.loc, w.et, notice))
+	m := fomcReport(owner, st, prev, mdocs, stWeek, from, w.now, w.loc, w.et, notice)
+	m.Header.File = w.path()
+	if notice != nil { // a week without a meeting: long texts that went out before are named, not repeated
+		if m.Previous != nil {
+			m.DiffFirstWeek = firstWeek(st, w.from, w.loc)
+		}
+		for i, d := range mdocs {
+			if d.DocType != fedtexts.DocImplementationNote {
+				m.Documents[i].FirstWeek = firstWeek(d, w.from, w.loc)
+			}
+		}
+	}
+	body, err := w.report(w.path(), config.ReportFOMCDiff, m)
 	if err != nil {
 		return File{}, false, err
 	}

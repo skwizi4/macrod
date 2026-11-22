@@ -20,21 +20,38 @@ import (
 type kind int
 
 const (
-	kindIndex kind = iota // index level, one decimal: 66.1
-	kindRate              // rate, yield, spread in %: 3.52%, changes in b.p.
-	kindPct               // other percentages: 4.3%, changes in p.p.
-	kindBn                // dollar amounts, in billions
-	kindThous             // thousands of persons: 7 210 тыс.
-	kindCount             // persons, contracts: 231 000
-	kindUSD               // a price in dollars, two decimals: 37.24 $
-	kindRatio             // 0.99
-	kindBP                // already in basis points: 66 б.п.
-	kindPx                // an index quote: whole from 1 000 on (28 958), else two decimals (19.45)
-	kindUSD0              // a large dollar price: 80 150 $
-	kindBnEUR             // euro amounts, in billions
-	kindEUR               // a price in euro, two decimals: 31.40 €
-	kindFX                // an exchange rate, four decimals: 1.1634
+	kindIndex  kind = iota // index level, one decimal: 66.1
+	kindRate               // rate, yield, spread in %: 3.52%, changes in b.p.
+	kindPct                // other percentages: 4.3%, changes in p.p.
+	kindBn                 // dollar amounts, in billions
+	kindThous              // thousands of persons: 7 210 тыс.
+	kindCount              // persons, contracts: 231 000
+	kindUSD                // a price in dollars, two decimals: 37.24 $
+	kindRatio              // 0.99
+	kindBP                 // already in basis points: 66 б.п.
+	kindPx                 // an index quote: whole from 1 000 on (28 958), else two decimals (19.45)
+	kindUSD0               // a large dollar price: 80 150 $
+	kindBnEUR              // euro amounts, in billions
+	kindEUR                // a price in euro, two decimals: 31.40 €
+	kindFX                 // an exchange rate, four decimals: 1.1634
+	kindFX2                // an exchange rate of 20 and more (yen crosses), two decimals: 176.83
+	kindIndex3             // an index below 1 in absolute value (CISS), three decimals: 0.046
 )
+
+// byMagnitude refines k by the last level: a yen cross in four decimals or
+// a stress index of 0.05 in one would hide its moves (EC2, ТЗ §17.8).
+func (k kind) byMagnitude(level transform.Value) kind {
+	if !level.OK {
+		return k
+	}
+	switch {
+	case k == kindFX && math.Abs(level.V) >= 20:
+		return kindFX2
+	case k == kindIndex && math.Abs(level.V) < 1:
+		return kindIndex3
+	}
+	return k
+}
 
 func kindOfUnits(id, u string) kind {
 	switch {
@@ -93,6 +110,10 @@ func (k kind) level(v transform.Value) string {
 		return num(v.V, 2, false) + " €"
 	case kindFX:
 		return num(v.V, 4, false)
+	case kindFX2:
+		return num(v.V, 2, false)
+	case kindIndex3:
+		return num(v.V, 3, false)
 	case kindThous:
 		return num(v.V, 0, false) + " тыс."
 	case kindCount:
@@ -126,6 +147,10 @@ func (k kind) shownDecimals() (dec int, ok bool) {
 		return 0, true
 	case kindFX:
 		return 4, true
+	case kindFX2:
+		return 2, true
+	case kindIndex3:
+		return 3, true
 	}
 	return 0, false
 }
@@ -167,6 +192,10 @@ func (k kind) change(v transform.Value, withUnit bool) string {
 		return num(v.V, 0, true)
 	case kindFX:
 		return num(v.V, 4, true)
+	case kindFX2:
+		return num(v.V, 2, true)
+	case kindIndex3:
+		return num(v.V, 3, true)
 	}
 	return num(v.V, 1, true)
 }
@@ -197,6 +226,10 @@ type view struct {
 	Quality string
 	// Relative: the weekly changes are % changes (prices, index ratios).
 	Relative bool
+	// Blank says why the series has no level (a manual series not typed
+	// in); Gap is its line in the missing section, empty for none.
+	Blank *Missing
+	Gap   string
 }
 
 // has reports whether code is configured for the series.
@@ -237,8 +270,13 @@ type spec struct {
 }
 
 // load builds the view of r as of the period.
-func (w *week) load(ctx context.Context, r ref, sp spec) (view, error) {
-	v := view{ref: r, Label: sp.Label, Codes: sp.Codes, Factor: 1, Relative: sp.Relative}
+func (w *week) load(ctx context.Context, r ref, sp spec) (v view, err error) {
+	defer func() {
+		if err == nil {
+			w.used = append(w.used, v) // for the dates of the header (C1)
+		}
+	}()
+	v = view{ref: r, Label: sp.Label, Codes: sp.Codes, Factor: 1, Relative: sp.Relative}
 	meta, ok, err := w.st.Meta(ctx, r.Source, r.ID)
 	if err != nil {
 		return v, err
@@ -284,6 +322,9 @@ func (w *week) load(ctx context.Context, r ref, sp spec) (view, error) {
 	have, short := transform.ZHistory(tin)
 	zPending := short && have > 0 && slices.Contains(sp.Codes, transform.Z)
 	v.V, v.Last = res.Values, res.Date
+	if sp.Kind == nil {
+		v.Kind = v.Kind.byMagnitude(v.V[transform.Level])
+	}
 	for len(obs) > 0 && obs[len(obs)-1].Date.After(w.asOf) {
 		obs = obs[:len(obs)-1]
 	}
@@ -418,7 +459,38 @@ func (w *week) resolve(ctx context.Context, name string, extra ...string) (view,
 	if mark := qualityFlags[def.Quality]; mark != "" {
 		v.Flags = append(v.Flags, mark)
 	}
+	if def.Quality == config.QualityManual && v.Last.IsZero() {
+		if err := w.manualBlank(ctx, &v); err != nil {
+			return v, err
+		}
+	}
 	return v, nil
+}
+
+// manualBlank says why a manual series has no value (К7): its release has
+// passed and nothing was typed in, or it is still to come, or no release
+// day is known at all. The name is the one of its bot reminder (Ifo).
+func (w *week) manualBlank(ctx context.Context, v *view) error {
+	name := v.Label
+	if r := w.cfg.Manual.Reminder; r != nil && slices.Contains(r.Series, v.ID) {
+		name = r.Name
+	}
+	day, passed, next, err := w.releaseDay(ctx, v.ID)
+	if err != nil {
+		return err
+	}
+	how := "бот: ответ на напоминание или `macroctl input`"
+	switch {
+	case passed:
+		v.Blank = &Missing{Reason: reasonNotEntered, Release: Day{day}, Text: "нет ввода"}
+		v.Gap = "релиз " + day.Format(time.DateOnly) + " прошёл, значение не введено (" + how + ")"
+	case !next.IsZero():
+		v.Blank = &Missing{Reason: reasonAwaiting, Release: Day{next}, Text: "ждём " + name + " " + next.Format("01-02")}
+	default:
+		v.Blank = &Missing{Reason: reasonNotEntered, Text: "нет ввода"}
+		v.Gap = "значение не введено, дат релиза нет (" + how + "; даты — боту)"
+	}
+	return nil
 }
 
 // fallbackFlags says that a derived series was computed with a stand-in

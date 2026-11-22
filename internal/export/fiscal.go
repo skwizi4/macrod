@@ -534,6 +534,9 @@ func treasuryNextLine(next []TreasuryNext) string {
 
 // levelCell is a level in tables: SAAR amounts say so.
 func levelCell(k kind, saar bool, q Quantity) string {
+	if s, ok := q.blank(); ok {
+		return s
+	}
 	s := k.level(q.val())
 	if saar && q.Value != nil {
 		s += " в год (SAAR)"

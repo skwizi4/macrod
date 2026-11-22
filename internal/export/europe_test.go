@@ -198,10 +198,13 @@ func TestEuropeRowsAndFlags(t *testing.T) {
 	if u := rows["GER40_NDX"].Change1W.Unit; u != unitPercent {
 		t.Errorf("GER40_NDX change unit = %s", u)
 	}
-	if r := rows["ECB_ASSETS"]; r.Level.Unit != unitEURBn || *r.Level.Value != 5913.173 {
-		t.Errorf("ECB_ASSETS = %+v", r.Level)
+	// Markets only (QE7): the macro rows of E1/E2 are not repeated here.
+	for _, id := range []string{"ECB_ASSETS", "HICP", "GDP_EA", "ZEW_SENTIMENT", "IFO_CLIMATE", "MDE10.AS", "IRS_DE_10Y"} {
+		if _, ok := rows[id]; ok {
+			t.Errorf("markets_eu has the row %s", id)
+		}
 	}
-	for _, want := range []string{"| Баланс Евросистемы | 2026-11-06 | 5 913 млрд € |", "| EUR/USD | 2026-11-06 | 1.1228 |", "| BTP-Bund 10Y | 2026-11-06 | 102 б.п. |"} {
+	for _, want := range []string{"| EUR/USD | 2026-11-06 | 1.1228 |", "| BTP-Bund 10Y | 2026-11-06 | 102 б.п. |"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markets_eu.md has no %q", want)
 		}

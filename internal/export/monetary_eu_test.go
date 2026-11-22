@@ -79,7 +79,7 @@ func TestEuropeMonetaryGolden(t *testing.T) {
 			source, id, freq, units string
 			obs                     []model.Observation
 		}{
-			{"eurostat", "GDP_EA", "q", "Millions of Euro", quarterly("2025-07-01", 3320000, 3333000, 3345000, 3359489, 3373440)},
+			{"eurostat", "GDP_EA", "q", "Millions of Euro", quarterly("2025-07-01", 3320000, 3333000, 3345000, 3359489)},
 			{"ecb", "HICP", "m", "Index", monthly("2025-10-01", 100.74, 100.9, 101.2, 101.0, 101.5, 102.1, 102.5, 102.8, 103.0, 103.24, 103.9, 104.31, 104.77)},
 			{"ecb", "HICP_SA", "m", "Index", monthly("2026-04-01", 102.6, 102.9, 103.0, 103.04, 103.6, 104.17, 104.51)},
 			{"ecb", "ECB_DFR", "d", config.UnitsRate, weekdays("2026-11-06", 40, 2.5)},
@@ -91,6 +91,10 @@ func TestEuropeMonetaryGolden(t *testing.T) {
 		}
 		// ZEW: history first, then the November release in the week.
 		if err := put(tx, "zew", "ZEW_SENTIMENT", "m", "Balance", monthly("2026-08-01", 34.7, 37.3), history); err != nil {
+			return err
+		}
+		// GDP flash in the week: section 1 reads it as section 2.1 does (EA2).
+		if err := put(tx, "eurostat", "GDP_EA", "q", "Millions of Euro", quarterly("2026-07-01", 3373440), release); err != nil {
 			return err
 		}
 		return put(tx, "zew", "ZEW_SENTIMENT", "m", "Balance", monthly("2026-10-01", 28.1), release)
@@ -124,6 +128,9 @@ func TestEuropeMonetaryGolden(t *testing.T) {
 	}
 	if m.ECBTexts == nil || len(m.ECBTexts.Documents) != 1 || m.ECBTexts.Next == nil || len(m.FedPath.Rows) != 0 {
 		t.Errorf("ecb texts %+v, fed path rows %d", m.ECBTexts, len(m.FedPath.Rows))
+	}
+	if sec := md[strings.Index(md, "## 1."):strings.Index(md, "## 2.")]; !strings.Contains(sec, "| кв/кв 0.4% | кв/кв 0.4% |") || strings.Contains(sec, "QoQa") {
+		t.Errorf("GDP in section 1 is not quarter on quarter:\n%s", sec)
 	}
 	for _, bad := range []string{"USA", "ФРС", "FOMC", "ET)"} {
 		if strings.Contains(md, bad) {

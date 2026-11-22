@@ -3,13 +3,16 @@ package ecbtexts
 import (
 	"bytes"
 	"fmt"
+	"html"
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/PuerkitoBio/goquery"
 
 	"macro-collector/internal/sources/htmltext"
+	"macro-collector/internal/textsel"
 )
 
 // page is a parsed ecb.europa.eu document page: the <main> column with
@@ -45,6 +48,13 @@ func parsePage(b []byte) (page, error) {
 		}
 	}
 	section = clean(section)
+	// EC4: questions are paragraphs set in bold; label them and the
+	// answers in Q&A transcripts and interviews.
+	if top := qaParagraph(section); top != nil {
+		labelQA(top.NextAll(), answerer(p.Subtitle))
+	} else if strings.HasPrefix(p.Subtitle, "Interview with") {
+		labelQA(section.Children(), answerer(p.Subtitle))
+	}
 	p.Body = htmltext.Text(section)
 	if p.Body == "" {
 		return page{}, fmt.Errorf("parse page %q: empty body", p.Title)
@@ -59,6 +69,45 @@ func parsePage(b []byte) (page, error) {
 		p.Intro = htmltext.Text(intro)
 	}
 	return p, nil
+}
+
+// questionRunes is the shortest question; shorter bold paragraphs
+// ("Disclaimer") are not questions.
+const questionRunes = 20
+
+// labelQA starts each question (a paragraph whose whole text is bold) with
+// textsel.QuestionLabel and the first paragraph after it with "<answerer>: ".
+func labelQA(paras *goquery.Selection, answerer string) {
+	afterQuestion := false
+	paras.Each(func(_ int, s *goquery.Selection) {
+		if !s.Is("p") {
+			return
+		}
+		text := htmltext.Clean(s.Text())
+		if text == "" {
+			return
+		}
+		bold := htmltext.Clean(s.Find("strong, b").Text())
+		switch {
+		case bold == text && utf8.RuneCountInString(text) >= questionRunes:
+			s.PrependHtml(html.EscapeString(textsel.QuestionLabel))
+			afterQuestion = true
+		case afterQuestion:
+			s.PrependHtml(html.EscapeString(answerer + ": "))
+			afterQuestion = false
+		}
+	})
+}
+
+// answerer is the surname of the first person of the subtitle ("Christine
+// Lagarde, President of the ECB, …", "Interview with Christine Lagarde,
+// …"), or "Ответ" without one.
+func answerer(subtitle string) string {
+	name, _, _ := strings.Cut(strings.TrimPrefix(subtitle, "Interview with "), ",")
+	if f := strings.Fields(name); len(f) > 0 && len(f) <= 4 {
+		return f[len(f)-1]
+	}
+	return strings.TrimSuffix(textsel.AnswerLabel, ": ")
 }
 
 // qaParagraph is the child of section holding the #qa anchor ("* * *"),

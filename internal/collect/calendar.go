@@ -2,9 +2,11 @@ package collect
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"macro-collector/internal/calendar"
@@ -187,6 +189,11 @@ func RefreshCalendars(ctx context.Context, cfg *config.Config, st *store.Store, 
 	if earnings != nil && cfg.Earnings.Enabled && cfg.EDGAR.Enabled {
 		sum.Earnings, sum.EarningsNoDate, sum.EarningsErr = refreshEarnings(ctx, cfg, st, earnings, log)
 	}
+	if earnings != nil {
+		if err := refreshDailyEarnings(ctx, cfg, st, earnings, log); err != nil {
+			sum.EarningsErr = errors.Join(sum.EarningsErr, err)
+		}
+	}
 	if ecb := NewECBClient(cfg, root); ecb != nil {
 		sum.ECB, sum.ECBErr = RefreshECBCalendar(ctx, cfg, st, ecb, root)
 	}
@@ -204,4 +211,62 @@ func NewEarningsClient(cfg *config.Config, root *slog.Logger) EarningsClient {
 	}
 	log := logging.For(root, nasdaq.Source)
 	return nasdaq.New(cfg.Earnings.Endpoint, httpx.New(httpx.WithLogger(log), httpx.WithInterval(time.Second)), log)
+}
+
+// refreshDailyEarnings stores the next report date of the morning brief's
+// US stocks that the earnings calendar does not cover (no EDGAR company):
+// one issuer_report_dates row per ticker, period config.DailyNasdaqPeriod.
+// A ticker without a date keeps its row (it is in the past by then).
+func refreshDailyEarnings(ctx context.Context, cfg *config.Config, st *store.Store, client EarningsClient, log *slog.Logger) error {
+	tickers := cfg.DailyNasdaqTickers()
+	var ds []store.IssuerReportDate
+	var errs []error
+	for _, t := range tickers {
+		d, err := client.EarningsDate(ctx, t)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			log.Warn("daily earnings date failed", "ticker", t, "err", err)
+			errs = append(errs, err)
+			continue
+		}
+		if !d.OK {
+			continue
+		}
+		ds = append(ds, store.IssuerReportDate{Ticker: t, Period: config.DailyNasdaqPeriod, Date: d.Date,
+			Title: nasdaqWhen(d), URL: strings.ReplaceAll(cfg.Earnings.Endpoint, "{ticker}", t)})
+	}
+	if len(ds) > 0 {
+		var moved []store.Moved
+		err := st.Write(ctx, func(tx *sql.Tx) (err error) {
+			_, moved, err = store.UpsertIssuerReportDates(tx, ds, time.Now())
+			return err
+		})
+		if err != nil {
+			return fmt.Errorf("daily earnings dates: %w", err)
+		}
+		for _, m := range moved {
+			log.Info("daily earnings date moved", "period", m.Period, "old", m.Old.Format(time.DateOnly), "new", m.New.Format(time.DateOnly))
+		}
+	}
+	if len(errs) > 0 && len(errs) == len(tickers) {
+		return fmt.Errorf("daily earnings dates: every ticker failed: %w", errors.Join(errs...))
+	}
+	return nil
+}
+
+// nasdaqWhen is the title of a Nasdaq date: the session and the estimate.
+func nasdaqWhen(d nasdaq.EarningsDate) string {
+	when := "время не объявлено"
+	switch d.Time {
+	case nasdaq.TimeAfterClose:
+		when = "после закрытия"
+	case nasdaq.TimeBeforeOpen:
+		when = "до открытия"
+	}
+	if d.Estimated {
+		when += ", дата — оценка Nasdaq"
+	}
+	return when
 }

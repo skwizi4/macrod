@@ -213,3 +213,91 @@ func TestECBWeeklyRefresh(t *testing.T) {
 		}
 	}
 }
+
+// A week without a meeting repeats ecb_diff.md (B1, C4): the decision and the
+// changed sentences stay, the whole marked statement and the Q&A that went
+// out in an earlier week are named, not repeated. A Q&A first stored this
+// week still comes in full.
+func TestECBRepeatWeekNamesEarlierTexts(t *testing.T) {
+	sep := time.Date(2026, 9, 10, 12, 15, 0, 0, time.UTC)
+	oct := time.Date(2026, 10, 29, 13, 15, 0, 0, time.UTC)
+	qaBody := "Question: will you hike again? Answer: we are data dependent."
+	render := func(t *testing.T, qaStored time.Time) string {
+		cfg := euConfig(t)
+		ctx := context.Background()
+		st, err := store.Open(ctx, cfg.DBPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer st.Close()
+		putDocs(t, st,
+			ecbDoc("ecb.mp260910", ecbtexts.DocDecision, sep, ecbDecisionSep),
+			ecbDoc("ecb.mp261029", ecbtexts.DocDecision, oct, ecbDecisionOct),
+			ecbDoc("ecb.is260910", ecbtexts.DocStatement, sep.Add(30*time.Minute), "Inflation is too high. We act decisively."),
+			ecbDoc("ecb.is261029", ecbtexts.DocStatement, oct.Add(30*time.Minute), "Inflation is too high. We stay vigilant."))
+		qa := ecbDoc("ecb.is261029"+ecbtexts.QASuffix, ecbtexts.DocPressConference, oct.Add(3*time.Hour), qaBody)
+		if err := st.Write(ctx, func(tx *sql.Tx) error { _, _, err := store.UpsertDocument(tx, qa, qaStored); return err }); err != nil {
+			t.Fatal(err)
+		}
+		now := time.Date(2026, 11, 15, 15, 0, 0, 0, time.UTC)
+		x := &Weekly{Store: st, Config: cfg, Region: &cfg.Regions[0], Now: func() time.Time { return now }}
+		end, err := PeriodEndOfWeek("2026-W46", cfg.Location)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, _, err := x.Render(ctx, end)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if f.Path == "eu/monetary_macro/ecb_diff.md" {
+				return f.Body
+			}
+		}
+		t.Fatal("no ecb_diff.md")
+		return ""
+	}
+
+	md := render(t, oct.Add(3*time.Hour))
+	for _, s := range []string{
+		"refreshed_in: 2026-W46",
+		"### Изменено",
+		"Полный текст заявления с разметкой — в экспорте 2026-W44 (`archive/2026-W44/eu/monetary_macro/ecb_diff.md`).",
+		"Полный текст — в экспорте 2026-W44 (`archive/2026-W44/eu/monetary_macro/ecb_diff.md`); на этой неделе не изменился.",
+		"Ссылка: https://www.ecb.europa.eu/press/ecb.is261029" + ecbtexts.QASuffix + ".en.html",
+	} {
+		if !strings.Contains(md, s) {
+			t.Errorf("missing %q in\n%s", s, md)
+		}
+	}
+	_, statement, _ := strings.Cut(md, "## Заявление: изменения текста")
+	if strings.Contains(md, qaBody) || strings.Contains(statement, "Полный текст с разметкой\n") {
+		t.Errorf("repeated texts in\n%s", md)
+	}
+
+	late := render(t, time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC)) // the Q&A reached the database this week
+	if !strings.Contains(late, qaBody) {
+		t.Errorf("a Q&A first stored this week is named, not shown:\n%s", late)
+	}
+}
+
+func TestFirstWeek(t *testing.T) {
+	loc, _ := time.LoadLocation("Europe/Bratislava")
+	from := time.Date(2026, 11, 8, 15, 0, 0, 0, time.UTC) // W46 starts Sunday 16:00 CET
+	oct29 := time.Date(2026, 10, 29, 15, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name               string
+		published, fetched time.Time
+		want               string
+	}{
+		{"published this week", from.Add(time.Hour), from.Add(time.Hour), ""},
+		{"stored this week", oct29, from.Add(48 * time.Hour), ""},
+		{"went out in W44", oct29, oct29.Add(time.Hour), "2026-W44"},
+		{"no fetch time", oct29, time.Time{}, "2026-W44"},
+	} {
+		got := firstWeek(model.Document{PublishedAt: c.published, FetchedAt: c.fetched}, from, loc)
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}

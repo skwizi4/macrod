@@ -2,6 +2,7 @@ package export
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"regexp"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"macro-collector/internal/sources/irpress"
 	"macro-collector/internal/sources/irxlsx"
 	"macro-collector/internal/store"
+	"macro-collector/internal/textsel"
 	"macro-collector/internal/transform"
 )
 
@@ -112,6 +114,10 @@ type IssuerRelease struct {
 	URL        string   `json:"url"`
 	Full       bool     `json:"full"`
 	Paragraphs []string `json:"paragraphs"`
+	// Repeats and OverLimit are paragraphs left out of a full release:
+	// repeated ones, and ones that did not fit in release_chars whole.
+	Repeats   int `json:"repeats"`
+	OverLimit int `json:"over_limit"`
 }
 
 // IssuerNextRow is a company's next report date (section 2); Date zero:
@@ -378,6 +384,9 @@ func (w *week) issuerReportRow(c *issuer, d config.IssuerDate, a IssuerAnnual) I
 	}
 	shares := issuerShares(c)
 	row.Reaction.HasShares = shares > 0
+	if shares <= 0 {
+		row.Reaction.CapChange.Missing = &Missing{Reason: reasonNoShares, Text: "нет числа акций"}
+	}
 	re := transform.PriceReaction(c.closes, d.Day, session)
 	if !re.Pct.OK {
 		if !re.Waiting.IsZero() && !re.Waiting.Before(model.DayIn(w.now, w.et)) {
@@ -576,8 +585,9 @@ func fiscalQuarter(q *config.IssuerQuarterly, end time.Time) (fy, quarter int) {
 var quoteRe = regexp.MustCompile(`[“"«][^”"»]{40,}[”"»]`)
 
 // issuerReleases are the company's releases of the period, newest first:
-// the first full_releases with their outlook paragraphs and quotes (up to
-// release_chars), the rest as lines.
+// the first full_releases with a paragraph on outlook or guidance get those
+// paragraphs and the quotes (whole, without repeats, up to release_chars),
+// the rest are lines.
 func (w *week) issuerReleases(ctx context.Context, c *issuer) ([]IssuerRelease, error) {
 	docs, err := w.st.DocumentsBetween(ctx, irpress.Source(c.cfg.Ticker), w.from, w.to)
 	if err != nil {
@@ -586,38 +596,50 @@ func (w *week) issuerReleases(ctx context.Context, c *issuer) ([]IssuerRelease, 
 	slices.SortStableFunc(docs, func(a, b model.Document) int { return b.PublishedAt.Compare(a.PublishedAt) })
 	sec := w.cfg.Issuers
 	var out []IssuerRelease
-	for i, d := range docs {
+	full := 0
+	for _, d := range docs {
 		r := IssuerRelease{Ticker: c.cfg.Ticker, Name: c.cfg.Name, Published: Day{d.PublishedAt.In(w.et)}, Title: d.Title, URL: d.URL,
-			Full: i < sec.FullReleases, Paragraphs: []string{}}
-		if r.Full {
-			r.Paragraphs = releaseParagraphs(d.Body, sec.Paragraph, sec.ReleaseChars)
+			Paragraphs: []string{}}
+		if full < sec.FullReleases && hasOutlook(d.Body, sec.Paragraph) {
+			full++
+			r.Full = true
+			r.Paragraphs, r.Repeats, r.OverLimit = releaseParagraphs(d.Body, sec.Paragraph, sec.ReleaseChars)
 		}
 		out = append(out, r)
 	}
 	return out, nil
 }
 
+// hasOutlook: a paragraph of the release is on outlook or guidance
+// (issuers.paragraphs); quotes alone (orders, deliveries) do not count.
+func hasOutlook(body string, match *regexp.Regexp) bool {
+	return match != nil && slices.ContainsFunc(strings.Split(body, "\n\n"), match.MatchString)
+}
+
 // releaseParagraphs picks the paragraphs on outlook and guidance and the
-// quotes, in text order, up to limit characters (a longer paragraph is
-// cut). Numbers are not read from them.
-func releaseParagraphs(body string, match *regexp.Regexp, limit int) []string {
-	out := []string{}
-	left := limit
-	for _, p := range strings.Split(body, "\n\n") {
-		p = strings.TrimSpace(p)
-		if p == "" || left <= 0 {
-			continue
-		}
-		if !(match != nil && match.MatchString(p)) && !quoteRe.MatchString(p) {
-			continue
-		}
-		if r := []rune(p); len(r) > left {
-			p = strings.TrimSpace(string(r[:max(left-1, 0)])) + "…"
-		}
-		out = append(out, p)
-		left -= len([]rune(p))
+// quotes, whole, in text order, without repeats, while they fit in limit
+// characters. Numbers are not read from them.
+func releaseParagraphs(body string, match *regexp.Regexp, limit int) (paras []string, repeats, overLimit int) {
+	r := textsel.Pick(body, func(p string) bool {
+		return (match != nil && match.MatchString(p)) || quoteRe.MatchString(p)
+	}, limit)
+	return r.Paragraphs, r.Dups, r.Skipped
+}
+
+// releaseOmitted is the line under a full release on what was left out, or
+// "".
+func releaseOmitted(r IssuerRelease) string {
+	var parts []string
+	if r.Repeats > 0 {
+		parts = append(parts, fmt.Sprintf("повторов — %d", r.Repeats))
 	}
-	return out
+	if r.OverLimit > 0 {
+		parts = append(parts, fmt.Sprintf("не вошло в лимит целиком — %d", r.OverLimit))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "[Опущено абзацев: " + strings.Join(parts, ", ") + ".]"
 }
 
 // Template cells of the file.
@@ -633,10 +655,14 @@ func issuerReactionCell(r IssuerReaction) string {
 	return dash
 }
 
-// issuerCapCell is "≈ +4.2 млрд €" or "—".
+// issuerCapCell is "≈ +4.2 млрд €", "ждём close 11-12", "нет числа
+// акций" or "—" (no price reaction).
 func issuerCapCell(r IssuerReaction) string {
 	if v := r.CapChange.val(); v.OK && r.Pct.Value != nil {
 		return "≈ " + num(v.V, 1, true) + " " + bnLabel(r.CapChange.Unit)
+	}
+	if s, ok := r.CapChange.blank(); ok {
+		return s
 	}
 	if r.HasShares && !r.WaitingClose.IsZero() {
 		return "ждём close " + r.WaitingClose.Format("01-02")

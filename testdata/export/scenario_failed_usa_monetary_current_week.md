@@ -8,6 +8,7 @@ kind: weekly
 sources_ok: []
 sources_failed: [fred, yahoo, fed]
 stale_series: []
+price_dates: FRED 2026-10-23; Yahoo 2026-10-23; FRED 2026-10-17 (недельный)
 ---
 
 # USA Monetary — 2026-W43
@@ -30,32 +31,32 @@ stale_series: []
 | Показатель | Дата | Уровень | QoQa / MoM | YoY | 3mA | z | Флаги |
 |---|---|---|---|---|---|---|---|
 | Real GDP | 2026-Q2 | 30 526 млрд $ | 0.9% | 1.3% | — | — |  |
-| GDPNow | 2026-Q3 | 2.4% | Δ −0.8 | — | — | — | rev |
+| GDPNow | 2026-Q3 | 2.4% | Δ −0.8 | — | — | −7.7 | rev |
 | Nominal GDP | 2026-Q2 | 39 304 млрд $ | 0.9% | 1.0% | — | — |  |
 | GDP Deflator | 2026-Q2 | 163.5 | 2.7% | 2.9% | — | — |  |
 | Personal Consumption | 2026-08 | 26 783 млрд $ | 0.4% | 1.0% | 4.2% | — |  |
-| Net Exports | 2026-Q2 | −1 146 млрд $ | Δ −2.8 | — | — | — |  |
-| Personal Saving Rate | 2026-08 | 5.8% | Δ 0.0 | — | — | — |  |
+| Net Exports | 2026-Q2 | −1 146 млрд $ | Δ −2.8 | — | — | −1.7 |  |
+| Personal Saving Rate | 2026-08 | 5.8% | Δ 0.0 | — | — | +2.0 |  |
 
 ### 2.2 Сентимент
 | Показатель | Дата | Уровень | Δ | z | Флаги |
 |---|---|---|---|---|---|
 | UMich Sentiment | 2026-10 | 76.4 | 0.0 | +1.4 |  |
-| UMich Inflation Exp 1Y | 2026-10 | 4.1% | 0.0 | — |  |
+| UMich Inflation Exp 1Y | 2026-10 | 4.1% | 0.0 | +1.9 |  |
 
 UMich: FRED публикует с задержкой ~1 мес.
 
 ### 2.3 Рынок труда
 | Показатель | Дата | Уровень | Изменение | YoY | 3mA / 3m ср. | z | Флаги |
 |---|---|---|---|---|---|---|---|
-| Unemployment Rate | 2026-09 | 5.4% | 0.0 | — | — | — |  |
+| Unemployment Rate | 2026-09 | 5.4% | 0.0 | — | — | +1.8 |  |
 | Nonfarm Payrolls | 2026-09 | — | +323 тыс. | — | 3m ср.: +157 тыс. | — |  |
 | Initial Claims | 2026-10-17 | 268 242 | −2 367 | — | 4w ср.: 267 933 | +1.8 | rev |
 | Continued Claims | 2026-10-10 | 2 238 135 | −4 942 | — | 4w ср.: 2 246 075 | +0.1 |  |
 | Job Openings | 2026-08 | 9 353 тыс. | −7 тыс. | 2.9% | — | — |  |
-| Job Openings Rate | 2026-08 | 5.6% | 0.0 | — | — | — |  |
-| U/V | 2026-08 | 0.98 | 0.00 | — | — | — |  |
-| Quits Rate | 2026-08 | 2.5% | 0.0 | — | — | — |  |
+| Job Openings Rate | 2026-08 | 5.6% | 0.0 | — | — | +1.5 |  |
+| U/V | 2026-08 | 0.98 | 0.00 | — | — | −1.2 |  |
+| Quits Rate | 2026-08 | 2.5% | 0.0 | — | — | +1.4 |  |
 | Hires | 2026-08 | 6 804 тыс. | +27 тыс. | 2.2% | — | — |  |
 | Avg Hourly Earnings | 2026-09 | — | — | 1.5% | −1.1% | — |  |
 | Employment Cost Index | 2026-Q2 | — | QoQa 2.2% | 2.6% | — | — |  |
@@ -69,6 +70,7 @@ UMich: FRED публикует с задержкой ~1 мес.
 | Core CPI | 2026-09 | 3.4% | 0.1% | 2.6% | 3.7% |  |
 | Shelter CPI | 2026-09 | 1.0% | — | 4.2% | — |  |
 | Supercore CPI (услуги без жилья) | 2026-09 | 1.6% | −0.1% | −1.1% | −0.6% |  |
+| Core goods CPI (товары без еды и энергии) | 2026-09 | 3.0% | −0.1% | 0.1% | 1.5% |  |
 | Sticky CPI | 2026-09 | 4.1% | — | — | — |  |
 | PPI Final Demand | 2026-09 | 2.8% | 0.3% | — | — |  |
 | Core PPI | 2026-09 | 3.1% | 0.3% | — | — |  |
@@ -120,13 +122,13 @@ UMich: FRED публикует с задержкой ~1 мес.
 ## 3. Производные
 | Показатель | Значение | Δ | z |
 |---|---|---|---|
-| U/V | 0.98 | 0.00 | — |
+| U/V | 0.98 | 0.00 | −1.2 |
 | Траектория ставки до окт. 2027 | +57 б.п. | −4 б.п. за неделю (меньше повышений) | — |
 
 ## 4. Официальные тексты ФРС
 
 ### 2026-10-21 — Речь — Governor Christopher J. Waller — «Economic Outlook»
-Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. […]
+Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal. Inflation has moved down but remains above our 2 percent goal.
 Ссылка: https://www.federalreserve.gov/newsevents/speech/waller20261021a.htm
 
 ### 2026-10-22 — Beige Book

@@ -9,10 +9,20 @@ export:
   reports_dir: "${data_dir}/reports"
   # prompts_dir: "prompts" # промпты агентов <регион>/<агент>.md → instructions.md в папке агента (ТЗ §21.5);
   #   относительный путь — от папки этого файла: при ./data/config.yaml искать будет ./data/prompts
-  weekly_cron: "0 16 * * 0"          # воскресенье 16:00 Europe/Bratislava
+  weekly_cron: "0 16 * * 0"          # воскресенье 16:00 Europe/Bratislava; это же конец недели экспорта (одно время в неделю: "M H * * D")
   lookback_days: 7
   max_file_chars: 60000
   event_export: immediate             # FOMC/ЕЦБ — экспорт сразу после появления документа
+  texts:                              # отбор абзацев официальных текстов (аудит W46, батч 4): только целые абзацы, без повторов
+    # разделы о денежной политике: RE2, регистр не важен, целые слова; ищутся в заголовке раздела или его первом абзаце
+    policy_keywords: ['monetary policy', 'policy rates?', 'interest rates?', 'inflation', 'outlook', 'tightening', 'easing',
+                      'rate (cuts?|hikes?|increases?|reductions?)', '\bFOMC\b', 'federal funds', 'price stability',
+                      'policy (path|stance)', 'deposit facility']
+    select_doc_types: [speech, testimony, ecb_speech, ecb_interview]   # по разделам о политике; остальные типы — начальные абзацы до lead_chars
+    max_sections: 5                   # разделов речи с заголовками (вступление — всегда)
+    max_paragraphs: 8                 # абзацев (или пар вопрос–ответ) у текста без заголовков
+    max_chars: 12000                  # предохранитель на документ, режет только по границе абзаца
+    lead_chars: 3000                  # начальные абзацы заявлений, протоколов, Q&A, документов Минфина
 
 # Шаблоны: встроены в бинарник; файлы *.tmpl из этой папки заменяют одноимённые {{define}} (путь — от папки конфига).
 # templates_dir: "./my-templates"
@@ -40,7 +50,7 @@ regions:
               growth: [GDPC1, GDPNOW, GDP, GDPDEF, PCE, NETEXP, PSAVERT]
               sentiment: [UMCSENT, MICH]
               labor: [UNRATE, PAYEMS, ICSA, CCSA, JTSJOL, JTSJOR, U_V, JTSQUR, JTSHIL, CES0500000003, ECIALLCIV, ULCNFB, OPHNFB]
-              inflation: [CPIAUCSL, CPILFESL, CUSR0000SAH1, CUSR0000SASL2RS, STICKCPIM159SFRBATL, PPIFIS, PPIFES, WPSFD49116, PCEPI, PCEPILFE]
+              inflation: [CPIAUCSL, CPILFESL, CUSR0000SAH1, CUSR0000SASL2RS, CUSR0000SACL1E, STICKCPIM159SFRBATL, PPIFIS, PPIFES, WPSFD49116, PCEPI, PCEPILFE]
               expectations: [T5YIE, T5YIFR, T10YIE]
               fed: [DFF, DGS2, M2SL]
               energy: ["CL=F", "NG=F"]
@@ -268,6 +278,8 @@ site:
 notify:
   telegram_bot: false   # TG_BOT_TOKEN, TG_CHAT_ID в env (ТЗ §12.11)
   source_down_after: 24h   # «Источник X недоступен > 24 ч»
+  # file_recipients: ["123456789"]   # chat id, которым после экспорта приходят сами .md файлы (одним zip-архивом <регион>_<неделя>.zip с папками агентов);
+  #                                  # пишут тому же боту и должны нажать /start; бот отвечает только TG_CHAT_ID
 
 # Webhook (фаза 14, ТЗ §21.6): POST JSON о каждом экспорте на WEBHOOK_URL (env; URL может содержать токен).
 # WEBHOOK_SECRET (env, необязательно) — заголовок X-Macro-Signature: sha256=<HMAC-SHA256 тела>. Формат — README «Webhook».
@@ -322,6 +334,8 @@ fred:
     - { id: CPILFESL,   agent: usa_monetary, label: "Core CPI",                 transforms: [yoy, mom, a3m, a6m] }
     - { id: CUSR0000SAH1, agent: usa_monetary, label: "Shelter CPI",            transforms: [yoy, a3m] }
     - { id: CUSR0000SASL2RS, agent: usa_monetary, label: "Supercore CPI (услуги без жилья)", label_en: "Supercore CPI (services ex shelter)", transforms: [yoy, mom, a3m, a6m] }
+    # товары без еды и энергии (A8 аудита W46, LOOKUP 2026-11-19: FRED, Index 1982-1984=100, SA, BLS)
+    - { id: CUSR0000SACL1E, agent: usa_monetary, label: "Core goods CPI (товары без еды и энергии)", label_en: "Core goods CPI (goods ex food and energy)", transforms: [yoy, mom, a3m, a6m] }
     - { id: STICKCPIM159SFRBATL, agent: usa_monetary, label: "Sticky CPI",      transforms: [level] }
     - { id: PPIFIS,     agent: usa_monetary, label: "PPI Final Demand",         transforms: [yoy, mom] }
     - { id: PPIFES,     agent: usa_monetary, label: "Core PPI",                 transforms: [yoy, mom] }
@@ -419,6 +433,34 @@ treasury:
     - { name: buybacks,           agent: usa_fiscal, enabled: true }
   quarterly_refunding_url: "https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents"
 
+ust_curve:
+  # Treasury Daily Par Yield Curve Rates, XML (home.treasury.gov, без ключа; LOOKUP 2026-11-20).
+  # Кривая дня D выходит вечером D (ET) — утром в Европе это закрытие вчера; FRED DGS* приходит
+  # только на следующий вечер. Ключ ряда — имя элемента: BC_1YEAR, BC_2YEAR, BC_5YEAR, BC_10YEAR, BC_30YEAR.
+  enabled: true
+  endpoint: "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml"
+  poll_cron: "15 0,7 * * *"            # Europe/Bratislava: после публикации и запасной утром
+  series:
+    - { id: UST_1Y,  key: BC_1YEAR,  agent: usa_fiscal, label: "UST 1Y (Treasury)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+    - { id: UST_2Y,  key: BC_2YEAR,  agent: usa_fiscal, label: "UST 2Y (Treasury)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+    - { id: UST_5Y,  key: BC_5YEAR,  agent: usa_fiscal, label: "UST 5Y (Treasury)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+    - { id: UST_10Y, key: BC_10YEAR, agent: usa_fiscal, label: "UST 10Y (Treasury)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+    - { id: UST_30Y, key: BC_30YEAR, agent: usa_fiscal, label: "UST 30Y (Treasury)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+
+# Утренняя сводка (необязательно): exchange/daily/morning.md по будням для запланированной задачи Claude.
+# Символы акций — сначала в yahoo.symbols (тег агента своего региона: usa_micro / eu_micro). README «Утренняя сводка».
+# daily:
+#   enabled: true
+#   cron: "0 8 * * 1-5"                 # часовой пояс конфига
+#   max_chars: 24000                    # ≈ 6 тыс. токенов; сверх — режутся посты, затем неделя вперёд
+#   post_hours: 24                      # в понедельник +48 ч
+#   indices: ["yahoo/^NDX", "yahoo/NQ=F"]
+#   background: ["yahoo/^VIX", "yahoo/DX-Y.NYB", "yahoo/GC=F"]
+#   stocks:
+#     - { name: "США", earnings: nasdaq, symbols: [NVDA, AAPL, MSFT] }
+#   bonds:
+#     - { country: "США", note: "Treasury, par yield curve", tenors: { 1Y: ust_curve/UST_1Y, 2Y: ust_curve/UST_2Y, 5Y: ust_curve/UST_5Y, 10Y: ust_curve/UST_10Y, 30Y: ust_curve/UST_30Y } }
+
 # Европа (ЕЦБ, Бундесбанк, Eurostat, STOXX, ZEW, ручной ввод Ifo, тикеры и спреды) — пресет presets/eu-equities.yaml
 
 # PMI (США, еврозона, Германия, Китай), Conference Board — нет бесплатного API:
@@ -430,6 +472,8 @@ cftc:
   endpoint: "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
   # публикация пт 15:30 ET, бывают переносы на пн → проверка нового отчёта каждый будний вечер
   check_cron: "0 22 * * 1-5"          # Europe/Bratislava
+  # дни выхода, перенесённые CFTC с пятницы из-за праздника (cftc.gov → COT → Release Schedule); без них такая неделя выглядит как stale
+  delayed_releases: ["2026-01-05", "2026-06-22", "2026-07-06", "2026-11-16", "2026-11-30", "2026-12-28"]
   contracts:
     # код — cftc_contract_market_code (названия рынков менялись в 2022, ищем только по коду)
     # позиционирование — у News (D16, FIXES_W44 F5); Euro FX в USA sentiment, EU — фаза 7

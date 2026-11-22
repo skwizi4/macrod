@@ -7,7 +7,7 @@
 {{if .Week}}| Компания | Квартал | Отчёт (ET) | Выручка | YoY | EPS | YoY | Реакция цены | Δ кап. | Данные |
 |---|---|---|---|---|---|---|---|---|---|
 {{range .Week}}| {{.Ticker}} | {{.Quarter}} (до {{date .PeriodEnd}}) | {{reportTime .ReportAt .Session}} | {{moneyCell .Revenue}} | {{signedPct1 .RevenueYoY}} | {{epsCell .EPS .EPSApprox}} | {{epsYoY .EPSYoY .EPSApprox .OneOff}} | {{reactionMicro .Reaction}} | {{capChange .Reaction}} | {{if .Form}}{{.Form}}{{else}}—, ждём 10-Q{{end}} |
-{{end}}{{else}}Отчётов за неделю не было.
+{{end}}{{gapNotes .Week}}{{else}}Отчётов за неделю не было.
 {{end}}
 ## 2. Capex гиперскейлеров
 
@@ -40,7 +40,7 @@ Capex здесь — деньги за основные средства без 
 {{else}}| Компания | Тема | Цитата | Источник |
 |---|---|---|---|
 {{range .Signals}}| {{.Ticker}} | {{.Topic}} | {{slashCell .Sentence}} | {{.Source}} |
-{{end}}{{end}}
+{{end}}{{gapNotes .Signals}}{{end}}
 ## 6. Финансовые показатели
 
 {{template "micro_financials" .Financials}}
@@ -121,7 +121,7 @@ EBITDA* — операционная прибыль + амортизация (D&
 {{if .RPO}}| Компания | На дату | RPO | YoY |
 |---|---|---|---|
 {{range .RPO}}| {{.Ticker}} | {{date .Date}} | {{bn .RPO}}{{if .FromInstance}} ¹{{end}} | {{signedPct1 .RPOYoY}} |
-{{end}}{{end}}{{if rpoFromInstance .RPO}}
+{{end}}{{gapNotes .RPO}}{{end}}{{if rpoFromInstance .RPO}}
 ¹ Из XBRL-файла 10-Q/10-K (в сводных данных SEC нет): бэклог всей компании, у AMZN — в основном AWS. Сравнивать с другими компаниями стоит динамику (YoY), а не уровень.
 {{end}}{{if .NoRPO}}{{if not (rpoFromInstance .RPO)}}
 {{end}}{{noRPOLine .NoRPO}}

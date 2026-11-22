@@ -23,6 +23,38 @@
       "yahoo"
     ],
     "stale_series": null,
+    "price_dates": [
+      {
+        "source": "yahoo",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "fred",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "cboe",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "kalshi",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "polymarket",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "fred",
+        "freq": "w",
+        "date": "2026-10-21"
+      }
+    ],
     "title": "USA Sentiment — 2026-W43"
   },
   "reaction": {
@@ -647,7 +679,9 @@
         "open_interest": {
           "value": 255552,
           "unit": "count"
-        }
+        },
+        "next_release": "2026-10-30",
+        "status": ""
       },
       {
         "name": "10Y T-Note",
@@ -679,7 +713,9 @@
         "open_interest": {
           "value": 252241,
           "unit": "count"
-        }
+        },
+        "next_release": "2026-10-30",
+        "status": ""
       },
       {
         "name": "Euro FX",
@@ -711,7 +747,9 @@
         "open_interest": {
           "value": 255664,
           "unit": "count"
-        }
+        },
+        "next_release": "2026-10-30",
+        "status": ""
       }
     ],
     "mmf": {
@@ -951,6 +989,7 @@
   },
   "missing": {
     "stale": [],
+    "manual": [],
     "failures": [
       {
         "key": "yahoo:DX-Y.NYB",

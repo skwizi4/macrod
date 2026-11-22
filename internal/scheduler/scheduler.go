@@ -249,7 +249,7 @@ func New(d Deps) *Scheduler {
 		s.Events.Recheck(ctx, recheckWindow)
 	}})
 	s.Jobs = append(s.Jobs, Job{Name: "weekly export", Spec: cfg.Export.WeeklyCron, Run: func(ctx context.Context) {
-		// Fired at the period end (Sunday 16:00): the period that just closed.
+		// Fired at the period end (export.weekly_cron is the week boundary): the period that just closed.
 		now := time.Now()
 		if d.Clock != nil {
 			now = d.Clock.Now()

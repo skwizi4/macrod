@@ -75,6 +75,8 @@ type week struct {
 	region    *config.Region
 	agent     *config.Agent  // of the report being built
 	rep       *config.Report // the report being built
+	// used are the series loaded for the report being built.
+	used []view
 }
 
 // path is the file of the report being built.
@@ -182,6 +184,7 @@ func (x *Weekly) Render(ctx context.Context, end time.Time) ([]File, *week, erro
 				files, archive = append(files, f), append(archive, a...)
 				continue
 			}
+			w.used = nil
 			body, err := builders[w.rep.Kind](w, ctx)
 			if err != nil {
 				return nil, nil, fmt.Errorf("export %s: %w", path, err)
@@ -345,6 +348,9 @@ func (w *week) newHeader(file, title string, sources, stale []string, from, to t
 // report renders a report model: its Markdown is returned, its JSON kept for
 // the end of the rendering.
 func (w *week) report(path, report string, model any) (string, error) {
+	if m, ok := model.(priceDated); ok {
+		m.priceHeader().PriceDates = priceDates(w.used)
+	}
 	md, js, err := reportFiles(w.tmpl, w.templateOf(report), path, report, model, false)
 	if err != nil {
 		return "", err

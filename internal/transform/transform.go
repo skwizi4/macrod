@@ -50,10 +50,36 @@ const MinZObservations = 20
 const MinZShortHistory = 120
 
 // Value is a computed number; OK is false when there is not enough data.
+// Why, when set, says which data is missing: the export writes the reason
+// next to the empty cell (К7). A value that is simply not computed for the
+// series has no reason.
 type Value struct {
-	V  float64
-	OK bool
+	V   float64
+	OK  bool
+	Why *Gap
 }
+
+// Gap codes: why a transform has no value.
+const (
+	// GapNoBase: the observation the change is measured against is missing
+	// inside the series (CPI for 2025-10 was never published); Date is
+	// that period.
+	GapNoBase = "no_base"
+	// GapNoHistory: the series starts after that observation would be;
+	// Date is the first observation.
+	GapNoHistory = "no_history"
+)
+
+// Gap is the reason a transform has no value. Compute fills Transform and
+// Freq, so that the reason can be written without the series at hand.
+type Gap struct {
+	Code      string
+	Date      time.Time
+	Transform string
+	Freq      string
+}
+
+func gapValue(code string, d time.Time) Value { return Value{Why: &Gap{Code: code, Date: d}} }
 
 func some(v float64) Value { return Value{V: v, OK: true} }
 
@@ -98,7 +124,11 @@ func Compute(in Input, codes []string) (Result, error) {
 			res.Values[code] = Value{}
 			continue
 		}
-		res.Values[code] = s.compute(code)
+		v := s.compute(code)
+		if v.Why != nil {
+			v.Why.Transform, v.Why.Freq = code, in.Freq
+		}
+		res.Values[code] = v
 	}
 	return res, nil
 }
@@ -160,24 +190,34 @@ func atOrBefore(obs []model.Observation, d time.Time) (int, bool) {
 
 func (s *series) atOrBefore(d time.Time) (int, bool) { return atOrBefore(s.obs, d) }
 
-// back returns the observation `months` months (and `days` days) before the
-// last one. Monthly and quarterly series need the exact date; daily and
-// weekly ones take the last observation on or before it, but no more than a
-// week older (holidays, not gaps).
-func (s *series) back(months, days int) (float64, bool) {
-	target := s.date(s.last()).AddDate(0, -months, -days)
+// back returns the observation `months` months before the last one.
+// Monthly and quarterly series need the exact date; daily and weekly ones
+// take the last observation on or before it, but no more than a week older
+// (holidays, not gaps). Without it, gap says why.
+func (s *series) back(months int) (float64, Value, bool) {
+	target := s.date(s.last()).AddDate(0, -months, 0)
 	i, ok := s.atOrBefore(target)
 	if !ok {
-		return 0, false
+		return 0, gapValue(GapNoHistory, s.date(0)), false
 	}
 	if s.monthly() {
 		if !s.date(i).Equal(target) {
-			return 0, false
+			return 0, gapValue(GapNoBase, target), false
 		}
 	} else if s.date(i).Before(target.AddDate(0, 0, -7)) {
-		return 0, false
+		return 0, gapValue(GapNoBase, target), false
 	}
-	return s.value(i), true
+	return s.value(i), Value{}, true
+}
+
+// change applies f to the last value and the one `months` back, or says
+// why there is no base.
+func (s *series) change(months int, f func(cur, base float64) Value) Value {
+	base, gap, ok := s.back(months)
+	if !ok {
+		return gap
+	}
+	return f(s.lastValue(), base)
 }
 
 func (s *series) compute(code string) Value {
@@ -211,29 +251,15 @@ func (s *series) compute(code string) Value {
 		}
 		return some((x - s.value(i)) * s.scale)
 	case MoM:
-		if base, ok := s.back(1, 0); ok {
-			return pct(x, base)
-		}
+		return s.change(1, pct)
 	case YoY:
-		if base, ok := s.back(12, 0); ok {
-			return pct(x, base)
-		}
-	case A3M:
-		if base, ok := s.back(3, 0); ok {
-			return annualised(x, base, 4)
-		}
+		return s.change(12, pct)
+	case A3M, QoQA:
+		return s.change(3, func(cur, base float64) Value { return annualised(cur, base, 4) })
 	case A6M:
-		if base, ok := s.back(6, 0); ok {
-			return annualised(x, base, 2)
-		}
-	case QoQA:
-		if base, ok := s.back(3, 0); ok {
-			return annualised(x, base, 4)
-		}
+		return s.change(6, func(cur, base float64) Value { return annualised(cur, base, 2) })
 	case QoQ:
-		if base, ok := s.back(3, 0); ok {
-			return pct(x, base)
-		}
+		return s.change(3, pct)
 	case Avg3:
 		return s.avgMonthlyChange(3)
 	case Avg4W:
@@ -242,8 +268,14 @@ func (s *series) compute(code string) Value {
 		return s.sumMonths(12, 0)
 	case Sum12MYoY:
 		cur, base := s.sumMonths(12, 0), s.sumMonths(12, 12)
+		if !cur.OK {
+			return cur
+		}
+		if !base.OK {
+			return base
+		}
 		// Across a change of sign (surplus ↔ deficit) a % change means nothing.
-		if !cur.OK || !base.OK || cur.V/base.V <= 0 {
+		if cur.V/base.V <= 0 {
 			return Value{}
 		}
 		return pct(cur.V, base.V)
@@ -270,33 +302,35 @@ func (s *series) mean(from, to int) Value {
 }
 
 // consecutiveMonths reports whether the last n observations are n
-// consecutive months.
-func (s *series) consecutiveMonths(n int) bool {
+// consecutive months; if not, gap names the latest month that is missing
+// (or the first observation, when the series is shorter).
+func (s *series) consecutiveMonths(n int) (gap Value, ok bool) {
 	t := s.last()
-	if t-(n-1) < 0 {
-		return false
-	}
 	for k := 1; k < n; k++ {
-		if !s.date(t - k).Equal(s.date(t).AddDate(0, -k, 0)) {
-			return false
+		want := s.date(t).AddDate(0, -k, 0)
+		if t-k < 0 {
+			return gapValue(GapNoHistory, s.date(0)), false
+		}
+		if !s.date(t - k).Equal(want) {
+			return gapValue(GapNoBase, want), false
 		}
 	}
-	return true
+	return Value{}, true
 }
 
 // avgMonthlyChange averages the last n month-on-month changes; it needs
 // n+1 consecutive months.
 func (s *series) avgMonthlyChange(n int) Value {
-	if !s.consecutiveMonths(n + 1) {
-		return Value{}
+	if gap, ok := s.consecutiveMonths(n + 1); !ok {
+		return gap
 	}
 	t := s.last()
 	return some((s.value(t) - s.value(t-n)) / float64(n))
 }
 
 func (s *series) sumMonths(n, skip int) Value {
-	if !s.consecutiveMonths(n + skip) {
-		return Value{}
+	if gap, ok := s.consecutiveMonths(n + skip); !ok {
+		return gap
 	}
 	t := s.last() - skip
 	sum := 0.0
@@ -362,6 +396,17 @@ func (s *series) maDistance(n int) Value {
 		return Value{}
 	}
 	return pct(s.lastValue(), m.V)
+}
+
+// MovingAverage is the level of the n-observation moving average at the
+// last observation (AsOf), the one ma50/ma200 measure the distance to;
+// absent with fewer than n observations.
+func MovingAverage(in Input, n int) Value {
+	s := newSeries(in)
+	if s.n() == 0 {
+		return Value{}
+	}
+	return s.mean(s.last()-n+1, s.last())
 }
 
 // History evaluates code at every observation dated from or later (zero from:

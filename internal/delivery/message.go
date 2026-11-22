@@ -16,6 +16,7 @@ import (
 // fileInfo is what the message tells about one exported file.
 type fileInfo struct {
 	rel    string // usa/monetary/current_week.md
+	abs    string // the path as exported
 	chars  int    // -1: unreadable
 	period string
 	failed []string // sources_failed
@@ -85,7 +86,7 @@ func inspect(paths []string, region string) []fileInfo {
 		if strings.Contains(slash, "/archive/") || strings.HasSuffix(slash, ".json") {
 			continue
 		}
-		fi := fileInfo{rel: slash, chars: -1}
+		fi := fileInfo{rel: slash, abs: p, chars: -1}
 		if i := strings.LastIndex(slash, "/"+region+"/"); i >= 0 {
 			fi.rel = slash[i+1:]
 		}
@@ -170,7 +171,10 @@ func byFolder(files []fileInfo) []string {
 		if _, ok := items[dir]; !ok {
 			folders = append(folders, dir)
 		}
-		item := name
+		// Without ".md": Telegram turns "sentiment.md" into a link to that
+		// domain (.md is Moldova's zone; sentiment.md, instructions.md are
+		// live sites).
+		item := strings.TrimSuffix(name, ".md")
 		if f.chars >= 0 {
 			item += " " + size(f.chars)
 		}

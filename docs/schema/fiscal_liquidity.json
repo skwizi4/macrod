@@ -75,7 +75,9 @@
             "usd0",
             "bn_eur",
             "eur",
-            "fx"
+            "fx",
+            "fx2",
+            "index3"
           ],
           "type": "string"
         },
@@ -204,7 +206,9 @@
             "usd0",
             "bn_eur",
             "eur",
-            "fx"
+            "fx",
+            "fx2",
+            "index3"
           ],
           "type": "string"
         },
@@ -332,12 +336,33 @@
         "excerpt": {
           "type": "string"
         },
+        "no_policy": {
+          "type": "boolean"
+        },
+        "omitted_sections": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "paragraphs_kept": {
+          "type": "integer"
+        },
+        "paragraphs_total": {
+          "type": "integer"
+        },
         "published": {
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
           "type": [
             "string",
             "null"
           ]
+        },
+        "selection": {
+          "type": "string"
         },
         "source": {
           "type": "string"
@@ -356,7 +381,12 @@
         "author",
         "title",
         "excerpt",
-        "url"
+        "url",
+        "selection",
+        "paragraphs_total",
+        "paragraphs_kept",
+        "omitted_sections",
+        "no_policy"
       ],
       "type": "object"
     },
@@ -514,6 +544,15 @@
         "period": {
           "$ref": "#/$defs/Period"
         },
+        "price_dates": {
+          "items": {
+            "$ref": "#/$defs/PriceDate"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "region": {
           "type": "string"
         },
@@ -566,12 +605,41 @@
       ],
       "type": "object"
     },
+    "ManualGap": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "text"
+      ],
+      "type": "object"
+    },
     "MissingSection": {
       "additionalProperties": false,
       "properties": {
         "failures": {
           "items": {
             "$ref": "#/$defs/SourceFailure"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "manual": {
+          "items": {
+            "$ref": "#/$defs/ManualGap"
           },
           "type": [
             "array",
@@ -590,6 +658,7 @@
       },
       "required": [
         "stale",
+        "manual",
         "failures"
       ],
       "type": "object"
@@ -616,9 +685,66 @@
       ],
       "type": "object"
     },
+    "PriceDate": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "freq": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "freq",
+        "date"
+      ],
+      "type": "object"
+    },
     "Quantity": {
       "additionalProperties": false,
       "properties": {
+        "missing": {
+          "additionalProperties": false,
+          "properties": {
+            "period": {
+              "type": "string"
+            },
+            "reason": {
+              "enum": [
+                "no_base",
+                "no_history",
+                "not_entered",
+                "awaiting_release",
+                "no_shares"
+              ],
+              "type": "string"
+            },
+            "release": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "transform": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason",
+            "text"
+          ],
+          "type": "object"
+        },
         "unit": {
           "enum": [
             "percent",
@@ -686,7 +812,9 @@
             "usd0",
             "bn_eur",
             "eur",
-            "fx"
+            "fx",
+            "fx2",
+            "index3"
           ],
           "type": "string"
         },

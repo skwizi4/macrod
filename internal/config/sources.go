@@ -18,6 +18,8 @@ const (
 	SourceEurostat   = "eurostat"
 	SourceSTOXX      = "stoxx"
 	SourceZEW        = "zew"
+	SourceUSTCurve   = "ust_curve"
+	SourceBoE        = "boe"
 	SourceManual     = "manual"
 )
 
@@ -42,7 +44,7 @@ var SourceUnits = []string{UnitsRate, UnitsPercent, UnitsIndex, UnitsBalance, Un
 var sourceFrequencies = []string{"d", "w", "m", "q"}
 
 // NumericSource is a section of series read from one source: ecb,
-// bundesbank, eurostat, stoxx, zew.
+// bundesbank, eurostat, stoxx, zew, ust_curve, boe.
 type NumericSource struct {
 	Enabled  bool           `yaml:"enabled"`
 	Endpoint string         `yaml:"endpoint"`
@@ -54,7 +56,8 @@ type NumericSource struct {
 // SourceSeries is one series of a NumericSource or of manual input. ID is
 // the name in the store and in the tables; Key is what the source calls it:
 // a flow and series key (ecb, bundesbank), a dataset with its filters
-// (eurostat), a file (stoxx), a column header (zew).
+// (eurostat), a file (stoxx), a column header (zew), a maturity element
+// (ust_curve: BC_10YEAR), a maturity in years (boe: "10").
 type SourceSeries struct {
 	ID         string   `yaml:"id"`
 	Key        string   `yaml:"key"`
@@ -169,7 +172,7 @@ type NamedSource struct {
 func (c *Config) NumericSources() []NamedSource {
 	return []NamedSource{
 		{SourceECB, &c.ECB}, {SourceBundesbank, &c.Bundesbank}, {SourceEurostat, &c.Eurostat},
-		{SourceSTOXX, &c.STOXX}, {SourceZEW, &c.ZEW},
+		{SourceSTOXX, &c.STOXX}, {SourceZEW, &c.ZEW}, {SourceUSTCurve, &c.USTCurve}, {SourceBoE, &c.BoE},
 	}
 }
 

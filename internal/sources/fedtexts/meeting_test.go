@@ -2,6 +2,7 @@ package fedtexts
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +49,9 @@ func TestMeetingDocs(t *testing.T) {
 	}
 	// One paragraph per speaker turn; no page footers.
 	if !strings.HasPrefix(conf.Body, "CHAIRMAN WARSH. Good day. This morning the FOMC decided to maintain") ||
-		!strings.Contains(conf.Body, "\n\nMICHELLE SMITH. Colby.\n\nCOLBY SMITH. Colby Smith with the New York Times.") ||
+		!strings.Contains(conf.Body, "\n\nCOLBY SMITH. Colby Smith with the New York Times.") ||
+		regexp.MustCompile(`(?m)^MICHELLE SMITH\. `).MatchString(conf.Body) || // B6: moderator turns dropped
+		!strings.Contains(conf.Body, "\n\nCHAIRMAN WARSH. ") ||
 		strings.Contains(conf.Body, "Page 2 of 17") || strings.Contains(conf.Body, "PRELIMINARY") {
 		t.Errorf("transcript body: %.300s", conf.Body)
 	}

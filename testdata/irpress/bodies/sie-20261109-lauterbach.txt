@@ -1,0 +1,93 @@
+Siemens to expand portfolio for semiconductor design and verification with the planned acquisition of Lauterbach aniko.enderlei… Mon, 11/09/2026 - 11:40
+
+Please use another Browser
+
+It looks like you are using a browser that is not fully supported. Please note that there might be constraints on site display and usability. For the best experience we suggest that you download the newest version of a supported browser:
+
+Internet Explorer, Chrome Browser, Firefox Browser, Safari Browser
+
+Continue with the current browser
+
+Press Release10 November 2026Siemens AGMunich
+
+• • • • • • Siemens to expand portfolio for semiconductor design and verification with the planned acquisition of Lauterbach
+
+• Planned acquisition will enable Siemens to integrate hardware-assisted verification with embedded software debug and trace technology into a single workflow
+
+• Combined workflow to empower customers to identify hardware and software issues earlier, boost engineering productivity, and accelerate time-to-market
+
+Siemens has signed an agreement to acquire Lauterbach, a leading provider of debug and trace solutions for embedded software and complex system-on-chip (SoC) architectures. Lauterbach develops comprehensive, modular and extensible development and verification tools for microprocessors and embedded CPU cores in the form of hardware-assisted debuggers and real-time trace tools. The combination of Siemens’ and Lauterbach’s complementary technologies enables a unified view of chip and software behavior and helps customers more quickly identify errors arising from complex interactions between hardware and software during chip development. The results are faster time to revenue and higher product quality.
+
+• Planned acquisition will enable Siemens to integrate hardware-assisted verification with embedded software debug and trace technology into a single workflow
+
+• Combined workflow to empower customers to identify hardware and software issues earlier, boost engineering productivity, and accelerate time-to-market
+
+Siemens has signed an agreement to acquire Lauterbach, a leading provider of debug and trace solutions for embedded software and complex system-on-chip (SoC) architectures. Lauterbach develops comprehensive, modular and extensible development and verification tools for microprocessors and embedded CPU cores in the form of hardware-assisted debuggers and real-time trace tools. The combination of Siemens’ and Lauterbach’s complementary technologies enables a unified view of chip and software behavior and helps customers more quickly identify errors arising from complex interactions between hardware and software during chip development. The results are faster time to revenue and higher product quality.
+
+Siemens has signed an agreement to acquire Lauterbach, a leading provider of debug and trace solutions for embedded software and complex system-on-chip (SoC) architectures
+
+The planned acquisition represents another important step in further establishing Siemens’ position as one of the world's leading electronic design automation (EDA) powerhouses. By adding industry-leading debugging technologies to its hardware-assisted verification solutions, Siemens is further extending its competitive edge. The planned combined solution will enable customers to develop and verify embedded software even earlier, and well before the physical chip is available.
+
+By bringing together these previously separate workflows into a single solution Siemens aims to empower customers with a unified hardware/software view of how increasingly complex application-specific integrated circuit (ASIC) and system-on-a-chip (SoC) devices behave. This shift-left approach helps customers analyze hardware/software interactions at an early stage and significantly shortens the time-to-market for new software-defined products.
+
+“With Lauterbach, we are further extending our industry-leading EDA portfolio for semiconductor design by bringing together our premier hardware-assisted verification portfolio with its industry-leading software debugging technologies. As semiconductors represent a core vertical for our technology strategy, this enables customers to test and optimize their products even before the actual chip is produced – significantly reducing development time,” said Cedrik Neike, Member of the Managing Board of Siemens AG and President Digital Industries.
+
+“Lauterbach is a remarkable success story, written in Germany for the global semiconductor industry. We will build on the impressive legacy that founders Lothar and Stephan Lauterbach and their team have achieved over the past decades and are very pleased to welcome the Lauterbach group to Siemens. We are also delighted that Stephan Lauterbach and Thomas Ullmann will continue their work as part of Siemens following the closing of the transaction.”
+
+Lauterbach and Siemens solutions are already used by numerous mutual customers. The increasing complexity of modern semiconductors and embedded software, driven by trends such as artificial intelligence, software-defined vehicles, Internet of Things (IoT), multi-core architectures, cybersecurity and functional safety, is leading to greater convergence between hardware and software development. On that basis, Siemens expects significant revenue synergies from the transaction.
+
+Headquartered close to Munich, Germany, Lauterbach was co-founded by the brothers Lothar and Stephan Lauterbach beginning in 1979 to develop tools for microprocessor development in the form of hardware-assisted debuggers and real-time trace tools. Lauterbach employs around 170 people and serves more than 1,200 global customers across various industries, including leaders and innovators in automotive, semiconductors and telecommunications. In 2025, the company generated roughly € 60 million in revenues.
+
+“The increasing convergence of hardware and software development is fundamentally changing the industry and our customers’ requirements,” said Stephan Lauterbach, CTO and co-founder of Lauterbach. “By combining our debug and trace technology with Siemens’ hardware-assisted verification capabilities, we are creating a powerful solution that provides developers with a unified hardware/software view of the behavior of increasingly complex ASIC and SoC devices in AI, high-performance computing, storage/hyperscale, automotive, communications and A&D applications. Our commitment to keeping our customers at the center of everything we do remains unchanged.”
+
+The transaction is expected to close in the first half of 2027, subject to customary closing conditions and required regulatory approvals.
+
+Siemens has signed an agreement to acquire Lauterbach, a leading provider of debug and trace solutions for embedded software and complex system-on-chip (SoC) architectures
+
+For this press release
+
+• PDF Download
+
+Siemens AG (Berlin and Munich) is a leading technology company focused on industry, infrastructure, mobility, and healthcare. The company’s purpose is to create technology to transform the everyday, for everyone. By combining the real and the digital worlds, Siemens empowers customers to accelerate their digital and sustainability transformations, making factories more efficient, cities more livable, and transportation more sustainable. A leader in industrial AI, Siemens leverages its deep domain know-how to apply AI – including generative AI – to real-world applications, making AI accessible and impactful for customers across diverse industries. Siemens also owns a majority stake in the publicly listed company Siemens Healthineers, a leading global medical technology provider pioneering breakthroughs in healthcare. For everyone. Everywhere. Sustainably. In fiscal 2025, which ended on September 30, 2025, the Siemens Group generated revenue of €78.9 billion and net income of €10.4 billion. As of September 30, 2025, the company employed around 318,000 people worldwide on the basis of continuing operations. Further information is available on the Internet at www.siemens.com.
+
+Read more
+
+Lauterbach is a leading manufacturer of cutting-edge development tools for embedded systems, with more than 45 years of experience. It is an international, well-established company that serves customers all over the world, partners with all major semiconductor manufacturers and continues to grow steadily. At its headquarters in Hoehenkirchen near Munich, the engineering team develops and produces highly capable, specialized and easy-to-use development tools under the TRACE32® brand. Branch offices in the United Kingdom, Italy, France, Tunisia, on the East and West Coast of the United States, Japan and China, along with highly qualified sales and support engineers in many other countries, make Lauterbach’s full product range available worldwide. For more information, please visit www.lauterbach.com.
+
+Read more
+
+Notes and forward-looking statements
+This document contains statements related to our future business and financial performance and future events or developments involving Siemens that may constitute forward-looking statements. These statements may be identified by words such as “expect,” “look forward to,” “anticipate,” “intend,” “plan,” “believe,” “seek,” “estimate,” “will,” “project” or words of similar meaning. We may also make forward-looking statements in other reports, in prospectuses, in presentations, in material delivered to shareholders and in press releases. In addition, our representatives may from time to time make oral forward-looking statements. Such statements are based on the current expectations and certain assumptions of Siemens’ management, of which many are beyond Siemens’ control. These are subject to a number of risks, uncertainties and factors, including, but not limited to those described in disclosures, in particular in the chapter Report on expected developments and associated material opportunities and risks in the Combined Management Report of the Siemens Report ( www.siemens.com/siemensreport), and in the Interim Group Management Report of the Half-year Financial Report (provided that it is already available for the current reporting year), which should be read in conjunction with the Combined Management Report. Should one or more of these risks or uncertainties materialize, should decrees, decisions, assessments or requirements of regulatory or governmental authorities deviate from our expectations, should events of force majeure, such as pandemics, unrest or acts of war, occur or should underlying expectations including future events occur at a later date or not at all or assumptions prove incorrect, actual results, performance or achievements of Siemens may (negatively or positively) vary materially from those described explicitly or implicitly in the relevant forward-looking statement. Siemens neither intends, nor assumes any obligation, to update or revise these forward-looking statements in light of developments which differ from those anticipated. This document includes – in the applicable financial reporting framework not clearly defined – supplemental financial measures that are or may be alternative performance measures (non-GAAP-measures). These supplemental financial measures should not be viewed in isolation or as alternatives to measures of Siemens’ net assets and financial positions or results of operations as presented in accordance with the applicable financial reporting framework in its Consolidated Financial Statements. Other companies that report or describe similarly titled alternative performance measures may calculate them differently.
+Due to rounding, numbers presented throughout this and other documents may not add up precisely to the totals provided and percentages may not precisely reflect the absolute figures.
+
+Read more
+
+Reference Number:
+
+• • • • • • Contact
+
+Daniela Markovic
+
+Siemens AG
+
++49 172 699-8785
+
+daniela.markovic@siemens.com
+
+Siemens Digital Industries Software PR Team
+
+Siemens AG
+
+press.software.sisw@siemens.com
+
+Contact Siemens
+
+Get in touch
+
+Follow our global channels
+
+Follow
+
+Change region
+
+Global | English

@@ -12,10 +12,20 @@ export:
   reports_dir: "${data_dir}/reports"
   # prompts_dir: "prompts" # промпты агентов <регион>/<агент>.md → instructions.md в папке агента (ТЗ §21.5);
   #   относительный путь — от папки этого файла: при ./data/config.yaml искать будет ./data/prompts
-  weekly_cron: "0 16 * * 0"          # воскресенье 16:00 Europe/Bratislava
+  weekly_cron: "0 16 * * 0"          # воскресенье 16:00 Europe/Bratislava; это же конец недели экспорта (одно время в неделю: "M H * * D")
   lookback_days: 7
   max_file_chars: 60000
   event_export: immediate             # FOMC/ЕЦБ — экспорт сразу после появления документа
+  texts:                              # отбор абзацев официальных текстов (аудит W46, батч 4): только целые абзацы, без повторов
+    # разделы о денежной политике: RE2, регистр не важен, целые слова; ищутся в заголовке раздела или его первом абзаце
+    policy_keywords: ['monetary policy', 'policy rates?', 'interest rates?', 'inflation', 'outlook', 'tightening', 'easing',
+                      'rate (cuts?|hikes?|increases?|reductions?)', '\bFOMC\b', 'federal funds', 'price stability',
+                      'policy (path|stance)', 'deposit facility']
+    select_doc_types: [speech, testimony, ecb_speech, ecb_interview]   # по разделам о политике; остальные типы — начальные абзацы до lead_chars
+    max_sections: 5                   # разделов речи с заголовками (вступление — всегда)
+    max_paragraphs: 8                 # абзацев (или пар вопрос–ответ) у текста без заголовков
+    max_chars: 12000                  # предохранитель на документ, режет только по границе абзаца
+    lead_chars: 3000                  # начальные абзацы заявлений, протоколов, Q&A, документов Минфина
 
 regions:
   - id: eu
@@ -48,6 +58,8 @@ regions:
               fed: [ECB_DFR, ESTR, ESTR_DFR, ECB_ASSETS, EXCESS_LIQ, ILM_GOV_DEP]
               credit: [M3_YOY, LOANS_NFC_YOY, LOANS_HH_YOY, MIR_NFC, MIR_HOUSE, BLS_NFC_STD, BLS_NFC_DEM, BLS_HH_STD, BLS_HH_DEM]
               energy: ["TTF=F", "BZ=F", "EURUSD=X", "CNY=X"]
+              # ФРС для сравнения (EA4) — только если в том же конфиге есть регион usa (ряды DFF, DGS2, ZQ):
+              # fed_compare: [DFF, FED_PATH, DGS2]
           # лимит размера выше общего (60 000): заявление и Q&A ЕЦБ длиннее, чем у ФРС; тексты не режутся, превышение — предупреждение в логе
           - { report: ecb_diff, file: ecb_diff.md, title: "EU Monetary & Macro", max_chars: 100000 }
       - id: fiscal_bonds
@@ -63,8 +75,8 @@ regions:
               curve: [BUND_2Y, BUND_5Y, BUND_10Y, BUND_30Y, BUND_2S10S, ECB_YC_AAA_10Y, ECB_YC_ALL_10Y]
               spreads: [BTP_BUND, OAT_BUND, UST_BUND, ECB_ALL_AAA_10Y, "MIT10.AS", "MFR10.AS", "MDE10.AS"]
               monthly: [IRS_IT_10Y, IRS_FR_10Y, IRS_ES_10Y, IRS_DE_10Y]
-              debt: [EA_DEBT_GDP, DE_DEBT_GDP, FR_DEBT_GDP, IT_DEBT_GDP, ES_DEBT_GDP, EA_DEFICIT_GDP, FR_DEFICIT_GDP, IT_DEFICIT_GDP, ES_DEFICIT_GDP,
-                     EA_INTEREST_GDP, TARGET_IT, TARGET_DE]
+              debt: [EA_DEBT_GDP, DE_DEBT_GDP, FR_DEBT_GDP, IT_DEBT_GDP, ES_DEBT_GDP, EA_DEFICIT_GDP, DE_DEFICIT_GDP, FR_DEFICIT_GDP, IT_DEFICIT_GDP,
+                     ES_DEFICIT_GDP, EA_INTEREST_GDP, TARGET_IT, TARGET_DE]
       - id: micro
         series_tags: [eu_micro]
         companies: [SAP, SIE, ALV, AIR, DTE, ENR, RHM, MBG]
@@ -134,15 +146,11 @@ regions:
             file: markets_eu.md
             title: "EU Markets"
             tables:
-              rows: [ECB_DFR, ESTR, ECB_ASSETS, HICP, HICP_CORE, HICP_SA, HICP_CORE_SA, HICP_DE,
-                     ECB_YC_AAA_10Y, ECB_YC_ALL_10Y, IRS_IT_10Y, IRS_FR_10Y, IRS_DE_10Y,
-                     BUND_2Y, BUND_10Y, BUND_30Y, DE_ORDERS, DE_PRODUCTION,
-                     GDP_EA, GDP_DE, DE_DEBT_GDP, IT_DEFICIT_GDP, EC_ICI_DE, EC_ESI_DE,
-                     VDAX_NEW, VSTOXX, ZEW_SENTIMENT, ZEW_SITUATION,
-                     "^GDAXI", "^STOXX50E", "EURUSD=X", "CNY=X", "BZ=F", "TTF=F", "MIT10.AS", "MFR10.AS", "MDE10.AS",
-                     BTP_BUND, OAT_BUND, UST_BUND, BUND_2S10S, ECB_ALL_AAA_10Y, GER40_NDX,
-                     IFO_CLIMATE, IFO_EXPECTATIONS,
-                     UNEMP_EA, M3_YOY, CES_1Y, SPF_LT, BUND_5Y, CISS, EUR_NEER, EURGBP, EURJPY]
+              # только рынок (QE7, аудит W46): цены, кривая, спреды, волатильность, валюты, сырьё, стресс; макро — у E1/E2
+              # и в key_metrics_eu, COT Euro FX — секцией cftc
+              rows: [ECB_DFR, ESTR, BUND_2Y, BUND_5Y, BUND_10Y, BUND_30Y, BUND_2S10S, BTP_BUND, OAT_BUND, UST_BUND, ECB_ALL_AAA_10Y,
+                     "MIT10.AS", "MFR10.AS", VDAX_NEW, VSTOXX, "^GDAXI", "^STOXX50E", GER40_NDX,
+                     "EURUSD=X", EURGBP, EURJPY, EUR_NEER, "CNY=X", "BZ=F", "TTF=F", CISS]
           - { report: calendar, file: calendar_eu.md, title: "EU Calendar" }
           # 12 строк ТЗ §12.7; строк сентимента США (sentiment_rows) нет
           - report: key_metrics
@@ -367,9 +375,11 @@ yahoo:
     - { symbol: "BZ=F",      agent: eu_monetary, label: "Brent",         transforms: [level, d1w, d4w] }
     - { symbol: "TTF=F",     agent: eu_monetary, label: "TTF Gas",       transforms: [level, d1w, d4w, z], units: "Euro per MWh", interval: 1h }   # дневной интервал отдаёт одну точку (проверено 2026-11-10)
     # доходности Euronext MTS: обе ноги спредов BTP-Bund и OAT-Bund из одного источника (D25)
+    - { symbol: "MIT2Y.AS",  agent: eu_fiscal,   label: "BTP 2Y (MTS)",   transforms: [level, d1w, d4w], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }  # утренняя сводка (LOOKUP 2026-11-20)
+    - { symbol: "MIT5Y.AS",  agent: eu_fiscal,   label: "BTP 5Y (MTS)",   transforms: [level, d1w, d4w], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }
     - { symbol: "MIT10.AS",  agent: eu_fiscal,   label: "BTP 10Y (MTS)",  transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }
     - { symbol: "MFR10.AS",  agent: eu_fiscal,   label: "OAT 10Y (MTS)",  transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }
-    - { symbol: "MDE10.AS",  agent: eu_fiscal,   label: "Bund 10Y (MTS)", transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }
+    - { symbol: "MDE10.AS",  agent: eu_fiscal,   label: "Bund 10Y (MTS, нога спредов)", label_en: "Bund 10Y (MTS, spread leg)", transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }
 
 ecb:
   # ECB Data Portal, SDMX REST, CSV; ключ ряда — <поток>/<ключ>. LOOKUP 2026-11-09 (ТЗ §6.1).
@@ -438,12 +448,28 @@ bundesbank:
   endpoint: "https://api.statistiken.bundesbank.de/rest/data"
   poll_cron: "30 13 * * *"            # Europe/Bratislava
   series:
+    - { id: BUND_1Y,       key: "BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.R01XX.R.A.A._Z._Z.A", agent: eu_fiscal,   label: "Bund 1Y",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }  # утренняя сводка (LOOKUP 2026-11-20: 2.98 на 20.11)
     - { id: BUND_2Y,       key: "BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.R02XX.R.A.A._Z._Z.A", agent: eu_fiscal,   label: "Bund 2Y",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
     - { id: BUND_5Y,       key: "BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.R05XX.R.A.A._Z._Z.A", agent: eu_fiscal,   label: "Bund 5Y",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
     - { id: BUND_10Y,      key: "BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A", agent: eu_fiscal,   label: "Bund 10Y", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w, z] }
     - { id: BUND_30Y,      key: "BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.R30XX.R.A.A._Z._Z.A", agent: eu_fiscal,   label: "Bund 30Y", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
     - { id: DE_ORDERS,     key: "BBDE1/M.DE.Y.AEA1.A2P300000.F.C.I21.A",                 agent: eu_monetary, label: "Заказы промышленности DE (2021=100, SA)", label_en: "Industrial orders DE (2021=100, SA)", frequency: m, units: "Index", transforms: [level, mom, yoy] }
     - { id: DE_PRODUCTION, key: "BBDE1/M.DE.Y.BAA1.A2P000000.G.C.I21.A",                 agent: eu_monetary, label: "Промпроизводство DE (2021=100, SA)", label_en: "Industrial production DE (2021=100, SA)",      frequency: m, units: "Index", transforms: [level, mom, yoy] }
+
+boe:
+  # Bank of England, дневная спот-кривая gilts (zero-coupon, оценка BoE), лист «4. spot curve» архивов
+  # latest-yield-curve-data.zip (текущий месяц) и glcnominalddata.zip (история с 2025). LOOKUP 2026-11-20.
+  # Условия (bankofengland.co.uk/legal): только личное некоммерческое использование — в демо не входит.
+  # День D выходит к полудню (Лондон) D+1 — утром в Европе последняя кривая — D−2.
+  enabled: true
+  endpoint: "https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves"
+  poll_cron: "30 13,17 * * 1-5"       # Europe/Bratislava
+  series:
+    - { id: GILT_1Y,  key: "1",  agent: eu_fiscal, label: "Gilt 1Y (BoE, спот)",  label_en: "Gilt 1Y (BoE, spot)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+    - { id: GILT_2Y,  key: "2",  agent: eu_fiscal, label: "Gilt 2Y (BoE, спот)",  label_en: "Gilt 2Y (BoE, spot)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+    - { id: GILT_5Y,  key: "5",  agent: eu_fiscal, label: "Gilt 5Y (BoE, спот)",  label_en: "Gilt 5Y (BoE, spot)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+    - { id: GILT_10Y, key: "10", agent: eu_fiscal, label: "Gilt 10Y (BoE, спот)", label_en: "Gilt 10Y (BoE, spot)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+    - { id: GILT_30Y, key: "30", agent: eu_fiscal, label: "Gilt 30Y (BoE, спот)", label_en: "Gilt 30Y (BoE, spot)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
 
 eurostat:
   # Eurostat, JSON-stat 2.0; ключ ряда — <набор>?<измерение>=<код>&…: фильтр на каждое измерение, кроме времени
@@ -457,6 +483,8 @@ eurostat:
     - { id: GDP_DE,         key: "namq_10_gdp?geo=DE&unit=CLV20_MEUR&s_adj=SCA&na_item=B1GQ",            agent: eu_monetary, label: "ВВП Германии, реальный", label_en: "Germany GDP, real",         frequency: q, units: "Millions of Euro", transforms: [qoq, yoy] }
     - { id: DE_DEBT_GDP,    key: "gov_10q_ggdebt?geo=DE&unit=PC_GDP&sector=S13&na_item=GD",              agent: eu_fiscal,   label: "Госдолг Германии", label_en: "Germany government debt",               frequency: q, units: "Percent of GDP",   transforms: [level, d] }
     - { id: IT_DEFICIT_GDP, key: "gov_10q_ggnfa?geo=IT&unit=PC_GDP&sector=S13&na_item=B9&s_adj=SCA",     agent: eu_fiscal,   label: "Баланс бюджета Италии (SCA)", label_en: "Italy budget balance (SCA)",    frequency: q, units: "Percent of GDP",   transforms: [level, d] }
+    # баланс бюджета Германии (EA8, LOOKUP 2026-11-19: Eurostat API gov_10q_ggnfa, DE SCA есть, последний 2026-Q2 −4.1)
+    - { id: DE_DEFICIT_GDP, key: "gov_10q_ggnfa?geo=DE&unit=PC_GDP&sector=S13&na_item=B9&s_adj=SCA",     agent: eu_fiscal,   label: "Баланс бюджета Германии (SCA)", label_en: "Germany budget balance (SCA)",  frequency: q, units: "Percent of GDP",   transforms: [level, d] }
     # опрос Еврокомиссии (BCS): в key_metrics вместо Ifo (D25)
     - { id: EC_ICI_DE,      key: "ei_bssi_m_r2?geo=DE&indic=BS-ICI-BAL&s_adj=SA",                        agent: eu_monetary, label: "DE industrial confidence (EC)",  frequency: m, units: "Balance",          transforms: [level, d] }
     - { id: EC_ESI_DE,      key: "ei_bssi_m_r2?geo=DE&indic=BS-ESI-I&s_adj=SA",                          agent: eu_monetary, label: "DE Economic Sentiment (EC, ESI)", frequency: m, units: "Index",            transforms: [level, d] }
@@ -594,7 +622,7 @@ release_calendars:
       - { match: "Quarterly government debt", name: "Госдолг стран ЕС (квартал)", importance: low,
           series: [DE_DEBT_GDP, FR_DEBT_GDP, ES_DEBT_GDP, IT_DEBT_GDP, EA_DEBT_GDP], previous: { series: DE_DEBT_GDP, code: level, name: "долг DE" } }
       - { match: "Quarterly government deficit", name: "Дефицит бюджетов стран ЕС (квартал)", importance: low,
-          series: [IT_DEFICIT_GDP, FR_DEFICIT_GDP, ES_DEFICIT_GDP, EA_DEFICIT_GDP, EA_INTEREST_GDP], previous: { series: IT_DEFICIT_GDP, code: level, name: "баланс IT" } }
+          series: [IT_DEFICIT_GDP, DE_DEFICIT_GDP, FR_DEFICIT_GDP, ES_DEFICIT_GDP, EA_DEFICIT_GDP, EA_INTEREST_GDP], previous: { series: IT_DEFICIT_GDP, code: level, name: "баланс IT" } }
   - name: ecb_statscal
     horizon_days: 120   # квартальные релизы (стоимость труда, ULC, BLS) — дальше общего горизонта; нужно для флага stale
     kind: ecb_statscal
@@ -655,6 +683,8 @@ cftc:
   # В общем конфиге с США у контракта один agent: eu_master — у мастера Европы, usa_news — в sentiment США.
   endpoint: "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
   check_cron: "0 22 * * 1-5"          # Europe/Bratislava; публикация пт 15:30 ET
+  # дни выхода, перенесённые CFTC с пятницы из-за праздника (cftc.gov → COT → Release Schedule); без них такая неделя выглядит как stale
+  delayed_releases: ["2026-01-05", "2026-06-22", "2026-07-06", "2026-11-16", "2026-11-30", "2026-12-28"]
   contracts:
     - { name: "Euro FX", code: "099741", agent: eu_master }
 

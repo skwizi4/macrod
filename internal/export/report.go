@@ -40,6 +40,7 @@ var kindNames = [...]string{
 	kindIndex: "index", kindRate: "rate", kindPct: "pct", kindBn: "bn", kindThous: "thous", kindCount: "count",
 	kindUSD: "usd", kindRatio: "ratio", kindBP: "bp", kindPx: "px", kindUSD0: "usd0",
 	kindBnEUR: "bn_eur", kindEUR: "eur", kindFX: "fx",
+	kindFX2: "fx2", kindIndex3: "index3",
 }
 
 // MarshalText implements encoding.TextMarshaler: kind is how the Markdown
@@ -103,12 +104,15 @@ func (k kind) changeUnit() string {
 type Quantity struct {
 	Value *float64 `json:"value"`
 	Unit  string   `json:"unit"`
+	// Missing says why Value is null, when that is known (К7).
+	Missing *Missing `json:"missing,omitempty"`
 }
 
-// qty is a Quantity of v: a missing, NaN or infinite value is null.
+// qty is a Quantity of v: a missing, NaN or infinite value is null, with
+// the reason transform gave for it.
 func qty(v transform.Value, unit string) Quantity {
 	if !v.OK || math.IsNaN(v.V) || math.IsInf(v.V, 0) {
-		return Quantity{Unit: unit}
+		return Quantity{Unit: unit, Missing: missingOf(v.Why)}
 	}
 	x := v.V
 	return Quantity{Value: &x, Unit: unit}
@@ -180,7 +184,10 @@ type Header struct {
 	SourcesOK     []string  `json:"sources_ok"`
 	SourcesFailed []string  `json:"sources_failed"`
 	StaleSeries   []string  `json:"stale_series"`
-	Title         string    `json:"title"`
+	// PriceDates are the dates of the daily and weekly series of the file
+	// by source (C1); weekly reports with prices only.
+	PriceDates []PriceDate `json:"price_dates,omitempty"`
+	Title      string      `json:"title"`
 }
 
 // Metric identifies a series in a table row.
@@ -206,10 +213,35 @@ func metricOf(v view) Metric {
 }
 
 // levelQty is the last value of v in its unit.
-func levelQty(v view) Quantity { return qty(v.level(), v.Kind.levelUnit()) }
+func levelQty(v view) Quantity {
+	q := qty(v.level(), v.Kind.levelUnit())
+	if q.Value == nil && v.Blank != nil {
+		c := *v.Blank
+		q.Missing = &c
+	}
+	return q
+}
 
-// zQty is the z-score of v.
-func zQty(v view) Quantity { return qty(v.get(transform.Z), unitSigma) }
+// growthCodes are transforms of a trending level: a series read by them
+// (GDP, a price index, nominal amounts, payrolls) has no z-score of its
+// level.
+var growthCodes = []string{transform.YoY, transform.MoM, transform.QoQ, transform.QoQA, transform.A3M, transform.A6M, transform.Sum12M, transform.Sum12MYoY, transform.Diff, transform.Avg3}
+
+// zQty is the z-score of v (§17.5: 52 weeks for daily and weekly series,
+// 5 years for monthly and quarterly ones). Not configured, it is still
+// written for a series without a growth transform, once the window holds
+// transform.MinZObservations observations (C6).
+func zQty(v view) Quantity {
+	if v.has(transform.Z) {
+		return qty(v.V[transform.Z], unitSigma)
+	}
+	for _, c := range growthCodes {
+		if v.has(c) {
+			return qty(transform.Value{}, unitSigma)
+		}
+	}
+	return qty(v.V[transform.Z], unitSigma)
+}
 
 // pctQty is a configured transform of v in percent.
 func pctQty(v view, code string) Quantity { return qty(v.get(code), unitPercent) }

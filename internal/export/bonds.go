@@ -31,6 +31,8 @@ type BondAuction struct {
 	BTC       Quantity `json:"btc"`
 	BTCDev    Quantity `json:"btc_dev"`
 	Previous  int      `json:"previous"` // auctions behind the deviations
+	// Undersubscribed: the bids fell short of the amount offered (EA9).
+	Undersubscribed bool `json:"undersubscribed"`
 }
 
 // BondNext is a planned auction of the next week, its time in the region's
@@ -124,7 +126,8 @@ func (w *week) bondAuctions(ctx context.Context) ([]BondAuction, error) {
 			MultiISIN: a.Process == finanzagentur.ProcessMultiISIN, Coupon: numQty(a.Coupon, unitPercent),
 			Offered: bn(a.OfferingAmt), Bids: bn(a.BidsAmt), Allotted: bn(a.TotalAccepted), Retention: bn(a.Retention),
 			Yield: numQty(a.AvgYield, unitPercent), BTC: numQty(a.BidToCover, unitRatio),
-			YieldDev: qty(transform.Value{}, unitBP), BTCDev: qty(transform.Value{}, unitRatio), Previous: len(prev)}
+			YieldDev: qty(transform.Value{}, unitBP), BTCDev: qty(transform.Value{}, unitRatio), Previous: len(prev),
+			Undersubscribed: a.BidsAmt.OK && a.OfferingAmt.OK && a.BidsAmt.V < a.OfferingAmt.V}
 		var btc, yld float64
 		var nb, ny int
 		for _, p := range prev {
@@ -179,6 +182,15 @@ func bondKind(a BondAuction) string {
 	}
 	if a.MultiISIN {
 		s += ", несколько ISIN"
+	}
+	return s
+}
+
+// auctionBids is the bids cell, flagged when they fell short of the plan.
+func auctionBids(a BondAuction) string {
+	s := eurBillions(a.Bids.val())
+	if a.Undersubscribed {
+		s += " · недоподписан"
 	}
 	return s
 }

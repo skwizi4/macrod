@@ -110,11 +110,54 @@ func TestParseStatementSplitsQA(t *testing.T) {
 	if strings.Contains(p.Intro, "* * *") || strings.Contains(p.Intro, "Jump to the transcript") {
 		t.Error("intro keeps the separator or the jump link")
 	}
-	if !strings.HasPrefix(p.QA, "The first one, on monetary policy") {
+	if !strings.HasPrefix(p.QA, "Вопрос: The first one, on monetary policy") {
 		t.Errorf("Q&A starts %q", p.QA[:80])
 	}
 	if strings.Contains(p.Intro, p.QA[:60]) {
 		t.Error("Q&A text in the intro")
+	}
+}
+
+// EC4: questions (bold paragraphs) and answers are labelled; the answerer
+// is the first person of the subtitle.
+func TestParseLabelsQuestions(t *testing.T) {
+	p, err := parsePage(readFixture(t, statementOct))
+	if err != nil {
+		t.Fatal(err)
+	}
+	paras := strings.Split(p.QA, "\n\n")
+	var q, a int
+	prev := ""
+	for _, s := range paras {
+		switch {
+		case strings.HasPrefix(s, "Вопрос: "):
+			q++
+		case strings.HasPrefix(s, "Lagarde: "):
+			a++
+			if !strings.HasPrefix(prev, "Вопрос: ") {
+				t.Errorf("answer label not after a question: %.60q", s)
+			}
+		}
+		prev = s
+	}
+	if q < 10 || a < 5 {
+		t.Errorf("%d questions, %d answers labelled", q, a)
+	}
+	if !strings.Contains(p.QA, "\n\nLagarde: I would suggest that we deal first and foremost") {
+		t.Error("first answer not labelled")
+	}
+	if strings.Contains(p.Intro, "Вопрос: ") {
+		t.Error("intro labelled")
+	}
+
+	in, err := parsePage(readFixture(t, "/press/inter/date/2026/html/ecb.in261107~e7b86fc4ce.en.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(in.Body, "Вопрос: On the glass ceiling") ||
+		!strings.Contains(in.Body, "\n\nLagarde: I discussed this topic a lot with Prime Minister Abe") ||
+		strings.Contains(in.Body, "Вопрос: Disclaimer") {
+		t.Errorf("interview: %.300q", in.Body)
 	}
 }
 

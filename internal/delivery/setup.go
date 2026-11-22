@@ -18,16 +18,29 @@ import (
 // directory (/app in the image).
 const KnownHostsFile = "deploy/github_known_hosts"
 
+// knownHosts is the absolute path of KnownHostsFile next to the config, or
+// "" (ssh defaults, ~/.ssh/known_hosts) without one. Absolute: ssh runs in
+// the repository folder, so a path relative to the working directory
+// (macroctl --config config.yaml) is not found there ("Host key
+// verification failed", 2026-11-22).
+func knownHosts(cfg *config.Config) string {
+	known, err := filepath.Abs(filepath.Join(cfg.Dir, KnownHostsFile))
+	if err != nil {
+		return ""
+	}
+	if _, err := os.Stat(known); err != nil {
+		return ""
+	}
+	return known
+}
+
 // NewRepo is the exchange repository of the config; nil when git is off.
 func NewRepo(cfg *config.Config, root *slog.Logger) *gitsync.Repo {
 	g := cfg.Git
 	if !g.Enabled {
 		return nil
 	}
-	known := filepath.Join(cfg.Dir, KnownHostsFile)
-	if _, err := os.Stat(known); err != nil {
-		known = "" // ssh defaults (~/.ssh/known_hosts)
-	}
+	known := knownHosts(cfg)
 	return &gitsync.Repo{Dir: cfg.Export.ExchangeDir, Remote: g.Remote, Branch: g.Branch,
 		AuthorName: g.AuthorName, AuthorEmail: g.AuthorEmail,
 		SSHKey: os.Getenv(config.EnvGitSSHKey), KnownHosts: known,
@@ -78,6 +91,9 @@ func New(ctx context.Context, cfg *config.Config, repo *gitsync.Repo, hook *Webh
 	}
 	if tg != nil {
 		sinks = append(sinks, &TelegramSink{Notify: tg, Title: cfg.RegionTitle})
+		if len(cfg.Notify.FileRecipients) > 0 {
+			sinks = append(sinks, &FilesSink{TG: tg, Chats: cfg.Notify.FileRecipients, Title: cfg.RegionTitle, Log: logging.For(root, "notify")})
+		}
 	}
 	if len(sinks) == 0 {
 		return nil
@@ -87,6 +103,19 @@ func New(ctx context.Context, cfg *config.Config, repo *gitsync.Repo, hook *Webh
 
 // NewGuidance is the capex guidance service of the config (phase 14b): nil
 // without edgar.guidance_tickers; Telegram as in notify.telegram_bot.
+// NewDaily is the delivery of the morning brief: git only. The brief is
+// read from the repository each morning, so no Telegram message; its file
+// carries Bank of England data for personal use, so it never goes to
+// notify.file_recipients. Nil without git.
+func NewDaily(ctx context.Context, cfg *config.Config, repo *gitsync.Repo, root *slog.Logger) *Chain {
+	if repo == nil {
+		return nil
+	}
+	msg := func(date, _, _ string) string { return "daily " + date }
+	return &Chain{Ctx: ctx, Sinks: []Sink{&GitSink{Git: repo, Repo: cfg.Git.Repo, Message: msg, Dir: cfg.Export.ExchangeDir, Log: logging.For(root, "git")}},
+		Log: logging.For(root, "delivery")}
+}
+
 func NewGuidance(cfg *config.Config, st *store.Store, root *slog.Logger) *guidance.Service {
 	if len(cfg.EDGAR.GuidanceTickers) == 0 {
 		return nil

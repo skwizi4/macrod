@@ -17,7 +17,7 @@
 {{if .Breadth}}| Отношение | Дата | Уровень | Δ1w | Δ4w |
 |---|---|---|---|---|
 {{range .Breadth}}| {{.Label}} | {{obsDate .Date "d"}} | {{val3 .Level}} | {{signedPct1 .Change1W}} | {{signedPct1 .Change4W}} |
-{{end}}
+{{end}}{{gapNotes .Breadth}}
 {{else}}Отношения не настроены (sentiment.ratios).
 
 {{end -}}
@@ -32,7 +32,7 @@
 {{if .Rows}}{{$w := .WindowMinutes}}| Событие | Время (ET) | Сюрприз{{range .Symbols}} | {{.}} {{$w}} мин / close{{end}} |
 |---|---|---{{range .Symbols}}|---{{end}}|
 {{range .Rows}}| {{join .Labels " + "}} | {{etShort .At}} | {{surpriseCell .Surprises}}{{range .Moves}} | {{reactionCell .First}} / {{reactionCell .Full}}{{end}} |
-{{end}}{{if .NoBars}}
+{{end}}{{gapNotes .Rows}}{{if .NoBars}}
 «—» — нет баров: Yahoo хранит 1-минутные бары 30 дней, демон грузит их после закрытия; рынок закрыт или закрытие после конца недели.
 {{end}}
 {{else}}Событий из списка за неделю не было.
@@ -47,7 +47,7 @@
 {{if .Days}}{{$days := .Days}}| Инструмент{{range .Days}} | {{moveDay .}}{{end}} | Крупнейшее |
 |---{{range .Days}}|---{{end}}|---|
 {{range .Rows}}| {{.Label}}{{dailyCells . $days}} | {{dailyTop .}} |
-{{end}}
+{{end}}{{gapNotes .Rows}}
 {{end}}{{else}}Инструменты не настроены (sentiment.daily_moves).
 
 {{end}}{{end}}
@@ -72,24 +72,24 @@ VIX — ожидаемая волатильность S&P 500 на 30 дней, 
 |---|---|---|---|---|---|---|
 {{range .Rows}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{marketChange .Kind .Change1W}} | {{marketChange .Kind .Change4W}} | {{z .Z}} | {{flags .Flags}} |
 {{end}}| {{.Ratio.Label}} | {{obsDate .Ratio.Date "d"}} | {{val2 .Ratio.Level}} | {{signed2 .Ratio.Change1W}} | {{signed2 .Ratio.Change4W}} | — | {{flags .Ratio.Flags}} |
-
+{{gapNotes .Rows}}
 {{if isSet .PutCall}}Put/call Cboe — объём путов к коллам за день; рост — покупают защиту. Среднее за 5 торговых дней сглаживает экспирации; `z` — дневного значения за 52 нед.
 
 | Показатель | Дата | За день | Среднее 5д | Среднее 5д неделю назад | z | Флаги |
 |---|---|---|---|---|---|---|
 {{range .PutCall}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{val2 .Avg5}} | {{val2 .Avg5WeekAgo}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}
+{{end}}{{gapNotes .PutCall}}
 {{end}}{{end}}
 
 {{- define "sent_positioning" -}}
 ## 6. Позиционирование
 
-CFTC COT, TFF — Futures Only: данные на вторник, публикация в пятницу 15:30 ET. Нетто = long − short, в контрактах; `z` — z-score нетто за 52 нед. Leveraged Funds — хедж-фонды и CTA (быстрые деньги), Asset Managers — институционалы.
+CFTC COT, TFF — Futures Only: данные на вторник, публикация в пятницу 15:30 ET (в праздничные недели CFTC переносит выход — тогда у даты `ждём COT MM-DD`; `stale` — день выхода прошёл, а отчёта нет). Нетто = long − short, в контрактах; `z` — z-score нетто за 52 нед. Leveraged Funds — хедж-фонды и CTA (быстрые деньги), Asset Managers — институционалы.
 
 {{if .Contracts}}| Контракт | Дата отчёта | Leveraged Funds нетто | Δ1w | z | Asset Managers нетто | Δ1w | z | Open interest |
 |---|---|---|---|---|---|---|---|---|
-{{range .Contracts}}| {{.Name}} | {{obsDate .Date "w"}} | {{signedInt .LevNet}} | {{signedInt .LevChange}} | {{z .LevZ}} | {{signedInt .AMNet}} | {{signedInt .AMChange}} | {{z .AMZ}} | {{whole .OpenInterest}} |
-{{end}}{{else}}Контракты CFTC не настроены.
+{{range .Contracts}}| {{.Name}} | {{cotDate .}} | {{signedInt .LevNet}} | {{signedInt .LevChange}} | {{z .LevZ}} | {{signedInt .AMNet}} | {{signedInt .AMChange}} | {{z .AMZ}} | {{whole .OpenInterest}} |
+{{end}}{{gapNotes .Contracts}}{{else}}Контракты CFTC не настроены.
 {{end}}{{with .MMF}}
 Фонды денежного рынка — деньги «на берегу»: рост — уход в кэш, отток — деньги идут в рискованные активы. Только розничные фонды (ФРС H.6), данные с лагом ~4 недели; ICI (все фонды) не отдаёт данные программе.
 
@@ -107,7 +107,7 @@ CFTC COT, TFF — Futures Only: данные на вторник, публика
 | Тема | Вопрос | Площадка | Дата | Распределение |
 |---|---|---|---|---|
 {{range .Questions}}| {{.Topic}} | {{.Title}} | {{.Source}} | {{obsDate .Date .Freq}} | {{predictionCell .}} |
-{{end}}
+{{end}}{{gapNotes .Questions}}
 {{with .Hike}}**P(повышение ставки) на заседании {{date .Meeting}}:** {{hikeCells .}}. ZQ — из траектории фьючерсов (USA Monetary, цены на {{date .PriceDate}}); на площадках — сумма исходов с повышением.
 
 {{end}}{{else}}Одна строка — вопрос на одной площадке. Распределение: исход, вероятность = последняя цена «да» (за $1 выплаты), в скобках Δ1w / Δ4w в п.п.; исходы — по убыванию вероятности. Kalshi и Polymarket — разные площадки: расхождение — неопределённость или разная формулировка вопроса.
@@ -132,7 +132,7 @@ CFTC COT, TFF — Futures Only: данные на вторник, публика
 {{if .Moves.Days}}{{$days := .Moves.Days}}| Инструмент{{range .Moves.Days}} | {{moveDay .}}{{end}} | Крупнейшее |
 |---{{range .Moves.Days}}|---{{end}}|---|
 {{range .Moves.Rows}}| {{.Label}}{{dailyCells . $days}} | {{dailyTop .}} |
-{{end}}
+{{end}}{{gapNotes .Moves.Rows}}
 {{end}}{{else}}Инструменты не настроены (sentiment.daily_moves).
 
 {{end -}}
@@ -152,7 +152,7 @@ VDAX-NEW — ожидаемая волатильность DAX на 30 дней,
 |---|---|---|---|---|---|---|
 {{range .Volatility.Rows}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{marketChange .Kind .Change1W}} | {{marketChange .Kind .Change4W}} | {{z .Z}} | {{flags .Flags}} |
 {{end}}| {{.Volatility.Ratio.Label}} | {{obsDate .Volatility.Ratio.Date "d"}} | {{val2 .Volatility.Ratio.Level}} | {{signed2 .Volatility.Ratio.Change1W}} | {{signed2 .Volatility.Ratio.Change4W}} | — | {{flags .Volatility.Ratio.Flags}} |
-
+{{gapNotes .Volatility.Rows}}
 ## 5. Пропущенные / устаревшие данные
 {{template "missing" .Missing}}{{end}}
 
@@ -162,7 +162,7 @@ VDAX-NEW — ожидаемая волатильность DAX на 30 дней,
 {{if .Rows}}{{$w := .WindowMinutes}}| Событие | Время (CET/CEST) | Сюрприз{{range .Symbols}} | {{.}}{{if inList $daily .}} — / за день{{else}} {{$w}} мин / close{{end}}{{end}} |
 |---|---|---{{range .Symbols}}|---{{end}}|
 {{range .Rows}}| {{join .Labels " + "}} | {{etShort .At}} | {{surpriseCell .Surprises}}{{range .Moves}} | {{reactionCell .First}} / {{reactionCell .Full}}{{end}} |
-{{end}}{{if .NoBars}}
+{{end}}{{gapNotes .Rows}}{{if .NoBars}}
 «—» — нет баров: Yahoo хранит 1-минутные бары 30 дней, демон грузит их после закрытия; рынок закрыт или закрытие после конца недели.
 {{end}}
 {{else}}Событий из списка за неделю не было.

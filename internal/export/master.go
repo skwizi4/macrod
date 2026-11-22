@@ -38,6 +38,9 @@ func changeQty(v view, code string) Quantity {
 
 // marketChange writes a change of a market row; rates state their unit.
 func marketChange(k kind, q Quantity) string {
+	if s, ok := q.blank(); ok {
+		return s
+	}
 	switch {
 	case q.Unit == unitPercent:
 		return signedPct1(q.val())
@@ -55,7 +58,29 @@ type MarketRow struct {
 	Change4W  Quantity `json:"change_4w"`
 	FromMA50  Quantity `json:"from_ma50"`
 	FromMA200 Quantity `json:"from_ma200"`
-	Z         Quantity `json:"z"`
+	// MA50, MA200 are the levels of the averages (A9): close / (1 + from_ma).
+	MA50  Quantity `json:"ma50"`
+	MA200 Quantity `json:"ma200"`
+	Z     Quantity `json:"z"`
+}
+
+// maLevel is the level of the n-day moving average of v, when its distance
+// to it is configured.
+func maLevel(v view, code string, n int) Quantity {
+	q := qty(transform.Value{}, v.Kind.levelUnit())
+	if v.has(code) {
+		q = qty(transform.MovingAverage(transform.Input{Obs: v.Obs, Freq: v.Freq}, n), v.Kind.levelUnit())
+	}
+	return q
+}
+
+// maCell is "+3.2% (24 812)": the distance to the average and its level.
+func maCell(k kind, dist, level Quantity) string {
+	s := signedPct1(dist.val())
+	if l := level.val(); l.OK && dist.val().OK {
+		s += " (" + k.level(l) + ")"
+	}
+	return s
 }
 
 // MarketsReport is markets_<region>.md. COT are the CFTC contracts tagged
@@ -96,7 +121,8 @@ func (w *week) markets(ctx context.Context) (string, error) {
 	}
 	for _, v := range vs {
 		m.Rows = append(m.Rows, MarketRow{Metric: metricOf(v), Level: levelQty(v), Change1W: changeQty(v, transform.D1W), Change4W: changeQty(v, transform.D4W),
-			FromMA50: pctQty(v, transform.MA50), FromMA200: pctQty(v, transform.MA200), Z: zQty(v)})
+			FromMA50: pctQty(v, transform.MA50), FromMA200: pctQty(v, transform.MA200),
+			MA50: maLevel(v, transform.MA50, 50), MA200: maLevel(v, transform.MA200, 200), Z: zQty(v)})
 	}
 	var err error
 	if m.Missing, err = w.missingSection(ctx, vs, sources); err != nil {
@@ -476,7 +502,90 @@ type KeyMetricsReport struct {
 	Rows   []KeyMetricRow `json:"rows"`
 }
 
+// keyLegend is the units line of key_metrics, from the rows the file has:
+// a region without dollar amounts or volatility ratios does not read about
+// them (EC1).
+func keyLegend(rows []KeyMetricRow) string {
+	var rates, pcts, bnUSD, bnEUR, probs, monthly bool
+	var ratios, points []string
+	short := func(label string) string {
+		if i := strings.Index(label, " ("); i > 0 {
+			return label[:i]
+		}
+		return label
+	}
+	for _, r := range rows {
+		switch r.Form {
+		case keyFormFedPath:
+			continue
+		case keyFormRatio:
+			ratios = append(ratios, short(r.Label))
+			continue
+		case keyFormBreadth:
+			pcts = true
+			continue
+		case keyFormTransform:
+			monthly = true
+			continue
+		}
+		if r.Freq == "m" || r.Freq == "q" {
+			monthly = true
+			continue
+		}
+		if r.Date.IsZero() {
+			continue // no data: its kind is not known
+		}
+		switch {
+		case r.Change1W.Unit == unitPercent:
+			pcts = true
+		case r.Kind == kindRate || r.Kind == kindBP:
+			rates = true
+		case r.Kind == kindBn:
+			bnUSD = true
+		case r.Kind == kindBnEUR:
+			bnEUR = true
+		case r.Kind == kindPct:
+			probs = true
+		case r.Kind == kindIndex || r.Kind == kindIndex3 || r.Kind == kindPx:
+			points = append(points, short(r.Label))
+		}
+	}
+	var parts []string
+	if rates {
+		parts = append(parts, "ставки, доходности и спреды — в б.п.")
+	}
+	if pcts {
+		parts = append(parts, "цены и индексы — в %")
+	}
+	if len(points) > 0 {
+		parts = append(parts, strings.Join(points, ", ")+" — в пунктах")
+	}
+	if bnUSD {
+		parts = append(parts, "суммы — в млрд $")
+	}
+	if bnEUR {
+		parts = append(parts, "суммы — в млрд €")
+	}
+	if len(ratios) > 0 {
+		parts = append(parts, "отношения ("+strings.Join(ratios, ", ")+") — в единицах отношения")
+	}
+	if probs {
+		parts = append(parts, "вероятности — в п.п.")
+	}
+	s := "Δ1w / Δ4w: " + strings.Join(parts, "; ")
+	if !strings.HasSuffix(s, ".") {
+		s += "."
+	}
+	if monthly {
+		s += " Для месячных рядов Δ1w = `—`, а в Δ4w — значение прошлого релиза (`пред.: …`)."
+	}
+	return s
+}
+
 func keyValue(r KeyMetricRow) string {
+	if s, ok := r.Value.blank(); ok {
+		return s
+	}
 	v := r.Value.val()
 	switch r.Form {
 	case keyFormFedPath:
@@ -532,50 +641,71 @@ func keyChange4W(r KeyMetricRow) string {
 	return keyChange(r, r.Change4W)
 }
 
+// keyRow is a row of key_metrics (and of the Fed rows of another region's
+// monetary file, EA4): id is a series or FED_PATH, code a transform written
+// instead of the level; an empty label is the series' own. v is the loaded
+// series, nil for FED_PATH.
+func (w *week) keyRow(ctx context.Context, n int, label, id, code string) (KeyMetricRow, *view, error) {
+	r := KeyMetricRow{N: n, Label: label, Flags: []string{}}
+	if id == config.KeyRowFedPath {
+		path, err := w.fedPath(ctx)
+		if err != nil {
+			return r, nil, err
+		}
+		if r.Label == "" {
+			r.Label = "Траектория ставки ФРС (ZQ)"
+		}
+		r.Form, r.Freq = keyFormFedPath, "d"
+		r.Value, r.Change1W, r.Change4W = qty(path.Cuts, unitMoves), qty(path.CutsWeekAgo, unitMoves), qty(transform.Value{}, unitMoves)
+		r.Previous, r.Z = qty(transform.Value{}, unitMoves), qty(transform.Value{}, unitSigma)
+		if path.Cuts.OK {
+			r.Date, r.Horizon = Day{path.PriceDate}, Day{path.Horizon}
+		}
+		return r, nil, nil
+	}
+	v, err := w.market(ctx, id)
+	if err != nil {
+		return r, nil, err
+	}
+	if r.Label == "" {
+		r.Label = v.Label
+	}
+	r.Date, r.Freq, r.Kind, r.Flags = Day{v.Last}, v.Freq, v.Kind, metricOf(v).Flags
+	if code != "" {
+		r.Form = keyFormTransform
+		none := qty(transform.Value{}, unitPercent)
+		r.Value, r.Change1W, r.Change4W, r.Previous, r.Z = qty(v.V[code], unitPercent), none, none, qty(w.previous(v, code), unitPercent), qty(transform.Value{}, unitSigma)
+		return r, &v, nil
+	}
+	r.Form, r.Value, r.Z = keyFormSeries, levelQty(v), zQty(v)
+	cu := v.Kind.changeUnit()
+	r.Change1W, r.Change4W = qty(v.V[transform.D1W], cu), qty(v.V[transform.D4W], cu)
+	switch {
+	case v.ID == "^VIX" || v.ID == "^MOVE":
+		r.Change1W, r.Change4W = qty(v.get(transform.D1W), cu), qty(v.get(transform.D4W), cu)
+	case v.Source == "yahoo":
+		r.Change1W, r.Change4W = pctQty(v, transform.D1W), pctQty(v, transform.D4W)
+	case changeQty(v, transform.D1W).Unit == unitPercent:
+		// index ratios and FRED stand-ins of prices in %, as markets writes them (EC6)
+		r.Change1W, r.Change4W = changeQty(v, transform.D1W), changeQty(v, transform.D4W)
+	}
+	r.Previous = qty(transform.Value{}, v.Kind.levelUnit())
+	if v.Freq == "m" {
+		r.Previous = qty(w.previous(v, transform.Level), v.Kind.levelUnit())
+	}
+	return r, &v, nil
+}
+
 func (w *week) keyMetrics(ctx context.Context) (string, error) {
 	rows := []KeyMetricRow{}
 	var loaded []view
 	for i, km := range w.rep.Rows {
-		r := KeyMetricRow{N: i + 1, Label: km.Label, Flags: []string{}}
-		if km.ID == config.KeyRowFedPath {
-			path, err := w.fedPath(ctx)
-			if err != nil {
-				return "", err
-			}
-			r.Form, r.Freq = keyFormFedPath, "d"
-			r.Value, r.Change1W, r.Change4W = qty(path.Cuts, unitMoves), qty(path.CutsWeekAgo, unitMoves), qty(transform.Value{}, unitMoves)
-			r.Previous, r.Z = qty(transform.Value{}, unitMoves), qty(transform.Value{}, unitSigma)
-			if path.Cuts.OK {
-				r.Date, r.Horizon = Day{path.PriceDate}, Day{path.Horizon}
-			}
-			rows = append(rows, r)
-			continue
-		}
-		v, err := w.market(ctx, km.ID)
+		r, v, err := w.keyRow(ctx, i+1, km.Label, km.ID, km.Code)
 		if err != nil {
 			return "", err
 		}
-		loaded = append(loaded, v)
-		r.Date, r.Freq, r.Kind, r.Flags = Day{v.Last}, v.Freq, v.Kind, metricOf(v).Flags
-		if km.Code != "" {
-			r.Form = keyFormTransform
-			none := qty(transform.Value{}, unitPercent)
-			r.Value, r.Change1W, r.Change4W, r.Previous, r.Z = qty(v.V[km.Code], unitPercent), none, none, qty(w.previous(v, km.Code), unitPercent), qty(transform.Value{}, unitSigma)
-			rows = append(rows, r)
-			continue
-		}
-		r.Form, r.Value, r.Z = keyFormSeries, levelQty(v), zQty(v)
-		cu := v.Kind.changeUnit()
-		r.Change1W, r.Change4W = qty(v.V[transform.D1W], cu), qty(v.V[transform.D4W], cu)
-		switch {
-		case v.ID == "^VIX" || v.ID == "^MOVE":
-			r.Change1W, r.Change4W = qty(v.get(transform.D1W), cu), qty(v.get(transform.D4W), cu)
-		case v.Source == "yahoo":
-			r.Change1W, r.Change4W = pctQty(v, transform.D1W), pctQty(v, transform.D4W)
-		}
-		r.Previous = qty(transform.Value{}, v.Kind.levelUnit())
-		if v.Freq == "m" {
-			r.Previous = qty(w.previous(v, transform.Level), v.Kind.levelUnit())
+		if v != nil {
+			loaded = append(loaded, *v)
 		}
 		rows = append(rows, r)
 	}

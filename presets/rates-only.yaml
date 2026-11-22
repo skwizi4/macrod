@@ -10,10 +10,20 @@ export:
   reports_dir: "${data_dir}/reports"
   # prompts_dir: "prompts" # промпты агентов <регион>/<агент>.md → instructions.md в папке агента (ТЗ §21.5);
   #   относительный путь — от папки этого файла: при ./data/config.yaml искать будет ./data/prompts
-  weekly_cron: "0 16 * * 0"          # воскресенье 16:00 Europe/Bratislava
+  weekly_cron: "0 16 * * 0"          # воскресенье 16:00 Europe/Bratislava; это же конец недели экспорта (одно время в неделю: "M H * * D")
   lookback_days: 7
   max_file_chars: 60000
   event_export: immediate             # FOMC/ЕЦБ — экспорт сразу после появления документа
+  texts:                              # отбор абзацев официальных текстов (аудит W46, батч 4): только целые абзацы, без повторов
+    # разделы о денежной политике: RE2, регистр не важен, целые слова; ищутся в заголовке раздела или его первом абзаце
+    policy_keywords: ['monetary policy', 'policy rates?', 'interest rates?', 'inflation', 'outlook', 'tightening', 'easing',
+                      'rate (cuts?|hikes?|increases?|reductions?)', '\bFOMC\b', 'federal funds', 'price stability',
+                      'policy (path|stance)', 'deposit facility']
+    select_doc_types: [speech, testimony, ecb_speech, ecb_interview]   # по разделам о политике; остальные типы — начальные абзацы до lead_chars
+    max_sections: 5                   # разделов речи с заголовками (вступление — всегда)
+    max_paragraphs: 8                 # абзацев (или пар вопрос–ответ) у текста без заголовков
+    max_chars: 12000                  # предохранитель на документ, режет только по границе абзаца
+    lead_chars: 3000                  # начальные абзацы заявлений, протоколов, Q&A, документов Минфина
 
 # Шаблоны: встроены в бинарник; файлы *.tmpl из этой папки заменяют одноимённые {{define}} (путь — от папки конфига).
 # templates_dir: "./my-templates"

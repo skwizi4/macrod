@@ -50,9 +50,10 @@ type ECBDecision struct {
 
 // ECBNotice opens the file in a week without a meeting.
 type ECBNotice struct {
-	LastMeeting Day `json:"last_meeting"`
-	WeeksAgo    int `json:"weeks_ago"`
-	Next        Day `json:"next"`
+	LastMeeting Day    `json:"last_meeting"`
+	WeeksAgo    int    `json:"weeks_ago"`
+	Next        Day    `json:"next"`
+	RefreshedIn string `json:"refreshed_in"`
 }
 
 // ECBMeetingDoc is another document of the meeting (the press conference
@@ -63,23 +64,28 @@ type ECBMeetingDoc struct {
 	Published time.Time `json:"published"`
 	Body      string    `json:"body"`
 	URL       string    `json:"url"`
+	// FirstWeek: as FOMCMeetingDoc.FirstWeek.
+	FirstWeek string `json:"first_week,omitempty"`
 }
 
 // ECBDiffReport is ecb_diff.md: the decision against the previous one, the
 // diff of the decision releases and of the statement introductions (null
 // without a previous document or without the statement), and the Q&A.
 type ECBDiffReport struct {
-	Header            Header          `json:"header"`
-	Notice            *ECBNotice      `json:"notice"`
-	Decision          ECBDocument     `json:"decision"`
-	PreviousDecision  *ECBDocument    `json:"previous_decision"`
-	Decisions         []ECBDecision   `json:"decisions"`
-	DecisionDiff      []DiffEntry     `json:"decision_diff"`
-	Statement         *ECBDocument    `json:"statement"`
-	PreviousStatement *ECBDocument    `json:"previous_statement"`
-	StatementDiff     []DiffEntry     `json:"statement_diff"`
-	StatementWait     string          `json:"statement_wait"` // "15:30": when the export stops waiting for the statement
-	Documents         []ECBMeetingDoc `json:"documents"`
+	Header            Header        `json:"header"`
+	Notice            *ECBNotice    `json:"notice"`
+	Decision          ECBDocument   `json:"decision"`
+	PreviousDecision  *ECBDocument  `json:"previous_decision"`
+	Decisions         []ECBDecision `json:"decisions"`
+	DecisionDiff      []DiffEntry   `json:"decision_diff"`
+	Statement         *ECBDocument  `json:"statement"`
+	PreviousStatement *ECBDocument  `json:"previous_statement"`
+	StatementDiff     []DiffEntry   `json:"statement_diff"`
+	// StatementDiffFirstWeek: as FOMCDiffReport.DiffFirstWeek, for the
+	// statement; the decision's short diff always stays.
+	StatementDiffFirstWeek string          `json:"statement_diff_first_week,omitempty"`
+	StatementWait          string          `json:"statement_wait"` // "15:30": when the export stops waiting for the statement
+	Documents              []ECBMeetingDoc `json:"documents"`
 }
 
 // ECBMeeting is a decision and what belongs to it, as stored.
@@ -277,6 +283,11 @@ func ecbDiffMarkdown(entries []DiffEntry) string {
 	return strings.ReplaceAll(diffMarkdown(entries), "\n## ", "\n### ")
 }
 
+// ecbDiffBrief is ecbDiffMarkdown without the whole marked text.
+func ecbDiffBrief(entries []DiffEntry) string {
+	return strings.ReplaceAll(diffBrief(entries), "\n## ", "\n### ")
+}
+
 // ecbRate is "2.50%".
 func ecbRate(v float64) string { return fmt.Sprintf("%.2f%%", v) }
 
@@ -339,7 +350,7 @@ func (w *week) ecbRefresh(ctx context.Context) (f File, ok bool, err error) {
 	}
 	var notice *ECBNotice
 	if decision.PublishedAt.Before(w.from) {
-		notice = &ECBNotice{LastMeeting: Day{decision.PublishedAt.In(loc)}, WeeksAgo: int(w.to.Sub(decision.PublishedAt).Hours() / 24 / 7), Next: nextDay}
+		notice = &ECBNotice{LastMeeting: Day{decision.PublishedAt.In(loc)}, WeeksAgo: int(w.to.Sub(decision.PublishedAt).Hours() / 24 / 7), Next: nextDay, RefreshedIn: w.iso}
 	}
 	m, err := LoadECBMeeting(ctx, w.st, decision, w.to, loc)
 	if err != nil {
@@ -348,7 +359,17 @@ func (w *week) ecbRefresh(ctx context.Context) (f File, ok bool, err error) {
 	week := ISOWeek(decision.PublishedAt, w.loc)
 	from := WeekEnd(decision.PublishedAt, w.loc).AddDate(0, 0, -7)
 	owner := config.ReportOwner{Region: w.region, Agent: w.agent, Report: w.rep}
-	body, err := w.report(w.path(), config.ReportECBDiff, ecbReport(owner, m, w.cfg.ECBTexts.DayMode.StatementWait, week, from, w.now, w.loc, loc, notice))
+	r := ecbReport(owner, m, w.cfg.ECBTexts.DayMode.StatementWait, week, from, w.now, w.loc, loc, notice)
+	r.Header.File = w.path()
+	if notice != nil { // a week without a meeting: long texts that went out before are named, not repeated
+		if r.Statement != nil && r.PreviousStatement != nil {
+			r.StatementDiffFirstWeek = firstWeek(m.Statement, w.from, w.loc)
+		}
+		for i, d := range m.QA {
+			r.Documents[i].FirstWeek = firstWeek(d, w.from, w.loc)
+		}
+	}
+	body, err := w.report(w.path(), config.ReportECBDiff, r)
 	if err != nil {
 		return File{}, false, err
 	}

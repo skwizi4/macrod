@@ -5,16 +5,22 @@
 package delivery
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"macro-collector/internal/export"
 	"macro-collector/internal/gitsync"
+	"macro-collector/internal/notify"
 )
 
 // Git is the part of gitsync.Repo the sink uses.
@@ -173,4 +179,83 @@ func RegionPaths(dir string, e export.Exported) []string {
 		}
 	}
 	return out
+}
+
+// DocSender uploads files to a chat (notify.Telegram).
+type DocSender interface {
+	SendDocuments(ctx context.Context, chatID string, docs []notify.Upload) error
+}
+
+// FilesSink sends the export's Markdown files themselves to extra chats
+// (notify.file_recipients, at the user's request 2026-11-20) as one zip
+// archive with the agents' folders inside (2026-11-22: fifteen documents
+// a region cluttered the chat), the export's heading as its caption. The
+// archive folder and the JSON tree are left out, as in the message.
+type FilesSink struct {
+	TG    DocSender
+	Chats []string
+	Title func(region string) string // the region's name; nil: the id
+	Log   *slog.Logger
+}
+
+// Name implements Sink.
+func (f *FilesSink) Name() string { return "telegram files" }
+
+// Deliver implements Sink. A failing chat does not stop the others.
+func (f *FilesSink) Deliver(ctx context.Context, d *Delivery) error {
+	zipped, n, err := Archive(d.Event)
+	if err != nil || n == 0 {
+		return err
+	}
+	title := d.Event.Region
+	if f.Title != nil {
+		title = f.Title(d.Event.Region)
+	}
+	head, _, _ := strings.Cut(Text(d.Event, title, ""), "\n\n")
+	zipped.Caption = head
+	docs := []notify.Upload{zipped}
+	var errs []error
+	for _, chat := range f.Chats {
+		if err := f.TG.SendDocuments(ctx, chat, docs); err != nil {
+			errs = append(errs, fmt.Errorf("chat %s: %w", chat, err))
+			continue
+		}
+		f.Log.Info("export files sent", "chat", chat, "kind", d.Event.Kind, "region", d.Event.Region, "iso_week", d.Event.ISOWeek, "files", n, "zip", zipped.Name)
+	}
+	return errors.Join(errs...)
+}
+
+// Archive is one zip of the export's Markdown files outside the archive
+// folder, by their path from the region on (usa/monetary/current_week.md),
+// named "<region>_<iso_week>.zip" ("_<kind>" added for an event export);
+// n is the number of files in it.
+func Archive(e export.Exported) (notify.Upload, int, error) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	n := 0
+	for _, fi := range inspect(e.Files, e.Region) {
+		if !strings.HasSuffix(fi.rel, ".md") {
+			continue
+		}
+		raw, err := os.ReadFile(fi.abs)
+		if err != nil {
+			return notify.Upload{}, 0, fmt.Errorf("read %s: %w", fi.rel, err)
+		}
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: fi.rel, Method: zip.Deflate, Modified: time.Now()})
+		if err != nil {
+			return notify.Upload{}, 0, fmt.Errorf("zip %s: %w", fi.rel, err)
+		}
+		if _, err := w.Write(raw); err != nil {
+			return notify.Upload{}, 0, fmt.Errorf("zip %s: %w", fi.rel, err)
+		}
+		n++
+	}
+	if err := zw.Close(); err != nil {
+		return notify.Upload{}, 0, fmt.Errorf("zip: %w", err)
+	}
+	name := e.Region + "_" + e.ISOWeek
+	if e.Kind != export.KindWeekly {
+		name += "_" + e.Kind
+	}
+	return notify.Upload{Name: name + ".zip", Data: buf.Bytes()}, n, nil
 }

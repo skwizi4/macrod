@@ -10,6 +10,7 @@ kind: {{.Kind}}
 sources_ok: {{list .SourcesOK}}
 sources_failed: {{list .SourcesFailed}}
 {{if isSet .StaleSeries}}stale_series: {{list .StaleSeries}}
+{{end}}{{with priceDatesLine .PriceDates}}price_dates: {{.}}
 {{end}}{{end}}
 
 {{- define "front_end" -}}
@@ -25,6 +26,7 @@ sources_failed: {{list .SourcesFailed}}
 {{- define "missing" -}}
 {{range .Stale}}- {{.ID}} ({{.Label}}, последнее наблюдение {{obsDate .LastObs .Freq}}) — {{if .NextRelease}}следующий релиз: {{.NextRelease}} — {{date .NextDate}}{{else}}следующего релиза нет в календаре{{end}}.
 {{else}}- Устаревших рядов нет.
+{{end}}{{range .Manual}}- {{.ID}} ({{.Label}}) — {{.Text}}.
 {{end}}{{range .Failures}}- Источник {{.Key}}: ошибка с {{minute .Since}} — {{.Error}}.
 {{else}}- Источников с ошибками нет.
 {{end}}{{end}}
@@ -35,14 +37,15 @@ sources_failed: {{list .SourcesFailed}}
 {{if .}}| Дата (ET) | Релиз | Показатель | Факт | Пред. | Изменение | Ревизия пред. |
 |---|---|---|---|---|---|---|
 {{range .}}| {{releaseWhen .}} | {{.Name}} | {{.SeriesID}} | {{factCurrent .}} | {{factPrevious .}} | {{factChange .}} | {{factRevision .}} |
-{{end}}
+{{end}}{{gapNotes .}}
 {{else}}Новых релизов за неделю не было.
 
 {{end}}{{end}}
 
 {{- define "document" -}}
 {{documentHeading .}}
-{{.Excerpt}}
-{{if .URL}}Ссылка: {{.URL}}
+{{with .Excerpt}}{{.}}
+{{end}}{{with documentOmitted .}}{{.}}
+{{end}}{{if .URL}}Ссылка: {{.URL}}
 {{end}}
 {{end}}

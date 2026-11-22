@@ -70,6 +70,15 @@
         "period": {
           "$ref": "#/$defs/Period"
         },
+        "price_dates": {
+          "items": {
+            "$ref": "#/$defs/PriceDate"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "region": {
           "type": "string"
         },
@@ -485,9 +494,66 @@
       ],
       "type": "object"
     },
+    "PriceDate": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "freq": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "freq",
+        "date"
+      ],
+      "type": "object"
+    },
     "Quantity": {
       "additionalProperties": false,
       "properties": {
+        "missing": {
+          "additionalProperties": false,
+          "properties": {
+            "period": {
+              "type": "string"
+            },
+            "reason": {
+              "enum": [
+                "no_base",
+                "no_history",
+                "not_entered",
+                "awaiting_release",
+                "no_shares"
+              ],
+              "type": "string"
+            },
+            "release": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "transform": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason",
+            "text"
+          ],
+          "type": "object"
+        },
         "unit": {
           "enum": [
             "percent",

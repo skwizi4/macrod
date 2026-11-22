@@ -16,7 +16,7 @@ import (
 	"macro-collector/internal/store"
 )
 
-// Real posts of marketnews_ua and macro_views, 2026-W43 and W44.
+// Real posts of marketnews_ua and macro_views, 2026-W43, W44 and W46.
 func TestExtractSurprisesRealPosts(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "export", "surprise_posts.json"))
 	if err != nil {
@@ -45,6 +45,16 @@ func TestExtractSurprisesRealPosts(t *testing.T) {
 			{label: "$META Перегляд CapEx", actual: "$135-145 млрд", expected: "$132 млрд", diff: "—"},
 		},
 		"macro_views/377": nil, // "против consensus 3,4%" inside prose is not parsed
+		// W46 (audit A1): the indicator is on the line above a bare "m/m";
+		// CPI and Core CPI are two rows, not one label "m/m" twice.
+		"marketnews_ua/37432": {
+			{label: "CPI (October) m/m", actual: "0.4%", expected: "0.3%", diff: "+0.1 п.п."},
+			{label: "Core CPI (October) m/m", actual: "0.3%", expected: "0.2%", diff: "+0.1 п.п."},
+		},
+		"marketnews_ua/37478": {
+			{label: "PPI (October) m/m", actual: "0.3%", expected: "0.4%", diff: "−0.1 п.п."},
+			{label: "Core PPI (October) m/m", actual: "0.3%", expected: "0.3%", diff: "0"},
+		},
 	}
 	if len(posts) != len(want) {
 		t.Fatalf("%d posts in testdata, %d cases", len(posts), len(want))
@@ -69,6 +79,12 @@ func TestExtractSurprisesFormats(t *testing.T) {
 		{"ISM 49.1 (expected: 50)", []surprise{{"ISM", "49.1", "50", "−0.9"}}},
 		{"Ставка без змін (очік. 4.00%)", nil}, // no actual value
 		{"GDP Q3 (очік. 3.2%)", nil}, // "Q3" is not a value
+		// A bare period takes the indicator from the line above; that line
+		// must not hold a value of its own.
+		{"GDP Q3 (2nd)\nq/q 3.4% (очік. 3.2%)", []surprise{{"GDP Q3 (2nd) q/q", "3.4%", "3.2%", "+0.2 п.п."}}},
+		{"m/m 0.3% (очік. 0.2%)", []surprise{{"m/m", "0.3%", "0.2%", "+0.1 п.п."}}},
+		{"Retail sales 0.5%\nm/m 0.3% (очік. 0.2%)", []surprise{{"m/m", "0.3%", "0.2%", "+0.1 п.п."}}},
+		{"CPI 3.1% (est. 3.0%)\ny/y 2.9% (est. 2.8%)", []surprise{{"CPI", "3.1%", "3.0%", "+0.1 п.п."}, {"y/y", "2.9%", "2.8%", "+0.1 п.п."}}},
 	}
 	for _, tt := range tests {
 		if got := extractSurprises(tt.line); !slices.Equal(got, tt.want) {
@@ -157,6 +173,103 @@ func TestNewsSurpriseFacts(t *testing.T) {
 	}
 }
 
+// W46 (audit A1): the CPI and PPI posts name the indicator on the line
+// above a bare "m/m". Each indicator is its own row with the actual from
+// FRED where we have the series, and the CPI event of sentiment §1 shows
+// both CPI lines.
+func TestNewsSurpriseFactsW46(t *testing.T) {
+	t.Parallel()
+	cfg := testConfig(t)
+	ctx := context.Background()
+	st, err := store.Open(ctx, cfg.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	s := seeder{t, st}
+	// Index levels of the server copy of 2026-11-18; October fetched in W46.
+	for _, f := range []struct {
+		id, title  string
+		aug, sep   float64
+		oct        float64
+		octFetched string
+	}{
+		{"CPIAUCSL", "CPI", 334.131, 336.298, 337.476, "2026-11-10T14:15:03Z"},
+		{"CPILFESL", "Core CPI", 337.765, 338.896, 339.9, "2026-11-10T14:15:04Z"},
+		{"PPIFIS", "PPI", 157.482, 159.699, 160.254, "2026-11-13T15:25:01Z"},
+	} {
+		obs := []model.Observation{{Date: day("2026-08-01"), Value: f.aug}, {Date: day("2026-09-01"), Value: f.sep}}
+		s.series("fred", f.id, f.title, "usa_monetary", "M", "Index 1982-1984=100", obs, ts("2026-10-24T13:55:32Z"))
+		s.write(func(tx *sql.Tx) error {
+			_, err := store.UpsertObservations(tx, "fred", f.id, []model.Observation{{Date: day("2026-10-01"), Value: f.oct}}, ts(f.octFetched))
+			return err
+		})
+	}
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "export", "surprise_posts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixtures []struct {
+		Ref, Text   string
+		PublishedAt string `json:"published_at"`
+	}
+	if err := json.Unmarshal(raw, &fixtures); err != nil {
+		t.Fatal(err)
+	}
+	var posts []testPost
+	for _, f := range fixtures {
+		if f.Ref == "marketnews_ua/37432" || f.Ref == "marketnews_ua/37478" {
+			posts = append(posts, testPost{source: "telegram:marketnews_ua", id: strings.TrimPrefix(f.Ref, "marketnews_ua/"), at: f.PublishedAt, body: f.Text, tags: "usa_monetary:0.95"})
+		}
+	}
+	if len(posts) != 2 {
+		t.Fatalf("W46 posts in testdata: %d", len(posts))
+	}
+	seedPosts(t, st, posts)
+	end, _ := PeriodEndOfWeek("2026-W46", cfg.Location)
+	x := &Weekly{Store: st, Config: cfg, Now: func() time.Time { return ts("2026-11-15T15:00:04Z") }}
+	w, err := x.newWeek(ctx, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.useReport(config.ReportNews)
+	news, _, _, err := w.news(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, sec, _ := strings.Cut(news, "## 1. Сюрпризы недели\n")
+	sec, _, _ = strings.Cut(sec, "\n## ")
+	want := []string{
+		"| 2026-11-10 | CPI (October) m/m | 0.3% | 0.4% | FRED CPIAUCSL | +0.1 п.п. | https://t.me/marketnews_ua/37432 |",
+		"| 2026-11-10 | Core CPI (October) m/m | 0.2% | 0.3% | FRED CPILFESL | +0.1 п.п. | https://t.me/marketnews_ua/37432 |",
+		"| 2026-11-13 | PPI (October) m/m | 0.4% | 0.3% | FRED PPIFIS | −0.1 п.п. | https://t.me/marketnews_ua/37478 |",
+		"| 2026-11-13 | Core PPI (October) m/m | 0.3% | 0.3% | из поста | 0 | https://t.me/marketnews_ua/37478 |",
+	}
+	for _, row := range want {
+		if !strings.Contains(sec, row) {
+			t.Errorf("no row %q in\n%s", row, sec)
+		}
+	}
+	if n := strings.Count(sec, "\n| 2026-11-"); n != len(want) {
+		t.Errorf("%d rows, want %d:\n%s", n, len(want), sec)
+	}
+
+	all, err := w.weekSurprises(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ny, _ := time.LoadLocation("America/New_York")
+	cpi := &reactionRow{at: ts("2026-11-10T13:30:00Z"), aliases: []string{"CPI", "ІСЦ", "ИПЦ"}}
+	got := surpriseCell(eventSurprises(all, cpi, ny))
+	if wantCell := "CPI (October) m/m 0.4% vs 0.3% (+0.1 п.п.); Core CPI (October) m/m 0.3% vs 0.2% (+0.1 п.п.)"; got != wantCell {
+		t.Errorf("CPI event cell:\n got %s\nwant %s", got, wantCell)
+	}
+	ppi := &reactionRow{at: ts("2026-11-13T13:30:00Z"), aliases: []string{"PPI", "ІЦВ"}}
+	if got := surpriseCell(eventSurprises(all, ppi, ny)); !strings.Contains(got, "Core PPI (October) m/m 0.3% vs 0.3%") {
+		t.Errorf("PPI event cell: %s", got)
+	}
+}
+
 func TestFactString(t *testing.T) {
 	for _, tt := range []struct {
 		v                       float64
@@ -183,7 +296,7 @@ func TestMatchSurpriseFact(t *testing.T) {
 	t.Parallel()
 	cfg := testConfig(t)
 	for label, want := range map[string]string{
-		"Core CPI MoM": "CPILFESL/mom", "CPI YoY": "CPIAUCSL/yoy", "CPI m/m": "CPIAUCSL/mom", "Core PPI MoM": "",
+		"Core CPI MoM": "CPILFESL/mom", "CPI YoY": "CPIAUCSL/yoy", "CPI m/m": "CPIAUCSL/mom", "Core PPI MoM": "", "CPI (October) m/m": "CPIAUCSL/mom", "Core CPI (October) m/m": "CPILFESL/mom", "PPI (October) m/m": "PPIFIS/mom", "Core PPI (October) m/m": "",
 		"РРІ МоМ": "PPIFIS/mom", "IJC": "ICSA/level", "Private Nonfarm": "", "Nonfarm Payrolls": "PAYEMS/diff",
 		"Рівень безробіття": "UNRATE/level", "GDP Q3 (1st)": "GDPC1/qoqa", "$META EPS": "",
 	} {

@@ -33,7 +33,7 @@ var update = flag.Bool("update", false, "rewrite testdata/export/weekly_*.md")
 var fredMeta = map[string][2]string{
 	"A091RC1Q027SBEA": {"q", "Billions of Dollars"}, "BAMLC0A0CM": {"d", "Percent"}, "BAMLH0A0HYM2": {"d", "Percent"},
 	"CCSA": {"w", "Number"}, "CES0500000003": {"m", "Dollars per Hour"}, "CPIAUCSL": {"m", "Index 1982-1984=100"},
-	"CPILFESL": {"m", "Index 1982-1984=100"}, "CUSR0000SAH1": {"m", "Index 1982-1984=100"}, "CUSR0000SASL2RS": {"m", "Index 1982-1984=100"},
+	"CPILFESL": {"m", "Index 1982-1984=100"}, "CUSR0000SAH1": {"m", "Index 1982-1984=100"}, "CUSR0000SASL2RS": {"m", "Index 1982-1984=100"}, "CUSR0000SACL1E": {"m", "Index 1982-1984=100"},
 	"DCOILWTICO": {"d", "Dollars per Barrel"}, "DFF": {"d", "Percent"}, "DFII10": {"d", "Percent"}, "DGS10": {"d", "Percent"},
 	"DGS2": {"d", "Percent"}, "DGS3": {"d", "Percent"}, "DGS5": {"d", "Percent"}, "DGS7": {"d", "Percent"}, "DGS20": {"d", "Percent"},
 	"DGS30": {"d", "Percent"}, "DGS3MO": {"d", "Percent"}, "DHHNGSP": {"d", "Dollars per Million BTU"},
@@ -60,7 +60,7 @@ var bases = map[string]float64{
 	"GDPC1": 24000, "GDP": 31000, "GDPDEF": 128, "GDPNOW": 2.5, "PCE": 21000, "NETEXP": -900, "PSAVERT": 4.5,
 	"UMCSENT": 60, "MICH": 3.2, "UNRATE": 4.2, "JTSJOL": 7300, "JTSJOR": 4.4, "UNEMPLOY": 7200, "CES0500000003": 36,
 	"ECIALLCIV": 170, "JTSHIL": 5300, "JTSQUR": 2.0, "ULCNFB": 120, "OPHNFB": 115, "PAYEMS": 158000, "ICSA": 225000,
-	"CCSA": 1900000, "CPIAUCSL": 320, "CPILFESL": 325, "CUSR0000SAH1": 410, "CUSR0000SASL2RS": 450, "STICKCPIM159SFRBATL": 3.2, "PPIFIS": 150,
+	"CCSA": 1900000, "CPIAUCSL": 320, "CPILFESL": 325, "CUSR0000SAH1": 410, "CUSR0000SASL2RS": 450, "CUSR0000SACL1E": 168, "STICKCPIM159SFRBATL": 3.2, "PPIFIS": 150,
 	"PPIFES": 150, "WPSFD49116": 140, "PCEPI": 125, "PCEPILFE": 125, "T5YIE": 2.4, "T5YIFR": 2.3, "T10YIE": 2.35,
 	"DFF": 3.86, "DGS2": 3.5, "M2SL": 22000, "DCOILWTICO": 65, "DHHNGSP": 3.0, "WALCL": 6600000, "WDTGAL": 900000,
 	"WRMFNS": 1950, "RRPONTSYD": 25, "WRESBAL": 3000000, "SOFR": 3.87, "IORB": 3.90, "RPONTSYD": 0, "MTSDS133FMS": -150000,

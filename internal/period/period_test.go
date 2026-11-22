@@ -32,3 +32,28 @@ func TestEndOfWeekAndNext(t *testing.T) {
 		t.Errorf("last end = %v", got)
 	}
 }
+
+// The boundary follows export.weekly_cron: Sunday 08:00 closes the week
+// at 08:00, so an export fired then writes the week just ended.
+func TestSetEnd(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Bratislava")
+	if err != nil {
+		t.Fatal(err)
+	}
+	SetEnd(time.Sunday, 8, 0)
+	defer SetEnd(time.Sunday, 16, 0)
+	at8 := time.Date(2026, 11, 22, 8, 0, 0, 0, loc)
+	if got := LastEnd(at8, loc); !got.Equal(at8) {
+		t.Errorf("last end at Sunday 08:00 = %v", got)
+	}
+	if got := ISOWeek(at8.Add(-time.Minute), loc); got != "2026-W47" {
+		t.Errorf("iso week before 08:00 = %s", got)
+	}
+	if end, err := EndOfWeek("2026-W47", loc); err != nil || !end.Equal(at8) {
+		t.Errorf("end of W47 = %v, %v", end, err)
+	}
+	SetEnd(time.Monday, 7, 30)
+	if end, err := EndOfWeek("2026-W48", loc); err != nil || !end.Equal(time.Date(2026, 11, 23, 7, 30, 0, 0, loc)) {
+		t.Errorf("Monday boundary: end of W48 = %v, %v", end, err)
+	}
+}

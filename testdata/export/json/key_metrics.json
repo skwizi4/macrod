@@ -23,6 +23,33 @@
     "stale_series": [
       "THREEFYTP10"
     ],
+    "price_dates": [
+      {
+        "source": "fred",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "yahoo",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "cboe",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "kalshi",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "fred",
+        "freq": "w",
+        "date": "2026-10-17"
+      }
+    ],
     "title": "USA Key Metrics — 2026-W43"
   },
   "rows": [
@@ -80,7 +107,7 @@
         "unit": "percent"
       },
       "z": {
-        "value": null,
+        "value": 1.0938795397093972,
         "unit": "sigma"
       },
       "horizon": null,
@@ -140,7 +167,7 @@
         "unit": "percent"
       },
       "z": {
-        "value": null,
+        "value": -0.42385509778099106,
         "unit": "sigma"
       },
       "horizon": null,
@@ -200,7 +227,7 @@
         "unit": "percent"
       },
       "z": {
-        "value": null,
+        "value": -0.32167127266469514,
         "unit": "sigma"
       },
       "horizon": null,
@@ -230,7 +257,7 @@
         "unit": "percent"
       },
       "z": {
-        "value": null,
+        "value": 0.5169817902339339,
         "unit": "sigma"
       },
       "horizon": null,
@@ -322,7 +349,7 @@
         "unit": "percent"
       },
       "z": {
-        "value": null,
+        "value": 1.8036705008881748,
         "unit": "sigma"
       },
       "horizon": null,
@@ -474,7 +501,7 @@
         "unit": "index"
       },
       "z": {
-        "value": null,
+        "value": 0.7194351316601307,
         "unit": "sigma"
       },
       "horizon": null,

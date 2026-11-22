@@ -25,6 +25,9 @@ var (
 	cashtagRe = regexp.MustCompile(`\$[A-Z]{1,5}\b`)
 	// labelTail are words left between the label and the value: "CapEx до $135".
 	labelTail = regexp.MustCompile(`(?i)\s+(?:до|to|at|на|=)$`)
+	// periodOnlyRe is a label that names only the period: the indicator is
+	// on the line above ("🇺🇸 Core CPI (October)\nm/m = 0.3% (очікування 0.2% …)").
+	periodOnlyRe = regexp.MustCompile(`(?i)^(?:m/m|y/y|q/q|mom|yoy|qoq|м/м|р/р|г/г|к/к)$`)
 )
 
 // extractSurprises finds lines with an actual value followed by the
@@ -33,7 +36,8 @@ var (
 func extractSurprises(text string) []surprise {
 	tag := cashtagRe.FindString(text)
 	var out []surprise
-	for _, line := range strings.Split(text, "\n") {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
 		m := expectedRe.FindStringSubmatchIndex(line)
 		if m == nil {
 			continue
@@ -53,12 +57,34 @@ func extractSurprises(text string) []surprise {
 		if label == "" {
 			continue
 		}
+		if periodOnlyRe.MatchString(label) {
+			if head := headingAbove(lines, i); head != "" {
+				label = head + " " + label
+			}
+		}
 		if tag != "" && !cashtagRe.MatchString(label) && !hasUpperWord(label) {
 			label = tag + " " + label
 		}
 		out = append(out, surprise{label: label, actual: act, expected: exp, diff: surpriseDiff(act, exp)})
 	}
 	return out
+}
+
+// headingAbove is the nearest non-empty line above lines[i] when it names
+// an indicator: no value and no expectation of its own ("GDP Q3 (2nd)",
+// not "Retail sales 0.5%"). Otherwise "".
+func headingAbove(lines []string, i int) string {
+	for j := i - 1; j >= 0; j-- {
+		h := strings.TrimFunc(lines[j], func(r rune) bool { return isDecoration(r) || r == ':' })
+		if h == "" {
+			continue
+		}
+		if expectedRe.MatchString(h) || firstValue(h) != "" {
+			return ""
+		}
+		return h
+	}
+	return ""
 }
 
 var (

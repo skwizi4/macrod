@@ -71,3 +71,71 @@ func TestMergedConfigExportsBothRegions(t *testing.T) {
 		}
 	}
 }
+
+// EA4: the Fed rows of EU Monetary are the rows of key_metrics_usa of the
+// same week — the same series, the same cells.
+func TestEuropeFedCompare(t *testing.T) {
+	t.Setenv(config.EnvDataDir, t.TempDir())
+	cfg, err := config.LoadAt(filepath.Join(repoRoot, "testdata", "config", "us_eu.yaml"), repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, cfg.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	seed(t, cfg, st)
+	bodies := map[string]string{}
+	for i := range cfg.Regions {
+		x := &Weekly{Store: st, Config: cfg, Region: &cfg.Regions[i], Now: func() time.Time { return ts(scenarioNow) }}
+		end, err := PeriodEndOfWeek("2026-W43", cfg.Location)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, _, err := x.Render(ctx, end)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			bodies[f.Path] = f.Body
+		}
+	}
+	km, eu := bodies["usa/master/key_metrics_usa.md"], bodies["eu/monetary_macro/current_week.md"]
+	i := strings.Index(eu, "#### ФРС для сравнения")
+	if km == "" || i < 0 {
+		t.Fatalf("no key_metrics_usa or no Fed rows in EU Monetary:\n%s", eu)
+	}
+	sec := eu[i:]
+	sec = sec[:strings.Index(sec, "\n\n")]
+	// | Метрика | Дата | Значение | Δ1w | Δ4w | z | — the key_metrics row without # and flags
+	cells := func(line string) string {
+		c := strings.Split(strings.Trim(line, "| "), " | ")
+		return strings.Join(c[1:], " | ")
+	}
+	var n int
+	for _, want := range []struct{ eu, usa string }{{"Fed Funds", "Fed Funds"}, {"Траектория ставки ФРС (ZQ)", "Траектория ставки (ZQ)"}, {"UST 2Y", "UST 2Y"}} {
+		var e, u string
+		for _, l := range strings.Split(sec, "\n") {
+			if strings.HasPrefix(l, "| "+want.eu) {
+				e = cells(l)
+			}
+		}
+		for _, l := range strings.Split(km, "\n") {
+			if c := strings.Split(strings.Trim(l, "| "), " | "); len(c) >= 7 && strings.HasPrefix(c[1], want.usa) {
+				u = strings.Join(c[2:7], " | ")
+			}
+		}
+		if e == "" || e != u {
+			t.Errorf("%s: EU %q, key_metrics_usa %q", want.eu, e, u)
+		}
+		if strings.Contains(e, "—") && want.eu != "Траектория ставки ФРС (ZQ)" {
+			t.Errorf("%s has no value: %q", want.eu, e)
+		}
+		n++
+	}
+	if n != 3 {
+		t.Errorf("%d rows", n)
+	}
+}

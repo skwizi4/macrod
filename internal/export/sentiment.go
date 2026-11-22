@@ -110,6 +110,48 @@ type COTRow struct {
 	AMChange     Quantity `json:"am_change"`
 	AMZ          Quantity `json:"am_z"`
 	OpenInterest Quantity `json:"open_interest"`
+	// NextRelease is when the next report is expected (cftc.NextRelease);
+	// Status is "delayed" when it is still to come on a day the schedule
+	// moved for a holiday, "stale" when it is past and the report is not
+	// stored, empty otherwise.
+	NextRelease Day    `json:"next_release"`
+	Status      string `json:"status"`
+}
+
+// COT statuses.
+const (
+	cotDelayed = "delayed"
+	cotStale   = "stale"
+)
+
+// cotStatus places the report of date d against the schedule at the period
+// end: the next one awaited on a moved day, or overdue.
+func (w *week) cotStatus(d time.Time) (Day, string) {
+	if d.IsZero() {
+		return Day{}, ""
+	}
+	day, delayed := cftc.NextRelease(d, w.cfg.CFTC.Delayed)
+	at := cftc.ReleaseAt(day)
+	switch {
+	case !at.After(w.to):
+		return Day{day}, cotStale
+	case delayed:
+		return Day{day}, cotDelayed
+	}
+	return Day{day}, ""
+}
+
+// cotDateCell is the report date of a COT row with its status:
+// "2026-11-03 · ждём COT 11-16", "2026-11-03 · stale".
+func cotDateCell(r COTRow) string {
+	s := obsDate(r.Date.Time, "w")
+	switch r.Status {
+	case cotDelayed:
+		s += " · ждём COT " + r.NextRelease.Format("01-02")
+	case cotStale:
+		s += " · stale"
+	}
+	return s
 }
 
 // Positioning is section 6; MMF is null when its series is not configured.
@@ -422,7 +464,8 @@ func (w *week) cot(ctx context.Context, code, name string) (COTRow, error) {
 			break
 		}
 	}
-	return COTRow{Name: name, Date: Day{lev.Date},
+	next, status := w.cotStatus(lev.Date)
+	return COTRow{Name: name, Date: Day{lev.Date}, NextRelease: next, Status: status,
 		LevNet: qty(lev.Values[transform.Level], unitCount), LevChange: qty(lev.Values[transform.D], unitCount), LevZ: qty(lev.Values[transform.Z], unitSigma),
 		AMNet: qty(am.Values[transform.Level], unitCount), AMChange: qty(am.Values[transform.D], unitCount), AMZ: qty(am.Values[transform.Z], unitSigma),
 		OpenInterest: qty(oiV, unitCount)}, nil

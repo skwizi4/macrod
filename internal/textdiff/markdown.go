@@ -8,7 +8,13 @@ import (
 // Markdown renders the diff as "##" sections: a summary line, changed,
 // added and removed sentences, then the whole new text with the changes
 // marked in place (~~removed~~ **added**).
-func (d Diff) Markdown() string {
+func (d Diff) Markdown() string { return d.markdown(true) }
+
+// Brief is Markdown without the whole marked text: what a repeated file
+// keeps once the full text went out in an earlier export.
+func (d Diff) Brief() string { return d.markdown(false) }
+
+func (d Diff) markdown(full bool) string {
 	var b strings.Builder
 	changed, added, removed := d.Stats()
 	if d.Identical() {
@@ -40,6 +46,9 @@ func (d Diff) Markdown() string {
 	section("Изменено", Changed, func(e Entry) string { return Words(e.Old, e.New) })
 	section("Добавлено", Added, func(e Entry) string { return escape(normalize(e.New)) })
 	section("Удалено", Removed, func(e Entry) string { return escape(normalize(e.Old)) })
+	if !full {
+		return b.String()
+	}
 
 	b.WriteString("\n## Полный текст с разметкой\n\n")
 	var paras []string

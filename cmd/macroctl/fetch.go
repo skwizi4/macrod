@@ -27,7 +27,7 @@ import (
 
 func backfill(env *app.Env, args []string) error {
 	fs := flag.NewFlagSet("backfill", flag.ExitOnError)
-	source := fs.String("source", "", "source to backfill: fred | treasury | yahoo | cftc | cboe | prediction | telegram | rss | edgar | finanzagentur | ecb | bundesbank | eurostat | stoxx | zew")
+	source := fs.String("source", "", "source to backfill: fred | treasury | yahoo | cftc | cboe | prediction | telegram | rss | edgar | finanzagentur | ecb | bundesbank | eurostat | stoxx | zew | ust_curve | boe")
 	sinceStr := fs.String("since", "", "start date YYYY-MM-DD (default: history_start)")
 	_ = fs.Parse(args)
 	if isNumericSource(env.Config, *source) {
@@ -94,7 +94,7 @@ func backfill(env *app.Env, args []string) error {
 
 func fetch(env *app.Env, args []string) error {
 	fs := flag.NewFlagSet("fetch", flag.ExitOnError)
-	source := fs.String("source", "", "source to fetch: fred | fed | ecb_texts | treasury | yahoo | cftc | cboe | prediction | intraday | telegram | rss | posts | views | edgar | finanzagentur | issuers | ecb | bundesbank | eurostat | stoxx | zew | all")
+	source := fs.String("source", "", "source to fetch: fred | fed | ecb_texts | treasury | yahoo | cftc | cboe | prediction | intraday | telegram | rss | posts | views | edgar | finanzagentur | issuers | ecb | bundesbank | eurostat | stoxx | zew | ust_curve | boe | all")
 	days := fs.Int("days", scheduler.ViewsDays, "views: re-read views and photo flags of posts of the last N days")
 	_ = fs.Parse(args)
 	if *days != scheduler.ViewsDays && *source != "views" {

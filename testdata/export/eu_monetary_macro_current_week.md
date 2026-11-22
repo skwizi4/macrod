@@ -8,6 +8,7 @@ kind: weekly
 sources_ok: [eurostat, bundesbank, zew, manual, ecb, yahoo, ecb_texts]
 sources_failed: []
 stale_series: []
+price_dates: ЕЦБ 2026-11-06; ЕЦБ 2026-11-06 (недельный)
 ---
 
 # EU Monetary & Macro — 2026-W45
@@ -17,6 +18,7 @@ stale_series: []
 | Дата (CET/CEST) | Релиз | Показатель | Факт | Пред. | Изменение | Ревизия пред. |
 |---|---|---|---|---|---|---|
 | 2026-11-03 11:05 | ZEW (Германия) | ZEW_SENTIMENT | 28.1 | 37.3 | −9.2 | — |
+| 2026-11-03 | ВВП еврозоны (EA21), реальный | GDP_EA | кв/кв 0.4% | кв/кв 0.4% | кв/кв 0.0 п.п. | — |
 
 ## 2. Метрики по блокам
 
@@ -50,8 +52,8 @@ stale_series: []
 | DE Economic Sentiment (EC, ESI) | — | — | — | — |  |
 | ZEW Economic Sentiment (DE) | 2026-10 | 28.1 | −9.2 | — |  |
 | ZEW Economic Situation (DE) | — | — | — | — |  |
-| Ifo Business Climate (DE, 2015=100) | — | — | — | — | ручной ввод |
-| Ifo Expectations (DE, 2015=100) | — | — | — | — | ручной ввод |
+| Ifo Business Climate (DE, 2015=100) | — | нет ввода | — | — | ручной ввод |
+| Ifo Expectations (DE, 2015=100) | — | нет ввода | — | — | ручной ввод |
 
 ### 2.3 Рынок труда
 | Показатель | Дата | Уровень | Изменение | YoY | z | Флаги |
@@ -146,6 +148,8 @@ Inflation is close to our target.
 
 ## 4. Пропущенные / устаревшие данные
 - Устаревших рядов нет.
+- IFO_CLIMATE (Ifo Business Climate (DE, 2015=100)) — значение не введено, дат релиза нет (бот: ответ на напоминание или `macroctl input`; даты — боту).
+- IFO_EXPECTATIONS (Ifo Expectations (DE, 2015=100)) — значение не введено, дат релиза нет (бот: ответ на напоминание или `macroctl input`; даты — боту).
 - Источников с ошибками нет.
 
 ---

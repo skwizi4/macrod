@@ -3,7 +3,8 @@
 region: {{.Header.Region}}
 agent: {{.Header.Agent}}
 iso_week: {{.Header.ISOWeek}}
-period: {{period .Header.Period}}
+{{if .Notice}}refreshed_in: {{.Notice.RefreshedIn}}
+{{end}}period: {{period .Header.Period}}
 generated_at: {{rfc3339 .Header.GeneratedAt}}
 kind: {{.Header.Kind}}
 statement: {{fomcETime .Statement.Published}}
@@ -27,13 +28,16 @@ previous: {{if .Previous}}{{fomcETime .Previous.Published}}{{else}}—{{end}}
 | Голосование{{range .Decisions}} | {{decisionVote .}}{{end}} |
 | Против (позиция){{range .Decisions}} | {{decisionAgainst .}}{{end}} |
 
-{{if .Previous}}{{diffMarkdown .Diff}}{{else}}## Текст
+{{if .Previous}}{{if .DiffFirstWeek}}{{diffBrief .Diff}}
+Полный текст statement с разметкой — в экспорте {{.DiffFirstWeek}} (`archive/{{.DiffFirstWeek}}/{{.Header.File}}`).
+{{else}}{{diffMarkdown .Diff}}{{end}}{{else}}## Текст
 
 {{.Statement.Body}}
 {{end}}{{range .Documents}}
 ## {{if eq .DocType "implementation_note"}}Implementation Note ({{fomcETime .Published}}){{else}}Пресс-конференция: {{.Title}} (расшифровка опубликована {{fomcETime .Published}}){{end}}
 
-{{.Body}}
-{{if .URL}}
+{{if .FirstWeek}}Полный текст — в экспорте {{.FirstWeek}} (`archive/{{.FirstWeek}}/{{$.Header.File}}`); на этой неделе не изменился.
+{{else}}{{.Body}}
+{{end}}{{if .URL}}
 Ссылка: {{.URL}}
 {{end}}{{end}}{{end}}

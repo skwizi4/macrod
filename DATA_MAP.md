@@ -1,29 +1,33 @@
-# Карта данных по агентам — macro-collector (v2)
+# Data map by agent — macro-collector (v2)
 
-**Обозначения**
-- ★ — ядро (собирать с первого дня), без звёздочки — расширение
-- ⚠ — источник нужно найти или уточнить
-- **Храним уровни** (сырые значения). Все преобразования считает Go:
-  - `YoY` — к году назад, % · `MoM` — к прошлому месяцу
-  - `3mA` / `6mA` — 3- и 6-месячная динамика в годовом выражении (текущий импульс, YoY отстаёт)
-  - `QoQa` — квартал к кварталу в годовом выражении
-  - `Δ1w` / `Δ4w` — изменение за 1 и 4 недели (ставки — в б.п.)
-  - `z` — z-score (дневные/недельные — окно 52 недели, месячные/квартальные — 5 лет)
-- **JSON экспорта** (`exchange/json/`, схемы — `docs/schema/`): те же показатели без округления, в нормализованных единицах (ТЗ §17.4), поле `unit` — у каждого значения
-- **История: с 2000-01-01**
+**English** · [Русский](DATA_MAP.ru.md)
 
-Вычеркивай лишнее (~~так~~) или удаляй строки.
+**Legend**
+- ★ — core (collected from day one); no star — extension
+- ⚠ — the source has to be found or confirmed
+- **We store levels** (raw values). Go computes every transform:
+  - `YoY` — vs a year ago, % · `MoM` — vs the previous month
+  - `3mA` / `6mA` — 3- and 6-month change, annualised (current momentum; YoY lags)
+  - `QoQa` — quarter on quarter, annualised
+  - `Δ1w` / `Δ4w` — change over 1 and 4 weeks (rates in bp)
+  - `z` — z-score (daily/weekly series — 52-week window, monthly/quarterly — 5 years)
+- **Export JSON** (`exchange/json/`, schemas in `docs/schema/`): the same metrics unrounded, in normalised units (spec §17.4), with a `unit` field on every value
+- **History: from 2000-01-01**
+
+Strike out what you do not need (~~like this~~) or delete the rows.
+
+Section names, flags and headings in quotes «…» are given in Russian exactly as they appear in the exported files.
 
 ---
 
-## Общая схема
+## Overall layout
 
 ```
 USA Monetary            ─┐
 USA Fiscal & Liquidity  ─┤
 USA Micro               ─┼──► USA MASTER ◄── markets_usa.md, calendar_usa.md, key_metrics_usa.md (Go)
 USA News                ─┘         │
-                                   │ отчёт USA Master — дополнительный вход
+                                   │ USA Master report — an extra input
                                    ▼
 EU Monetary & Macro     ─┐
 EU Fiscal & Bonds       ─┤
@@ -31,493 +35,494 @@ EU Micro (DAX)          ─┼──► EU MASTER ◄── markets_eu.md, calen
 EU News                 ─┘
 ```
 
-**Принципы**
-- Официальные тексты (FOMC, ЕЦБ, Treasury) — у Monetary/Fiscal: это первоисточники.
-- News — только Telegram, Substack, заголовки: нарратив и консенсус.
-- Рынки, позиционирование и календарь не анализирует отдельный агент — Go кладёт их прямо в папку мастера.
-- Европа запускается после США и получает отчёт USA Master.
+**Principles**
+- Official texts (FOMC, ECB, Treasury) go to Monetary/Fiscal: they are primary sources.
+- News gets only Telegram, Substack and headlines: narrative and consensus.
+- Markets, positioning and the calendar are not analysed by a separate agent — Go puts them straight into the master's folder.
+- Europe runs after the US and receives the USA Master report.
 
-**Порядок еженедельного прогона**
-1. USA Monetary → USA Fiscal & Liquidity → USA Micro → USA News (в любом порядке)
+**Weekly run order**
+1. USA Monetary → USA Fiscal & Liquidity → USA Micro → USA News (any order)
 2. USA Master
-3. EU-агенты (в любом порядке)
-4. EU Master (+ отчёт USA Master)
+3. EU agents (any order)
+4. EU Master (+ the USA Master report)
 
-**План запуска:** сначала только США (5 проектов). Европа — позже; на старте EU Micro и EU News можно слить в одного агента.
+**Rollout plan:** the US first (5 projects). Europe later; at the start EU Micro and EU News can be merged into one agent.
 
 ---
 
-# 🇺🇸 США
+# 🇺🇸 USA
 
 ## U1 — USA Monetary
 
-**Ключевые вопросы**
-1. Экономика ускоряется или замедляется?
-2. Инфляция идёт к 2% или застревает? Где именно (товары, жильё, услуги)?
-3. Рынок труда перегрет, сбалансирован или ломается?
-4. Что ФРС сделает дальше, согласен ли рынок, изменился ли тон?
+**Key questions**
+1. Is the economy speeding up or slowing down?
+2. Is inflation heading to 2% or getting stuck? Where exactly (goods, housing, services)?
+3. Is the labour market overheated, balanced or breaking?
+4. What will the Fed do next, does the market agree, has the tone changed?
 
-### Рост
-| # | Показатель | ID | Источник | Част. | Go считает |
+### Growth
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 1 | ★ Real GDP | `GDPC1` | FRED | кв. | QoQa, YoY |
-| 2 | ★ GDPNow | `GDPNOW` | FRED | ~6/мес | уровень, Δ |
-| 3 | Nominal GDP | `GDP` | FRED | кв. | QoQa, YoY |
-| 4 | GDP Deflator | `GDPDEF` | FRED | кв. | QoQa, YoY |
-| 5 | ★ Потребительские расходы | `PCE` | FRED | мес. | MoM, YoY, 3mA |
-| 6 | Net Exports | `NETEXP` | FRED | кв. | уровень, Δ |
-| 7 | Personal Saving Rate | `PSAVERT` | FRED | мес. | уровень, Δ |
+| 1 | ★ Real GDP | `GDPC1` | FRED | q. | QoQa, YoY |
+| 2 | ★ GDPNow | `GDPNOW` | FRED | ~6/mo | level, Δ |
+| 3 | Nominal GDP | `GDP` | FRED | q. | QoQa, YoY |
+| 4 | GDP Deflator | `GDPDEF` | FRED | q. | QoQa, YoY |
+| 5 | ★ Personal consumption expenditures | `PCE` | FRED | mo. | MoM, YoY, 3mA |
+| 6 | Net Exports | `NETEXP` | FRED | q. | level, Δ |
+| 7 | Personal Saving Rate | `PSAVERT` | FRED | mo. | level, Δ |
 
-### PMI и сентимент
-| # | Показатель | ID | Источник | Част. | Go считает |
+### PMI and sentiment
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 8 | ★ PMI Manufacturing | — | ⚠ новости/TG или S&P Global flash | мес. | уровень, Δ |
-| 9 | ★ PMI Services | — | ⚠ то же | мес. | уровень, Δ |
-| 10 | ★ UMich Sentiment | `UMCSENT` | FRED | мес. | уровень, Δ, z |
-| 11 | UMich инфл. ожидания 1Y | `MICH` | FRED | мес. | уровень, Δ |
-| 12 | ~~Consumer Confidence (OECD)~~ | ~~`CSCICP03USM665S`~~ | — | — | убран: ряд заморожен на 2024-01 |
-| 13 | Conference Board Consumer Confidence | — | ⚠ новости/TG | мес. | уровень, Δ |
+| 8 | ★ PMI Manufacturing | — | ⚠ news/TG or S&P Global flash | mo. | level, Δ |
+| 9 | ★ PMI Services | — | ⚠ same | mo. | level, Δ |
+| 10 | ★ UMich Sentiment | `UMCSENT` | FRED | mo. | level, Δ, z |
+| 11 | UMich 1Y inflation expectations | `MICH` | FRED | mo. | level, Δ |
+| 12 | ~~Consumer Confidence (OECD)~~ | ~~`CSCICP03USM665S`~~ | — | — | removed: the series is frozen at 2024-01 |
+| 13 | Conference Board Consumer Confidence | — | ⚠ news/TG | mo. | level, Δ |
 
-### Рынок труда
-| # | Показатель | ID | Источник | Част. | Go считает |
+### Labour market
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 14 | ★ Unemployment Rate | `UNRATE` | FRED | мес. | уровень, Δ |
-| 15 | ★ Job Openings | `JTSJOL` | FRED | мес. | уровень, YoY |
-| 16 | Job Openings Rate | `JTSJOR` | FRED | мес. | уровень |
-| 17 | Unemployed (для U/V) | `UNEMPLOY` | FRED | мес. | — |
-| 18 | ★ U/V = UNEMPLOY / JTSJOL | производный | Go | мес. | уровень, Δ |
-| 19 | ★ Average Hourly Earnings | `CES0500000003` | FRED | мес. | YoY, 3mA |
-| 20 | ★ Employment Cost Index | `ECIALLCIV` | FRED | кв. | YoY, QoQa |
-| 21 | Hires | `JTSHIL` | FRED | мес. | уровень, YoY |
-| 22 | ★ Quits Rate | `JTSQUR` | FRED | мес. | уровень, Δ |
-| 23 | Unit Labor Costs | `ULCNFB` | FRED | кв. | YoY |
-| 24 | Labour Productivity | `OPHNFB` | FRED | кв. | YoY |
-| 25 | ★ Nonfarm Payrolls | `PAYEMS` | FRED | мес. | изменение (тыс.), 3m среднее |
-| 26 | ★ Initial Claims | `ICSA` | FRED | нед. | уровень, 4w среднее, z |
-| 27 | ★ Continued Claims | `CCSA` | FRED | нед. | уровень, 4w среднее, z |
+| 14 | ★ Unemployment Rate | `UNRATE` | FRED | mo. | level, Δ |
+| 15 | ★ Job Openings | `JTSJOL` | FRED | mo. | level, YoY |
+| 16 | Job Openings Rate | `JTSJOR` | FRED | mo. | level |
+| 17 | Unemployed (for U/V) | `UNEMPLOY` | FRED | mo. | — |
+| 18 | ★ U/V = UNEMPLOY / JTSJOL | derived | Go | mo. | level, Δ |
+| 19 | ★ Average Hourly Earnings | `CES0500000003` | FRED | mo. | YoY, 3mA |
+| 20 | ★ Employment Cost Index | `ECIALLCIV` | FRED | q. | YoY, QoQa |
+| 21 | Hires | `JTSHIL` | FRED | mo. | level, YoY |
+| 22 | ★ Quits Rate | `JTSQUR` | FRED | mo. | level, Δ |
+| 23 | Unit Labor Costs | `ULCNFB` | FRED | q. | YoY |
+| 24 | Labour Productivity | `OPHNFB` | FRED | q. | YoY |
+| 25 | ★ Nonfarm Payrolls | `PAYEMS` | FRED | mo. | change (thousands), 3m average |
+| 26 | ★ Initial Claims | `ICSA` | FRED | wk. | level, 4w average, z |
+| 27 | ★ Continued Claims | `CCSA` | FRED | wk. | level, 4w average, z |
 
-### Инфляция
-| # | Показатель | ID | Источник | Част. | Go считает |
+### Inflation
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 28 | ★ CPI Headline | `CPIAUCSL` | FRED | мес. | YoY, MoM, 3mA, 6mA |
-| 29 | ★ Core CPI | `CPILFESL` | FRED | мес. | YoY, MoM, 3mA, 6mA |
-| 30 | ★ Shelter CPI | `CUSR0000SAH1` | FRED | мес. | YoY, 3mA |
-| 30a | Supercore CPI (услуги без аренды жилья) — инфляция в услугах, зависящая от зарплат | `CUSR0000SASL2RS` | FRED | мес. | YoY, MoM, 3mA, 6mA |
-| 31 | Sticky CPI | `STICKCPIM159SFRBATL` | FRED | мес. | уровень |
-| 32 | ★ PPI Final Demand | `PPIFIS` | FRED | мес. | YoY, MoM |
-| 33 | Core PPI (без еды и энергии) | `PPIFES` | FRED | мес. | YoY, MoM |
-| 34 | Core PPI (+ без торговых услуг) | `WPSFD49116` | FRED | мес. | YoY, MoM |
-| 35 | PCE Price Index | `PCEPI` | FRED | мес. | YoY, 3mA |
-| 36 | ★ Core PCE | `PCEPILFE` | FRED | мес. | YoY, MoM, 3mA, 6mA |
+| 28 | ★ CPI Headline | `CPIAUCSL` | FRED | mo. | YoY, MoM, 3mA, 6mA |
+| 29 | ★ Core CPI | `CPILFESL` | FRED | mo. | YoY, MoM, 3mA, 6mA |
+| 30 | ★ Shelter CPI | `CUSR0000SAH1` | FRED | mo. | YoY, 3mA |
+| 30a | Supercore CPI (services less rent of shelter) — wage-driven services inflation | `CUSR0000SASL2RS` | FRED | mo. | YoY, MoM, 3mA, 6mA |
+| 30b | Core goods CPI (goods less food and energy) — goods inflation, Monetary question 2 | `CUSR0000SACL1E` | FRED | mo. | YoY, MoM, 3mA, 6mA |
+| 31 | Sticky CPI | `STICKCPIM159SFRBATL` | FRED | mo. | level |
+| 32 | ★ PPI Final Demand | `PPIFIS` | FRED | mo. | YoY, MoM |
+| 33 | Core PPI (less food and energy) | `PPIFES` | FRED | mo. | YoY, MoM |
+| 34 | Core PPI (+ less trade services) | `WPSFD49116` | FRED | mo. | YoY, MoM |
+| 35 | PCE Price Index | `PCEPI` | FRED | mo. | YoY, 3mA |
+| 36 | ★ Core PCE | `PCEPILFE` | FRED | mo. | YoY, MoM, 3mA, 6mA |
 
-### Инфляционные ожидания
-| # | Показатель | ID | Источник | Част. | Go считает |
+### Inflation expectations
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 37 | ★ 5Y Breakeven | `T5YIE` | FRED | день | Δ1w, Δ4w |
-| 38 | ★ 5Y5Y Forward | `T5YIFR` | FRED | день | Δ1w, Δ4w |
-| 39 | 10Y Breakeven | `T10YIE` | FRED | день | Δ1w, Δ4w |
+| 37 | ★ 5Y Breakeven | `T5YIE` | FRED | daily | Δ1w, Δ4w |
+| 38 | ★ 5Y5Y Forward | `T5YIFR` | FRED | daily | Δ1w, Δ4w |
+| 39 | 10Y Breakeven | `T10YIE` | FRED | daily | Δ1w, Δ4w |
 
-### ФРС и ожидания рынка
-| # | Показатель | ID | Источник | Част. | Go считает |
+### The Fed and market expectations
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 40 | ★ Fed Funds (эффективная) | `DFF` | FRED | день | уровень |
-| 41 | ★ 2Y UST | `DGS2` | FRED | день | Δ1w, Δ4w |
-| 42 | ★ Траектория ставки из фьючерсов (замена FedWatch) | `ZQ=F` + следующие контракты | Yahoo | день | implied rate по месяцам, кол-во снижений/повышений |
-| 43 | M2 | `M2SL` | FRED | мес. | YoY, 3mA |
+| 40 | ★ Fed Funds (effective) | `DFF` | FRED | daily | level |
+| 41 | ★ 2Y UST | `DGS2` | FRED | daily | Δ1w, Δ4w |
+| 42 | ★ Rate path from futures (replaces FedWatch) | `ZQ=F` + following contracts | Yahoo | daily | implied rate by month, number of cuts/hikes |
+| 43 | M2 | `M2SL` | FRED | mo. | YoY, 3mA |
 
-### Энергия (как фактор инфляции)
-| # | Показатель | ID | Источник | Част. | Go считает |
+### Energy (as an inflation driver)
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 44 | ★ WTI | `CL=F` (запас `DCOILWTICO`) | Yahoo / FRED | день | Δ1w, Δ4w, YoY |
-| 45 | Henry Hub | `NG=F` | Yahoo | день | Δ1w, Δ4w |
+| 44 | ★ WTI | `CL=F` (fallback `DCOILWTICO`) | Yahoo / FRED | daily | Δ1w, Δ4w, YoY |
+| 45 | Henry Hub | `NG=F` | Yahoo | daily | Δ1w, Δ4w |
 
-### Официальные тексты
-- ★ FOMC statement + **diff с предыдущим**
+### Official texts
+- ★ FOMC statement + **diff against the previous one**
 - ★ Minutes, SEP / dot plot
-- ★ Речи Ворша и голосующих членов
+- ★ Speeches by Warsh and voting members
 - Beige Book
 
 ---
 
 ## U2 — USA Fiscal & Liquidity
 
-**Ключевые вопросы**
-1. Ликвидности больше или меньше? Почему (ФРС, TGA, RRP)?
-2. Сколько казначейству нужно занять и чем (bills или coupons)?
-3. Рынок переваривает предложение долга? Растёт ли term premium?
-4. Есть ли стресс в фондировании?
+**Key questions**
+1. Is there more or less liquidity? Why (Fed, TGA, RRP)?
+2. How much does the Treasury need to borrow, and with what (bills or coupons)?
+3. Is the market absorbing the debt supply? Is the term premium rising?
+4. Is there stress in funding markets?
 
-### Ликвидность
-| # | Показатель | ID | Источник | Част. | Go считает |
+### Liquidity
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 46 | ★ Fed Balance Sheet | `WALCL` | FRED | нед. | Δ1w, Δ4w |
-| 47 | ★ TGA (на среду) | `WDTGAL` | FRED | нед. | Δ1w, Δ4w |
-| 48 | ★ TGA ежедневно | DTS operating cash balance | Treasury Fiscal Data | день | Δ, тренд |
-| 49 | ★ ON RRP | `RRPONTSYD` | FRED | день | Δ1w, Δ4w |
-| 50 | ★ Bank Reserves | `WRESBAL` | FRED | нед. | Δ1w, Δ4w |
-| 51 | ★ **Net Liquidity** = WALCL − TGA − RRP | производный | Go | нед. | уровень, Δ1w, Δ4w, z |
-| 52 | ★ SOFR | `SOFR` | FRED | день | уровень |
-| 53 | ★ IORB | `IORB` | FRED | день | уровень |
-| 54 | ★ SOFR − IORB | производный | Go | день | б.п., флаг > 0 |
-| 55 | Standing Repo Facility | `RPONTSYD` | FRED | день | уровень, флаг > 0 |
+| 46 | ★ Fed Balance Sheet | `WALCL` | FRED | wk. | Δ1w, Δ4w |
+| 47 | ★ TGA (Wednesday) | `WDTGAL` | FRED | wk. | Δ1w, Δ4w |
+| 48 | ★ TGA daily | DTS operating cash balance | Treasury Fiscal Data | daily | Δ, trend |
+| 49 | ★ ON RRP | `RRPONTSYD` | FRED | daily | Δ1w, Δ4w |
+| 50 | ★ Bank Reserves | `WRESBAL` | FRED | wk. | Δ1w, Δ4w |
+| 51 | ★ **Net Liquidity** = WALCL − TGA − RRP | derived | Go | wk. | level, Δ1w, Δ4w, z |
+| 52 | ★ SOFR | `SOFR` | FRED | daily | level |
+| 53 | ★ IORB | `IORB` | FRED | daily | level |
+| 54 | ★ SOFR − IORB | derived | Go | daily | bp, flag > 0 |
+| 55 | Standing Repo Facility | `RPONTSYD` | FRED | daily | level, flag > 0 |
 
-### Бюджет и долг
-| # | Показатель | ID | Источник | Част. | Go считает |
+### Budget and debt
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 56 | ★ Federal Deficit/Surplus | `MTSDS133FMS` | FRED / Treasury MTS | мес. | уровень, скользящая 12m сумма и её YoY (MTS доходы/расходы — так же) |
-| 57 | Debt-to-GDP | `GFDEGDQ188S` | FRED | кв. | уровень, Δ |
-| 58 | Interest Payments | `A091RC1Q027SBEA` | FRED | кв. | YoY; уровень — годовой темп (SAAR) |
-| 59 | Government Spending | `GCE` | FRED | кв. | YoY (фискальный импульс); уровень — годовой темп (SAAR) |
+| 56 | ★ Federal Deficit/Surplus | `MTSDS133FMS` | FRED / Treasury MTS | mo. | level, rolling 12m sum and its YoY (MTS receipts/outlays — the same) |
+| 57 | Debt-to-GDP | `GFDEGDQ188S` | FRED | q. | level, Δ |
+| 58 | Interest Payments | `A091RC1Q027SBEA` | FRED | q. | YoY; level — annual rate (SAAR) |
+| 59 | Government Spending | `GCE` | FRED | q. | YoY (fiscal impulse); level — annual rate (SAAR) |
 
-### Аукционы и предложение долга
-| # | Показатель | Источник | Част. | Go считает |
+### Auctions and debt supply
+| # | Metric | Source | Freq. | Go computes |
 |---|---|---|---|---|
-| 60 | ★ Аукционы: объём, high yield, **tail**, bid-to-cover, доли indirect/direct/dealers | Treasury Fiscal Data / TreasuryDirect | по событию | tail (б.п.), отклонение от среднего 6 аукционов того же срока |
-| 61 | ★ Quarterly Refunding: объёмы, доля bills vs coupons; **чистое размещение** (выпуск − погашение рыночных bills и купонов, DTS Public Debt Transactions, cash basis) | Treasury | день → неделя, квартал | за неделю, с начала квартала, прошлый квартал |
-| 62 | Байбэки Treasury | Treasury | по событию | объём |
+| 60 | ★ Auctions: size, high yield, **tail**, bid-to-cover, indirect/direct/dealer shares | Treasury Fiscal Data / TreasuryDirect | per event | tail (bp), deviation from the average of the last 6 auctions of the same tenor |
+| 61 | ★ Quarterly Refunding: sizes, bills vs coupons share; **net issuance** (issues − redemptions of marketable bills and coupons, DTS Public Debt Transactions, cash basis) | Treasury | daily → week, quarter | for the week, quarter to date, previous quarter |
+| 62 | Treasury buybacks | Treasury | per event | size |
 
-### Кривая доходностей
-| # | Показатель | ID | Источник | Част. | Go считает |
+### Yield curve
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 63 | 3M T-bill | `DGS3MO` | FRED | день | Δ1w |
-| 64 | ★ 10Y UST | `DGS10` | FRED | день | Δ1w, Δ4w, z |
-| 65 | ★ 30Y UST | `DGS30` | FRED | день | Δ1w, Δ4w |
-| 66 | ★ 2s10s | Go (`DGS10 − DGS2`) | — | день | уровень, Δ |
-| 67 | 3m10y | Go (`DGS10 − DGS3MO`) | — | день | уровень, Δ |
-| 68 | ★ Real Yield 10Y | `DFII10` | FRED | день | Δ1w, Δ4w |
-| 69 | ★ Term Premium 10Y | `THREEFYTP10` | FRED | день | Δ1w, Δ4w |
-| 70 | Term Premium ACM (для сверки) | — | NY Fed | день | Δ |
+| 63 | 3M T-bill | `DGS3MO` | FRED | daily | Δ1w |
+| 64 | ★ 10Y UST | `DGS10` | FRED | daily | Δ1w, Δ4w, z |
+| 65 | ★ 30Y UST | `DGS30` | FRED | daily | Δ1w, Δ4w |
+| 66 | ★ 2s10s | Go (`DGS10 − DGS2`) | — | daily | level, Δ |
+| 67 | 3m10y | Go (`DGS10 − DGS3MO`) | — | daily | level, Δ |
+| 68 | ★ Real Yield 10Y | `DFII10` | FRED | daily | Δ1w, Δ4w |
+| 69 | ★ Term Premium 10Y | `THREEFYTP10` | FRED | daily | Δ1w, Δ4w |
+| 70 | Term Premium ACM (cross-check) | — | NY Fed | daily | Δ |
 
-### Официальные тексты
+### Official texts
 - ★ Quarterly Refunding statement, borrowing estimates
-- Debt ceiling, бюджет, CBO (новостные заголовки по тегу `usa_fiscal`)
+- Debt ceiling, budget, CBO (news headlines tagged `usa_fiscal`)
 
 ---
 
 ## U3 — USA Micro
 
-**Ключевые вопросы**
-1. Подтверждают ли компании макро-картину (спрос, цены, найм)?
-2. Прибыль и guidance лучше или хуже ожиданий?
-3. Продолжается ли AI-capex цикл?
-4. Как рынок реагирует на отчёты?
+**Key questions**
+1. Do companies confirm the macro picture (demand, prices, hiring)?
+2. Are earnings and guidance better or worse than expected?
+3. Is the AI capex cycle continuing?
+4. How does the market react to the reports?
 
-**Компании:** NVDA, MSFT, AAPL, AMZN, META, GOOGL, AVGO, TSLA 
+**Companies:** NVDA, MSFT, AAPL, AMZN, META, GOOGL, AVGO, TSLA
 
-| # | Показатель | Источник | Go считает |
+| # | Metric | Source | Go computes |
 |---|---|---|---|
-| 71 | ★ Выручка и EPS | SEC EDGAR 8-K | YoY |
-| 72 | ★ Консенсус и сюрприз | ⚠ новости/TG (консенсус платный) | сюрприз % |
-| 73 | ★ **Guidance** | 8-K / пресс-релиз | изменение vs прошлый guidance |
-| 74 | ★ **Capex** (MSFT, GOOGL, AMZN, META) | 10-Q | QoQ, YoY, сумма по 4 |
-| 75 | ★ Комментарии о макро: спрос, цены, тарифы, Китай, найм | пресс-релизы, новости | — (текст) |
-| 76 | Даты отчётов | Yahoo | → calendar_usa |
-| 77 | Реакция акции на отчёт | Yahoo | % за день отчёта |
-| 73a | Guidance со звонка (MSFT, GOOGL) | официальная расшифровка на сайте IR (HTML) | — (текст абзацев outlook) |
+| 71 | ★ Revenue and EPS | SEC EDGAR 8-K | YoY |
+| 72 | ★ Consensus and surprise | ⚠ news/TG (consensus is paid) | surprise % |
+| 73 | ★ **Guidance** | 8-K / press release | change vs previous guidance |
+| 74 | ★ **Capex** (MSFT, GOOGL, AMZN, META) | 10-Q | QoQ, YoY, sum of the 4 |
+| 75 | ★ Macro comments: demand, prices, tariffs, China, hiring | press releases, news | — (text) |
+| 76 | Report dates | Yahoo | → calendar_usa |
+| 77 | Stock reaction to the report | Yahoo | % on the report day |
+| 73a | Guidance from the call (MSFT, GOOGL) | official transcript on the IR site (HTML) | — (text of the outlook paragraphs) |
 
-**Агрегаты по сезону:** доля побивших ожидания, суммарный capex гиперскейлеров.
+**Season aggregates:** share of beats, total hyperscaler capex.
 
-**Финансовые показатели (фаза 5b, ТЗ §18)** — для всех 8 компаний по последнему кварталу с 10-Q/10-K, только из XBRL company facts. Теги по компаниям — `config.yaml` → `edgar.concepts` (LOOKUP T1–T5 в PROGRESS.md).
+**Financials (phase 5b, spec §18)** — for all 8 companies, latest quarter from the 10-Q/10-K, from XBRL company facts only. Tags per company — `config.yaml` → `edgar.concepts`.
 
-| # | Показатель | Что значит | Зачем агенту |
+| # | Metric | What it means | Why the agent needs it |
 |---|---|---|---|
-| 78 | Валовая маржа | (выручка − себестоимость) / выручка. META, GOOGL — расчётная (своей строки нет), AMZN — нет | ценовая сила и стоимость AI-инфраструктуры в себестоимости |
-| 79 | Операционная прибыль и маржа | прибыль от основной деятельности (≈ EBIT), квартал, YoY, маржа и её изменение в п.п. | растёт ли прибыль быстрее выручки (операционный рычаг) |
-| 80 | EBITDA (расчётная) | операционная прибыль + амортизация из движения денег; не GAAP | сравнить прибыль до амортизации, которая растёт из-за capex |
-| 81 | Чистая прибыль | итог после налогов и разовых статей | видеть разовые эффекты (налоги, переоценка инвестиций), которых нет в опер. прибыли |
-| 82 | Операционный денежный поток | деньги от деятельности за квартал (из накопленных с начала года) | качество прибыли: подкреплена ли она деньгами |
-| 83 | FCF и FCF-маржа (квартал, TTM) | опер. поток − capex; упрощённый, одинаковый для всех | хватает ли денег на capex: отрицательный FCF = стройка за счёт долга/запасов |
-| 84 | Байбэки, дивиденды, возврат TTM, доля от FCF | выкуп акций + дивиденды за 4 квартала, доля от FCF (`—` при FCF ≤ 0) | урезают ли возврат акционерам ради capex |
-| 85 | Чистый долг | долг (без аренды) − деньги − краткосрочные инвестиции; «−» = чистые деньги | финансовая подушка и рост долга под AI-capex |
-| 86 | Изменение числа акций YoY | разводнённое среднее число акций к году назад; FQ4 — `—` | реальный эффект байбэков против выпуска акций сотрудникам |
+| 78 | Gross margin | (revenue − cost of revenue) / revenue. META, GOOGL — computed (no line of their own), AMZN — none | pricing power and the cost of AI infrastructure in cost of revenue |
+| 79 | Operating income and margin | income from core operations (≈ EBIT), quarter, YoY, margin and its change in pp | is profit growing faster than revenue (operating leverage) |
+| 80 | EBITDA (computed) | operating income + depreciation and amortisation from the cash-flow statement; not GAAP | compare profit before depreciation, which grows because of capex |
+| 81 | Net income | bottom line after taxes and one-offs | see one-off effects (taxes, investment revaluation) absent from operating income |
+| 82 | Operating cash flow | cash from operations for the quarter (derived from year-to-date figures) | earnings quality: is profit backed by cash |
+| 83 | FCF and FCF margin (quarter, TTM) | operating cash flow − capex; simplified, the same for everyone | is there enough cash for capex: negative FCF = building on debt/cash reserves |
+| 84 | Buybacks, dividends, TTM shareholder return, share of FCF | buybacks + dividends over 4 quarters, share of FCF (`—` when FCF ≤ 0) | are shareholder returns being cut for capex |
+| 85 | Net debt | debt (excl. leases) − cash − short-term investments; "−" = net cash | financial cushion and debt growth for AI capex |
+| 86 | Share count change YoY | diluted average shares vs a year ago; FQ4 — `—` | real effect of buybacks vs stock issued to employees |
 
-**Точность Micro (фаза 5c, ТЗ §19).**
+**Micro accuracy (phase 5c, spec §19).**
 
-| # | Показатель | Что значит | Зачем агенту |
+| # | Metric | What it means | Why the agent needs it |
 |---|---|---|---|
-| 87 | Прочие доходы/расходы (год назад) | прибыль до налога − операционная: переоценка инвестиций, проценты, курсовые разницы | объясняет, почему чистая прибыль ушла от операционной |
-| 88 | Налог (год назад) | расход по налогу на прибыль за квартал | разовые налоговые списания (META Q3 2025) |
-| 89 | ⚠ разовые | YoY чистой и операционной прибыли (EPS) расходятся > 30 п.п. | не читать «прибыль выросла в 3.6 раза» буквально |
-| 90 | Бэклог контрактов (RPO) и YoY | подписанная, но ещё не признанная выручка (нет у AAPL, AMZN, META в XBRL) | опережающий индикатор облачного спроса |
-| 91 | Capex с начала года | сумма кварталов календарного года (у неотчитавшихся — «до Qn») | сопоставить с годовым guidance (помня о разных определениях) |
-| 92 | Δ капитализации на отчёте | ≈ реакция цены × разводнённые акции × close дня отчёта; «ждём close», пока реакции нет | какой отчёт сильнее двинул индекс |
-| 93 | Макро-сигналы | предложения 8-K и звонков по темам: спрос, мощности, память, цены, тарифы, Китай, найм, FX | подтверждают ли компании макро-картину (вопрос 1 агента) |
+| 87 | Other income/expense (a year ago) | pre-tax income − operating income: investment revaluation, interest, FX | explains why net income diverged from operating income |
+| 88 | Tax (a year ago) | income tax expense for the quarter | one-off tax charges (META Q3 2025) |
+| 89 | ⚠ one-offs | YoY of net and operating income (EPS) diverge by > 30 pp | do not read "profit grew 3.6×" literally |
+| 90 | Contract backlog (RPO) and YoY | signed but not yet recognised revenue (not in XBRL for AAPL, AMZN, META) | leading indicator of cloud demand |
+| 91 | Capex year to date | sum of the calendar year's quarters ("through Qn" for those yet to report) | compare with annual guidance (minding the different definitions) |
+| 92 | Market cap Δ on the report | ≈ price reaction × diluted shares × close of the report day; «ждём close» (waiting for the close) until there is a reaction | which report moved the index most |
+| 93 | Macro signals | sentences from 8-Ks and calls by topic: demand, capacity, memory, prices, tariffs, China, hiring, FX | do companies confirm the macro picture (agent question 1) |
 
-**Сегменты (фаза 5d, ТЗ §20)** — из XBRL-файла 10-Q/10-K (числа той же подачи с осью сегмента; HTML не читается).
+**Segments (phase 5d, spec §20)** — from the XBRL file of the 10-Q/10-K (figures of the same filing with a segment axis; HTML is not read).
 
-| # | Показатель | Что значит | Зачем агенту |
+| # | Metric | What it means | Why the agent needs it |
 |---|---|---|---|
-| 94 | Выручка сегмента и YoY | AWS, Google Cloud, NVDA Compute & Networking, Meta Family of Apps / Reality Labs, регионы AAPL (Greater China) и др. | где именно рост: облако и дата-центры против остального бизнеса; Китай у Apple |
-| 95 | Опер. прибыль и маржа сегмента | у TSLA — валовая маржа («вал.»): опер. прибыль сегментов не раскрывается | прибыльность драйверов роста; убытки Reality Labs |
-| 96 | RPO AMZN | бэклог всей компании (в основном AWS) из XBRL-файла — в сводных данных SEC его нет | сравнимая с MSFT/GOOGL динамика облачного спроса |
-| 97 | Нераспределённое (6.4) | опер. прибыль компании − сумма сегментов | корпоративные расходы вне сегментов (R&D у AAPL, Alphabet-level у GOOGL) |
-| 98 | Implied Q4 capex (GOOGL) | годовой guidance (config.yaml или подтверждённый кандидат из звонка/8-K, фаза 14b) − capex с начала года | ускорится ли capex в Q4 — главный вопрос AI-трейда; только где определение совпадает |
+| 94 | Segment revenue and YoY | AWS, Google Cloud, NVDA Compute & Networking, Meta Family of Apps / Reality Labs, AAPL regions (Greater China), etc. | where exactly the growth is: cloud and data centres vs the rest of the business; China for Apple |
+| 95 | Segment operating income and margin | for TSLA — gross margin («вал.»): segment operating income is not disclosed | profitability of the growth drivers; Reality Labs losses |
+| 96 | AMZN RPO | company-wide backlog (mostly AWS) from the XBRL file — SEC company facts do not carry it | cloud demand trend comparable with MSFT/GOOGL |
+| 97 | Unallocated (6.4) | company operating income − sum of segments | corporate costs outside segments (R&D at AAPL, Alphabet-level at GOOGL) |
+| 98 | Implied Q4 capex (GOOGL) | annual guidance (config.yaml or a confirmed candidate from a call/8-K, phase 14b) − capex year to date | will capex accelerate in Q4 — the key question of the AI trade; only where the definitions match |
 
 ---
 
 ## U4 — USA News
 
-**Ключевые вопросы**
-1. Какой главный нарратив недели? О чём говорят все?
-2. Где консенсус, а где авторы расходятся?
-3. Чего рынок боится и на что надеется?
-4. Какие мнения изменились по сравнению с прошлой неделей?
+**Key questions**
+1. What is the main narrative of the week? What is everyone talking about?
+2. Where is the consensus, and where do authors disagree?
+3. What does the market fear and hope for?
+4. Which views changed since last week?
 
-**Входные данные (Go)**
-| # | Что | Источник | Обработка |
+**Inputs (Go)**
+| # | What | Source | Processing |
 |---|---|---|---|
-| 78 | ★ Посты Telegram-каналов | [[FILL: список каналов]] | дедуп, фильтр мусора, тег темы |
-| 79 | ★ Substack / блоги авторов | [[FILL: список]] | то же |
-| 80 | Новостные заголовки | [[FILL: RSS-ленты]] | то же |
+| 78 | ★ Telegram channel posts | [[FILL: channel list]] | dedup, junk filter, topic tag |
+| 79 | ★ Substack / author blogs | [[FILL: list]] | same |
+| 80 | News headlines | [[FILL: RSS feeds]] | same |
 
-Файл группируется по темам (monetary / fiscal / micro / прочее), внутри — по автору и дате. Для каждого поста: автор, дата, тип (новость / мнение), ссылка.
+The file is grouped by topic (monetary / fiscal / micro / other), and within a topic by author and date. For each post: author, date, type (news / opinion), link.
 
-**Правило:** News не анализирует данные, а описывает картину мнений. Сравнение мнений с фактами — работа USA Master.
+**Rule:** News does not analyse data; it describes the landscape of opinions. Comparing opinions with facts is USA Master's job.
 
 ---
 
 ## USA MASTER
 
-**Получает**
-1. Отчёты U1–U4
+**Receives**
+1. Reports U1–U4
 2. `markets_usa.md` (Go)
 3. `calendar_usa.md` (Go)
 4. `key_metrics_usa.md` (Go)
-5. Свой прошлый отчёт + лог прогнозов (фаза 6)
+5. Its own previous report + the forecast log (phase 13)
 
-**Ключевые вопросы**
-1. Где агенты **противоречат** друг другу? Особенно: данные (U1–U3) vs нарратив (U4).
-2. Что из макро уже в цене NASDAQ, а что нет?
-3. Базовый и альтернативный сценарий на неделю, уровни слома.
-4. Какие события недели могут сломать сценарий?
+**Key questions**
+1. Where do the agents **contradict** each other? Especially: data (U1–U3) vs narrative (U4).
+2. What of the macro is already priced into the NASDAQ, and what is not?
+3. Base and alternative scenario for the week, invalidation levels.
+4. Which events of the week could break the scenario?
 
 ### markets_usa.md
-| # | Показатель | ID | Источник | Част. | Go считает |
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 81 | ★ NASDAQ 100 | `^NDX` / `NQ=F` | Yahoo | день | Δ1w, Δ4w, расстояние до 50/200 MA |
-| 82 | S&P 500 | `^GSPC` | Yahoo | день | Δ1w, Δ4w |
-| 83 | ★ VIX | `^VIX` | Yahoo | день | уровень, Δ1w, z |
-| 84 | ★ **MOVE** | `^MOVE` | Yahoo | день | уровень, Δ1w, z |
-| 85 | ★ HY-спред | `BAMLH0A0HYM2` | FRED | день | Δ1w, Δ4w, z |
-| 86 | IG-спред | `BAMLC0A0CM` | FRED | день | Δ1w, Δ4w |
-| 87 | ★ Индекс доллара | `DX-Y.NYB` (запас `DTWEXBGS`) | Yahoo / FRED | день | Δ1w, Δ4w |
-| 88 | Золото | `GC=F` | Yahoo | день | Δ1w, Δ4w |
-| 89 | Медь | `HG=F` | Yahoo | день | Δ1w, Δ4w |
-| 90 | Bitcoin | `BTC-USD` | Yahoo | день | Δ1w, Δ4w |
-| 91 | CFTC COT: Nasdaq-100 E-mini, 10Y Note | cftc.gov | нед. | нетто-позиция спекулянтов, z |
+| 81 | ★ NASDAQ 100 | `^NDX` / `NQ=F` | Yahoo | daily | Δ1w, Δ4w, distance to the 50/200 MA |
+| 82 | S&P 500 | `^GSPC` | Yahoo | daily | Δ1w, Δ4w |
+| 83 | ★ VIX | `^VIX` | Yahoo | daily | level, Δ1w, z |
+| 84 | ★ **MOVE** | `^MOVE` | Yahoo | daily | level, Δ1w, z |
+| 85 | ★ HY spread | `BAMLH0A0HYM2` | FRED | daily | Δ1w, Δ4w, z |
+| 86 | IG spread | `BAMLC0A0CM` | FRED | daily | Δ1w, Δ4w |
+| 87 | ★ Dollar index | `DX-Y.NYB` (fallback `DTWEXBGS`) | Yahoo / FRED | daily | Δ1w, Δ4w |
+| 88 | Gold | `GC=F` | Yahoo | daily | Δ1w, Δ4w |
+| 89 | Copper | `HG=F` | Yahoo | daily | Δ1w, Δ4w |
+| 90 | Bitcoin | `BTC-USD` | Yahoo | daily | Δ1w, Δ4w |
+| 91 | CFTC COT: Nasdaq-100 E-mini, 10Y Note | cftc.gov | wk. | speculators' net position, z |
 
 ### calendar_usa.md
-- ★ FOMC, речи членов ФРС
+- ★ FOMC, Fed speakers
 - ★ CPI, PCE, NFP, claims, GDP, PMI, UMich, JOLTS
-- ★ Аукционы (особенно 10Y, 20Y, 30Y), Quarterly Refunding
-- ★ Отчёты компаний из U3
-- Экспирации (3-я пятница)
+- ★ Auctions (especially 10Y, 20Y, 30Y), Quarterly Refunding
+- ★ Earnings of the U3 companies
+- Expirations (3rd Friday)
 
-### key_metrics_usa.md (15 строк)
-Net Liquidity · Fed Funds · траектория ставки (кол-во снижений) · 2Y · 10Y · Real 10Y · Term Premium · Core PCE 3mA · Core CPI 3mA · Unemployment · Initial Claims · HY-спред · VIX · MOVE · NASDAQ 100
+### key_metrics_usa.md (15 rows)
+Net Liquidity · Fed Funds · rate path (number of cuts) · 2Y · 10Y · Real 10Y · Term Premium · Core PCE 3mA · Core CPI 3mA · Unemployment · Initial Claims · HY spread · VIX · MOVE · NASDAQ 100
 
 ---
 
-# 🇪🇺 ЕВРОПА
+# 🇪🇺 EUROPE
 
 ## E1 — EU Monetary & Macro
 
-**Ключевые вопросы**
-1. Что делает ЕЦБ и чем это отличается от ФРС?
-2. Инфляция в еврозоне под контролем?
-3. Немецкая экономика восстанавливается или проседает?
-4. Внешние факторы: газ, евро, Китай.
+**Key questions**
+1. What is the ECB doing and how does it differ from the Fed?
+2. Is euro-area inflation under control?
+3. Is the German economy recovering or sagging?
+4. External factors: gas, the euro, China.
 
-### ЕЦБ
-| # | Показатель | ID | Источник | Част. | Go считает |
+### ECB
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 92 | ★ Deposit Facility Rate | ⚠ ключ | ECB Data Portal | по событию | уровень |
-| 93 | €STR | ⚠ ключ | ECB Data Portal | день | уровень |
-| 94 | Баланс ЕЦБ | ⚠ ключ | ECB Data Portal | нед. | Δ1w, Δ4w |
+| 92 | ★ Deposit Facility Rate | ⚠ key | ECB Data Portal | per event | level |
+| 93 | €STR | ⚠ key | ECB Data Portal | daily | level |
+| 94 | ECB balance sheet | ⚠ key | ECB Data Portal | wk. | Δ1w, Δ4w |
 
-### Инфляция
-| # | Показатель | Источник | Част. | Go считает |
+### Inflation
+| # | Metric | Source | Freq. | Go computes |
 |---|---|---|---|---|
-| 95 | ★ HICP headline | ECB / Eurostat | мес. | YoY, MoM |
-| 96 | ★ HICP core | ECB / Eurostat | мес. | YoY, 3mA |
-| 97 | Флеш-CPI Германии | Destatis / новости | мес. | YoY |
+| 95 | ★ HICP headline | ECB / Eurostat | mo. | YoY, MoM |
+| 96 | ★ HICP core | ECB / Eurostat | mo. | YoY, 3mA |
+| 97 | German flash CPI | Destatis / news | mo. | YoY |
 
-### Активность и сентимент
-| # | Показатель | Источник | Част. | Go считает |
+### Activity and sentiment
+| # | Metric | Source | Freq. | Go computes |
 |---|---|---|---|---|
-| 98 | ★ **Ifo** Business Climate + Expectations | ⚠ ifo.de / новости | мес. | уровень, Δ |
-| 99 | ★ **ZEW** Economic Sentiment | ⚠ zew.de / новости | мес. | уровень, Δ |
-| 100 | ★ PMI Германии / еврозоны | ⚠ новости/TG | мес. | уровень, Δ |
-| 101 | Промпроизводство Германии | Destatis | мес. | YoY, MoM |
-| 102 | Заказы промышленности Германии | Destatis | мес. | YoY, MoM |
-| 103 | ВВП еврозоны / Германии | Eurostat / Destatis | кв. | QoQ, YoY |
+| 98 | ★ **Ifo** Business Climate + Expectations | ⚠ ifo.de / news | mo. | level, Δ |
+| 99 | ★ **ZEW** Economic Sentiment | ⚠ zew.de / news | mo. | level, Δ |
+| 100 | ★ Germany / euro-area PMI | ⚠ news/TG | mo. | level, Δ |
+| 101 | German industrial production | Destatis | mo. | YoY, MoM |
+| 102 | German factory orders | Destatis | mo. | YoY, MoM |
+| 103 | Euro-area / German GDP | Eurostat / Destatis | q. | QoQ, YoY |
 
-### Энергия, валюта, Китай
-| # | Показатель | ID | Источник | Част. | Go считает |
+### Energy, currency, China
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 104 | ★ **TTF газ** | `TTF=F` | Yahoo | день | Δ1w, Δ4w, z |
-| 105 | ★ Brent | `BZ=F` | Yahoo | день | Δ1w, Δ4w |
-| 106 | ★ EUR/USD | `EURUSD=X` | Yahoo | день | Δ1w, Δ4w |
-| 107 | USD/CNY | `CNY=X` | Yahoo | день | Δ1w, Δ4w |
-| 108 | PMI Китая | ⚠ новости/TG | мес. | уровень, Δ |
+| 104 | ★ **TTF gas** | `TTF=F` | Yahoo | daily | Δ1w, Δ4w, z |
+| 105 | ★ Brent | `BZ=F` | Yahoo | daily | Δ1w, Δ4w |
+| 106 | ★ EUR/USD | `EURUSD=X` | Yahoo | daily | Δ1w, Δ4w |
+| 107 | USD/CNY | `CNY=X` | Yahoo | daily | Δ1w, Δ4w |
+| 108 | China PMI | ⚠ news/TG | mo. | level, Δ |
 
-### Батч 11f — паритет с США (2026-11-12, LOOKUP — PROGRESS «Фаза 11, батч 11f»)
-| Блок | Показатели | Источник | Част. | Зачем агенту |
+### Batch 11f — parity with the US (2026-11-12)
+| Block | Metrics | Source | Freq. | Why the agent needs it |
 |---|---|---|---|---|
-| Рост | ВВП EA номинальный и дефлятор, потребление, экспорт, импорт, чистый экспорт (Go), норма сбережений; ВВП FR, IT, ES; промпроизводство и розница EA | Eurostat | кв./мес. | структура роста, кто тянет еврозону; аналог GDP/PCE/NETEXP/PSAVERT США |
-| Опросы | ESI, потребительское доверие, услуги — еврозона | Eurostat (ЕК) | мес. | настроения шире Германии; аналог UMich |
-| ★ Рынок труда | безработица EA/DE/FR/IT/ES, занятость, доля вакансий (отстаёт на 3 кв.), переговорные зарплаты (ЕЦБ), индекс стоимости труда, ULC, производительность | Eurostat, ЕЦБ | мес./кв. | давление зарплат на инфляцию услуг — главный вопрос ЕЦБ; аналог UNRATE/ECI/ULC |
-| ★ Инфляция | HICP услуги, промтовары, энергия, еда; HICP FR/IT/ES; PPI и PPI без энергии | ЕЦБ, Eurostat | мес. | где сидит инфляция (услуги), конвейер цен производителей |
-| ★ Ожидания | CES (медиана, 12 мес. и 3 года), SPF на следующий год и в долгосроке, ожидания цен ЕК | ЕЦБ, Eurostat | мес./кв. | заякорены ли ожидания; рыночного 5y5y в открытом доступе нет |
-| ЕЦБ и ликвидность | €STR − DFR (Go), избыточная ликвидность ≈ текущие счета + депозитный механизм (Go, proxy), депозиты государств | ЕЦБ | нед./день | передача ставки и QT; аналог SOFR−IORB, резервов, TGA |
-| ★ Деньги и кредит | M3, кредиты бизнесу и домохозяйствам (скорр.), стоимость кредита бизнесу и ипотеки, BLS: стандарты и спрос | ЕЦБ | мес./кв. | работает ли трансмиссия; банковский канал — главный в Европе |
-| Рынки | CISS, эффективный курс евро, EUR/GBP, EUR/JPY | ЕЦБ | день | стресс-индекс вместо платных HY/IG спредов |
+| Growth | EA nominal GDP and deflator, consumption, exports, imports, net exports (Go), saving rate; GDP of FR, IT, ES; EA industrial production and retail | Eurostat | q./mo. | structure of growth, who is pulling the euro area; counterpart of US GDP/PCE/NETEXP/PSAVERT |
+| Surveys | ESI, consumer confidence, services — euro area | Eurostat (EC) | mo. | sentiment beyond Germany; counterpart of UMich |
+| ★ Labour market | unemployment EA/DE/FR/IT/ES, employment, job vacancy rate (lags by 3 q.), negotiated wages (ECB), labour cost index, ULC, productivity | Eurostat, ECB | mo./q. | wage pressure on services inflation — the ECB's main question; counterpart of UNRATE/ECI/ULC |
+| ★ Inflation | HICP services, industrial goods, energy, food; HICP FR/IT/ES; PPI and PPI ex energy | ECB, Eurostat | mo. | where inflation sits (services), the producer-price pipeline |
+| ★ Expectations | CES (median, 12 months and 3 years), SPF for next year and long term, EC price expectations | ECB, Eurostat | mo./q. | are expectations anchored; a market 5y5y is not openly available |
+| ECB and liquidity | €STR − DFR (Go), excess liquidity ≈ current accounts + deposit facility (Go, proxy), government deposits | ECB | wk./daily | rate pass-through and QT; counterpart of SOFR−IORB, reserves, TGA |
+| ★ Money and credit | M3, loans to firms and households (adjusted), cost of borrowing for firms and mortgages, BLS: standards and demand | ECB | mo./q. | is transmission working; the bank channel is the main one in Europe |
+| Markets | CISS, euro effective exchange rate, EUR/GBP, EUR/JPY | ECB | daily | stress index instead of paid HY/IG spreads |
 
-### Официальные тексты
-- ★ Решения ЕЦБ + **diff с предыдущим**, пресс-конференция Лагард
-- Речи членов совета ЕЦБ, протоколы (accounts)
+### Official texts
+- ★ ECB decisions + **diff against the previous one**, Lagarde's press conference
+- Speeches by Governing Council members, accounts
 
 ---
 
 ## E2 — EU Fiscal & Bonds
 
-**Ключевые вопросы**
-1. Куда движутся доходности Bund и почему?
-2. Есть ли стресс в периферии (Италия, Франция)?
-3. Как немецкий фискал (оборона, инфраструктура) влияет на предложение долга?
-4. Как ведёт себя спред с США?
+**Key questions**
+1. Where are Bund yields heading and why?
+2. Is there stress in the periphery (Italy, France)?
+3. How does German fiscal policy (defence, infrastructure) affect debt supply?
+4. How is the spread to the US behaving?
 
-| # | Показатель | Источник | Част. | Go считает |
+| # | Metric | Source | Freq. | Go computes |
 |---|---|---|---|---|
-| 109 | ★ 2Y Bund | ⚠ дневной источник | день | Δ1w, Δ4w |
-| 110 | ★ 10Y Bund | ⚠ то же | день | Δ1w, Δ4w, z |
-| 111 | 30Y Bund | ⚠ то же | день | Δ1w, Δ4w |
-| 112 | ★ 10Y BTP | ⚠ то же | день | Δ1w, Δ4w |
-| 113 | ★ **BTP-Bund** | Go | день | б.п., Δ, z |
-| 114 | OAT-Bund | ⚠ + Go | день | б.п., Δ |
-| 115 | ★ 10Y UST − 10Y Bund | Go | день | б.п., Δ |
-| 116 | 2s10s Bund | Go | день | уровень, Δ |
-| 117 | Аукционы Bund (объём, bid-to-cover) | ⚠ Finanzagentur | по событию | отклонение от среднего |
-| 118 | Дефицит / долг Германии и Италии | Eurostat | кв./год | уровень |
-| 11f | Bund 5Y; Испания 10Y (ЕЦБ, месяц); долг FR/ES/IT/EA, баланс бюджета FR/ES/EA, процентные расходы EA; TARGET Италия и Германия | Бундесбанк, ЕЦБ, Eurostat | день/мес./кв. | кривая полностью; фискал всех крупных стран; TARGET — индикатор оттока капитала с периферии |
+| 109 | ★ 2Y Bund | ⚠ daily source | daily | Δ1w, Δ4w |
+| 110 | ★ 10Y Bund | ⚠ same | daily | Δ1w, Δ4w, z |
+| 111 | 30Y Bund | ⚠ same | daily | Δ1w, Δ4w |
+| 112 | ★ 10Y BTP | ⚠ same | daily | Δ1w, Δ4w |
+| 113 | ★ **BTP-Bund** | Go | daily | bp, Δ, z |
+| 114 | OAT-Bund | ⚠ + Go | daily | bp, Δ |
+| 115 | ★ 10Y UST − 10Y Bund | Go | daily | bp, Δ |
+| 116 | 2s10s Bund | Go | daily | level, Δ |
+| 117 | Bund auctions (size, bid-to-cover) | ⚠ Finanzagentur | per event | deviation from the average |
+| 118 | German and Italian deficit / debt | Eurostat | q./yr. | level |
+| 11f | Bund 5Y; Spain 10Y (ECB, monthly); debt FR/ES/IT/EA, budget balance FR/ES/EA, EA interest expenditure; TARGET balances of Italy and Germany | Bundesbank, ECB, Eurostat | daily/mo./q. | the full curve; fiscal data for all large countries; TARGET — an indicator of capital flight from the periphery |
 
-### Тексты
-- ★ Новости по фискалу Германии (оборона, инфраструктура, долговой тормоз), бюджетам Италии и Франции
+### Texts
+- ★ News on German fiscal policy (defence, infrastructure, debt brake), Italian and French budgets
 
 ---
 
 ## E3 — EU Micro (DAX)
 
-**Компании (2026-11-10):** SAP, Siemens, Allianz, Airbus, Deutsche Telekom, Siemens Energy (шесть крупнейших весов DAX); Rheinmetall и Mercedes-Benz — сигнальные. Суммы в евро. Годовые цифры числами — только SAP (EDGAR 20-F) и Airbus (ESEF); остальное — ТЗ §18.7.
+**Companies (2026-11-10):** SAP, Siemens, Allianz, Airbus, Deutsche Telekom, Siemens Energy (the six largest DAX weights); Rheinmetall and Mercedes-Benz as signals. Amounts in euros. Annual figures as numbers — only SAP (EDGAR 20-F) and Airbus (ESEF); the rest — spec §18.7.
 
-| # | Показатель | Источник | Go считает |
+| # | Metric | Source | Go computes |
 |---|---|---|---|
-| 119 | ★ Выручка и EPS | ⚠ IR-страницы / пресс-релизы | YoY |
-| 120 | ★ Консенсус и сюрприз | ⚠ новости/TG | сюрприз % |
-| 121 | ★ Guidance | IR / пресс-релиз | изменение |
-| 122 | ★ Комментарии о макро: Китай, энергия, тарифы, спрос | пресс-релизы, новости | — (текст) |
-| 123 | Даты отчётов | Yahoo / IR | → calendar_eu |
-| 124 | Реакция акции на отчёт | Yahoo | % за день отчёта |
+| 119 | ★ Revenue and EPS | ⚠ IR pages / press releases | YoY |
+| 120 | ★ Consensus and surprise | ⚠ news/TG | surprise % |
+| 121 | ★ Guidance | IR / press release | change |
+| 122 | ★ Macro comments: China, energy, tariffs, demand | press releases, news | — (text) |
+| 123 | Report dates | Yahoo / IR | → calendar_eu |
+| 124 | Stock reaction to the report | Yahoo | % on the report day |
 
 ---
 
 ## E4 — EU News
 
-Та же логика, что U4.
+Same logic as U4.
 
-| # | Что | Источник |
+| # | What | Source |
 |---|---|---|
-| 125 | ★ Telegram-каналы по Европе | [[FILL]] |
-| 126 | Substack / блоги | [[FILL]] |
-| 127 | Новостные заголовки | [[FILL: RSS]] |
+| 125 | ★ Telegram channels on Europe | [[FILL]] |
+| 126 | Substack / blogs | [[FILL]] |
+| 127 | News headlines | [[FILL: RSS]] |
 
-> Решение 2026-11-10: каналы те же, что в США; файл новостей общий для обоих регионов (посты `eu_*` в него входят), отдельный у Европы только `sentiment.md` — VDAX-NEW, VSTOXX, VDAX/VIX, реакция GER40, Bund 10Y и EUR/USD на события.
+> Decision 2026-11-10: the channels are the same as for the US; the news file is shared by both regions (`eu_*` posts go into it); Europe has only its own `sentiment.md` — VDAX-NEW, VSTOXX, VDAX/VIX, and the reaction of GER40, Bund 10Y and EUR/USD to events.
 
 ---
 
 ## EU MASTER
 
-**Получает**
-1. Отчёты E1–E4
-2. **Отчёт USA Master**
+**Receives**
+1. Reports E1–E4
+2. **The USA Master report**
 3. `markets_eu.md`, `calendar_eu.md`, `key_metrics_eu.md` (Go)
-4. Свой прошлый отчёт + лог прогнозов
+4. Its own previous report + the forecast log
 
-**Ключевые вопросы**
-1. Где агенты противоречат друг другу?
-2. Как картина США передаётся в Европу (ФРС, доллар, NASDAQ, спред UST-Bund)?
-3. Что из этого уже в цене GER40?
-4. Базовый и альтернативный сценарий на неделю, уровни слома.
+**Key questions**
+1. Where do the agents contradict each other?
+2. How does the US picture transmit to Europe (Fed, dollar, NASDAQ, UST-Bund spread)?
+3. What of it is already priced into GER40?
+4. Base and alternative scenario for the week, invalidation levels.
 
 ### markets_eu.md
-| # | Показатель | ID | Источник | Част. | Go считает |
+| # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 128 | ★ GER40 | `^GDAXI` | Yahoo | день | Δ1w, Δ4w, расстояние до 50/200 MA |
-| 129 | Euro Stoxx 50 | `^STOXX50E` | Yahoo | день | Δ1w, Δ4w |
-| 130 | ★ VDAX-NEW | ⚠ | — | день | уровень, Δ1w, z |
-| 131 | ★ EUR/USD | `EURUSD=X` | Yahoo | день | Δ1w, Δ4w |
-| 132 | ★ GER40 / NASDAQ 100 (относительная сила) | Go | — | день | Δ1w, Δ4w |
-| 133 | CFTC COT: Euro FX | cftc.gov | нед. | нетто-позиция, z |
+| 128 | ★ GER40 | `^GDAXI` | Yahoo | daily | Δ1w, Δ4w, distance to the 50/200 MA |
+| 129 | Euro Stoxx 50 | `^STOXX50E` | Yahoo | daily | Δ1w, Δ4w |
+| 130 | ★ VDAX-NEW | ⚠ | — | daily | level, Δ1w, z |
+| 131 | ★ EUR/USD | `EURUSD=X` | Yahoo | daily | Δ1w, Δ4w |
+| 132 | ★ GER40 / NASDAQ 100 (relative strength) | Go | — | daily | Δ1w, Δ4w |
+| 133 | CFTC COT: Euro FX | cftc.gov | wk. | net position, z |
 
 ### calendar_eu.md
-- ★ Заседания ЕЦБ, речи Лагард
-- ★ HICP, флеш-CPI Германии, Ifo, ZEW, PMI, ВВП
-- Аукционы Bund
-- ★ Отчёты компаний из E3
-- Экспирации (3-я пятница)
+- ★ ECB meetings, Lagarde's speeches
+- ★ HICP, German flash CPI, Ifo, ZEW, PMI, GDP
+- Bund auctions
+- ★ Earnings of the E3 companies
+- Expirations (3rd Friday)
 
-### key_metrics_eu.md (12 строк)
+### key_metrics_eu.md (12 rows)
 Deposit Rate · HICP core 3mA · 10Y Bund · BTP-Bund · UST-Bund · DE industrial confidence (EC) · ZEW · TTF · EUR/USD · VDAX-NEW · GER40 · GER40/NDX
 
 ---
 
-## Европа: источники и замены (фаза 11, 2026-11-10)
+## Europe: sources and substitutes (phase 11, 2026-11-10)
 
-Адреса и ключи рядов — ТЗ §6.1. Что изменилось относительно таблиц E1–E4 выше:
+Source URLs and series keys are in the config and [docs/data-sources.md](docs/data-sources.md). What changed relative to the E1–E4 tables above:
 
-| # | Показатель | Источник | Примечание |
+| # | Metric | Source | Note |
 |---|---|---|---|
-| 92–94 | DFR, €STR, баланс | ECB Data Portal | ключи найдены |
-| 95–96 | HICP headline / core | ECB Data Portal, поток `HICP` | старый поток `ICP` обрывается на 2025-12; m/m и 3mA — по рядам SA |
-| 97 | Флеш-CPI Германии | HICP Германии из потока ЕЦБ (с флешем) | выходит вместе с флешем еврозоны, на 1–2 дня позже национального флеша Destatis; национальный VPI — только текстом |
-| 98 | Ifo | ручной ввод (`macroctl input`) | сайт закрыт для программ. В `key_metrics` вместо него — **DE industrial confidence (EC)**, рядом в отчёте — ESI Германии (Eurostat `ei_bssi_m_r2`): официальный опрос Еврокомиссии, выходит в конце месяца, по динамике близок к Ifo |
-| 99 | ZEW | официальный файл zew.de | ожидания и оценка текущей ситуации, Германия, с 1991; разрыв между ними — сигнал агенту |
-| 101–102 | Промпроизводство и заказы Германии | Бундесбанк | SA, 2021=100 |
-| 103 | ВВП еврозоны / Германии | Eurostat | |
-| 109–111 | Bund 2Y / 10Y / 30Y | Бундесбанк | дневные, в тот же день |
-| 112–114 | BTP 10Y, BTP-Bund, OAT-Bund | Yahoo, индексы Euronext MTS | обе ноги спреда из одного источника; история с 2025-08; месячные ряды ЕЦБ — отдельно, для сверки |
-| — | Кривая ЕЦБ: все эмитенты − AAA, 10Y | ECB Data Portal | `proxy`: премия за риск периферии в целом, не спред страны |
-| 117 | Аукционы Bund | Finanzagentur, xlsx | |
-| 118 | Долг Германии, дефицит Италии | Eurostat | |
-| 130 | VDAX-NEW | файл истории STOXX | с 2005; VSTOXX — тем же кодом |
-| 133 | COT Euro FX | cftc.gov | переезжает из отчёта США в EU Master |
+| 92–94 | DFR, €STR, balance sheet | ECB Data Portal | keys found |
+| 95–96 | HICP headline / core | ECB Data Portal, `HICP` dataflow | the old `ICP` dataflow stops at 2025-12; m/m and 3mA from the SA series |
+| 97 | German flash CPI | German HICP from the ECB dataflow (with the flash) | released together with the euro-area flash, 1–2 days after the national Destatis flash; the national VPI is text only |
+| 98 | Ifo | manual input (`macroctl input`) | the site is closed to programs. In `key_metrics` it is replaced by **DE industrial confidence (EC)**, with Germany's ESI next to it in the report (Eurostat `ei_bssi_m_r2`): the European Commission's official survey, released at month end, tracks Ifo closely |
+| 99 | ZEW | official zew.de file | expectations and current situation, Germany, since 1991; the gap between them is a signal for the agent |
+| 101–102 | German industrial production and orders | Bundesbank | SA, 2021=100 |
+| 103 | Euro-area / German GDP | Eurostat | |
+| 109–111 | Bund 2Y / 10Y / 30Y | Bundesbank | daily, same day |
+| 112–114 | BTP 10Y, BTP-Bund, OAT-Bund | Yahoo, Euronext MTS indices | both legs of the spread from one source; history from 2025-08; monthly ECB series kept separately for cross-checking |
+| — | ECB curve: all issuers − AAA, 10Y | ECB Data Portal | `proxy`: periphery risk premium as a whole, not a country spread |
+| 117 | Bund auctions | Finanzagentur, xlsx | |
+| 118 | German debt; budget balance of Germany, Italy, France, Spain, euro area (SCA) | Eurostat | DE balance — since the W46 audit (EA8) |
+| 130 | VDAX-NEW | STOXX history file | since 2005; VSTOXX by the same code |
+| 133 | COT Euro FX | cftc.gov | moves from the US report to EU Master |
 
-Ожидания рынка по волатильности для EU Master дополняет VIX из данных США: VDAX-NEW показывает ожидания по DAX, VIX — общий фон риска.
+For EU Master, market volatility expectations are complemented by the VIX from the US data: VDAX-NEW shows expectations for the DAX, the VIX the general risk backdrop.
 
-`quality` у значения: `official` / `proxy` / `manual` — агент видит, где первоисточник, где замена, где ручной ввод.
-
----
-
-## Критерии файлов для агентов
-
-Файл в папке агента — всё, что агент знает о неделе: по нему он отвечает на свои ключевые вопросы без внешних поисков и пересчётов. Go считает, агент интерпретирует. Каждый экспорт (США, Европа, новые регионы U2/U3) проверяется по К1–К12; аудит W46 — `docs/DATA_AUDIT_2026-W46.md`.
-
-- **К1. Достаточность** — по каждому ключевому вопросу агента есть данные; если данных нет — это сказано явно (К7).
-- **К2. Готовые преобразования** — то, как показатель принято читать (инфляция MoM/YoY/3mA, GDP QoQa, занятость Δ тыс., ставки уровень + Δ1w/Δ4w, фискал 12m/SAAR); производные (Net Liquidity, спреды, U/V, ZQ) — посчитаны в Go.
-- **К3. Контекст значения** — у ключевого показателя: прошлое значение, изменение и точка отсчёта (z / перцентиль / диапазон года / ожидание); сюрприз = факт − ожидание, где ожидание есть.
-- **К4. Единицы и даты** — однозначные единицы по ТЗ §17; `obs_date` у ряда, дата выхода у релиза; разные даты цен в файле подписаны.
-- **К5. Что изменилось** — отдельный блок нового за неделю, ревизии после округления, флаги; неизменённое не повторяется.
-- **К6. Факт отделён от мнения** — числа источников, расчёты Go, цитаты и мнения — разные блоки, у цитат и мнений автор и дата; интерпретаций Go нет, только флаги по правилам конфига.
-- **К7. Честность о пробелах** — нет в БД / `stale` / `ждём <что> <дата>` / замена источника — явно; нет ложных stale; нет `—` без объяснения.
-- **К8. Без обрезки смысла** — тексты не режутся по символам; экономия — только выкидыванием шума целиком со счётчиком.
-- **К9. Плотность** — нет дублей внутри агента и между агентом и мастером (кроме key metrics); таблицы для чисел; >20% шума или повторов — нарушение; размер в токенах замеряется.
-- **К10. Стабильная структура** — заголовки, порядок разделов и столбцы как в `examples/`; пустой раздел остаётся с пометкой.
-- **К11. Самоописание** — шапка: регион, агент, неделя (§17.1), `generated_at`, тип экспорта, версия формата; неочевидные метрики — сноска один раз.
-- **К12. Проверяемость** — у каждого блока источник (FRED ID, Treasury, EDGAR accession, канал + ссылка).
+`quality` on a value: `official` / `proxy` / `manual` — the agent sees where a figure is the primary source, a substitute or manual input.
 
 ---
 
-## Структура экспорта
+## Criteria for agent files
+
+A file in an agent's folder is everything the agent knows about the week: from it the agent answers its key questions without outside searches or recalculation. Go computes, the agent interprets. Every export (US, Europe, new regions) is checked against C1–C12.
+
+- **C1. Sufficiency** — there is data for each of the agent's key questions; if there is none, this is stated explicitly (C7).
+- **C2. Ready-made transforms** — the way a metric is usually read (inflation MoM/YoY/3mA, GDP QoQa, payrolls Δ thousands, rates level + Δ1w/Δ4w, fiscal 12m/SAAR); derived series (Net Liquidity, spreads, U/V, ZQ) are computed in Go.
+- **C3. Context of a value** — a key metric has its previous value, change and reference point (z / percentile / year range / expectation); surprise = actual − expectation, where an expectation exists.
+- **C4. Units and dates** — unambiguous units per spec §17; `obs_date` on a series, release date on a release; differing price dates within a file are labelled.
+- **C5. What changed** — a separate block for what is new this week, revisions after rounding, flags; unchanged data is not repeated.
+- **C6. Fact separated from opinion** — source figures, Go calculations, quotes and opinions are separate blocks; quotes and opinions carry author and date; Go adds no interpretations, only flags by config rules.
+- **C7. Honesty about gaps** — not in the DB / `stale` / `ждём <what> <date>` (waiting for) / source substitution — stated explicitly; no false stale; no unexplained `—`.
+- **C8. No cutting of meaning** — texts are not truncated by characters; savings come only from dropping noise entirely, with a counter.
+- **C9. Density** — no duplicates within an agent or between an agent and the master (except key metrics); tables for numbers; >20% noise or repetition is a violation; size in tokens is measured.
+- **C10. Stable structure** — headings, section order and columns as in `examples/`; an empty section stays, with a note.
+- **C11. Self-description** — header: region, agent, week (§17.1), `generated_at`, export type, format version; non-obvious metrics get a footnote once.
+- **C12. Verifiability** — every block has a source (FRED ID, Treasury, EDGAR accession, channel + link).
+
+---
+
+## Export layout
 
 ```
 exchange_dir/
@@ -535,7 +540,7 @@ exchange_dir/
 │       ├── markets_usa.md
 │       ├── calendar_usa.md
 │       ├── key_metrics_usa.md
-│       └── forecast_scorecard.md   (фаза 13: лог прогнозов, hit rate)
+│       └── forecast_scorecard.md   (phase 13: forecast log, hit rate)
 ├── eu/
 │   ├── monetary_macro/     → Project «EU Monetary & Macro»
 │   │   ├── current_week.md
@@ -551,21 +556,21 @@ exchange_dir/
 └── archive/2026-W43/...
 ```
 
-Отчёты агентов ты сохраняешь в:
+You save the agents' reports to:
 ```
 reports/
 ├── usa/2026-W43/{monetary,fiscal_liquidity,micro,news,master}.md
 └── eu/2026-W43/{...}.md
 ```
-(отсюда же агент берёт `previous_report.md` на следующей неделе, а Go — блок `forecast:` мастера для лога прогнозов, фаза 13)
+(this is also where the agent gets `previous_report.md` the following week, and where Go gets the master's `forecast:` block for the forecast log, phase 13)
 
-**`forecast_scorecard.md`** (фаза 13) — лог прогнозов мастера: по каждой неделе отчёта — инструмент, направление, уровень invalidation, опорное и итоговое закрытие, Δ и результат (hit / miss / invalidated / ожидает), сверху hit rate (всего, за 12 недель, по направлениям). Зачем мастеру: оценить прошлый прогноз по готовой строке, а не на глаз, и видеть, в каком режиме (up/down/range) он ошибается чаще. Правила оценки — D26.
+**`forecast_scorecard.md`** (phase 13) — the master's forecast log: for each report week — instrument, direction, invalidation level, reference and final close, Δ and outcome (hit / miss / invalidated / pending), with the hit rate on top (total, last 12 weeks, by direction). Why the master needs it: to score the previous forecast from a ready-made row rather than by eye, and to see in which regime (up/down/range) it is wrong more often.
 
 ---
 
-## Формат ответа агента (U1–U4, E1–E4)
+## Agent report format (U1–U4, E1–E4)
 
-> Полные инструкции агентов (роль, файлы, вопросы, правила, формат) — `prompts/<регион>/<агент>.md`; при экспорте копируются в папку агента как `instructions.md` (фаза 12). Первая строка отчёта дополнена версией промпта: `… | Промпт: <prompt_version>`.
+> The full agent instructions (role, files, questions, rules, format) are in `prompts/<region>/<agent>.md`; on export they are copied into the agent's folder as `instructions.md` (phase 12). The first line of the report carries the prompt version: `… | Промпт: <prompt_version>`. The instructions are in English; the agent writes the report in Russian, with the Russian headings below.
 
 ```
 Неделя: 2026-W43 | Агент: ...
@@ -576,9 +581,11 @@ reports/
 Вывод для индекса (NASDAQ / GER40):
 Уверенность: низкая / средняя / высокая
 ```
-News вместо «вывода для индекса» даёт: главный нарратив · консенсус · где мнения расходятся · страхи и надежды.
+(Week · Agent · Main takeaway (1 line) · Top 3 changes of the week · What changed vs my previous report · Risks for next week · Takeaway for the index · Confidence: low / medium / high.)
 
-## Формат ответа мастера
+Instead of the "takeaway for the index", News gives: the main narrative · consensus · where views diverge · fears and hopes.
+
+## Master report format
 
 ```
 Неделя: 2026-W43 | USA Master / EU Master
@@ -591,21 +598,22 @@ News вместо «вывода для индекса» даёт: главны�
 forecast:
   - instrument: NASDAQ | GER40
     direction: up | down | range
-    invalidation: <уровень>
+    invalidation: <level>
 ```
+(Week · Main takeaway · Contradictions between agents (data vs narrative) · What is priced in / not priced in · Base scenario + invalidation level · Alternative scenario + trigger · Key events of the week · `forecast:` block for the forecast log.)
 
 ---
 
-## Исправления относительно твоего исходного списка
+## Corrections to the original list
 
-| Было | Стало | Почему |
+| Was | Now | Why |
 |---|---|---|
-| `CSCICP03USM665S` = Conference Board | убран | ряд OECD, не Conference Board; в FRED заморожен на 2024-01 (проверено 2026-10-24) |
-| PPI Headline = `PPIACO` | `PPIFIS` | PPIACO — сырьевые товары; рынок смотрит Final Demand |
-| Core PPI = `WPSFD49116` | + `PPIFES` | 49116 — ещё и без торговых услуг; `WPSFD4111` оказался «Finished Consumer Foods» (проверено 2026-10-24) |
-| U/V без ID | `UNEMPLOY / JTSJOL` (Go) | готового ряда нет |
-| PMI из Trading Economics | ⚠ новости/TG или S&P flash | у TE платный API |
-| FedWatch | фьючерсы `ZQ=F` → Go | у CME нет бесплатного API |
-| Преобразования из FRED | уровни + расчёт в Go | нужен 3mA для импульса |
-| Старт 2023-01-01 | 2000-01-01 | мало истории для z-score |
-| — | + `GDPNOW`, `MICH`, `UNEMPLOY` | рост в реальном времени, ожидания |
+| `CSCICP03USM665S` = Conference Board | removed | an OECD series, not Conference Board; frozen in FRED at 2024-01 (checked 2026-10-24) |
+| PPI Headline = `PPIACO` | `PPIFIS` | PPIACO is commodities; the market watches Final Demand |
+| Core PPI = `WPSFD49116` | + `PPIFES` | 49116 also excludes trade services; `WPSFD4111` turned out to be "Finished Consumer Foods" (checked 2026-10-24) |
+| U/V without an ID | `UNEMPLOY / JTSJOL` (Go) | no ready-made series |
+| PMI from Trading Economics | ⚠ news/TG or S&P flash | TE's API is paid |
+| FedWatch | `ZQ=F` futures → Go | CME has no free API |
+| Transforms from FRED | levels + calculation in Go | 3mA is needed for momentum |
+| Start 2023-01-01 | 2000-01-01 | too little history for z-scores |
+| — | + `GDPNOW`, `MICH`, `UNEMPLOY` | real-time growth, expectations |

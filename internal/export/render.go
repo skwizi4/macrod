@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"macro-collector/internal/config"
+	"macro-collector/internal/transform"
 	"macro-collector/templates"
 )
 
@@ -72,11 +73,15 @@ var templateFuncs = template.FuncMap{
 	"date":    func(d Day) string { return d.Format(time.DateOnly) },
 	"minute":  func(t time.Time) string { return t.Format("2006-01-02 15:04") },
 
-	"level":      func(k kind, q Quantity) string { return k.level(q.val()) },
-	"change":     func(k kind, q Quantity, withUnit bool) string { return k.change(q.val(), withUnit) },
-	"pct1":       func(q Quantity) string { return pct1(q.val()) },
-	"signedPct1": func(q Quantity) string { return signedPct1(q.val()) },
-	"z":          func(q Quantity) string { return val(q.val(), 1, true) },
+	"level": func(k kind, q Quantity) string { return gapped(k.level)(q) },
+	"change": func(k kind, q Quantity, withUnit bool) string {
+		return gapped(func(v transform.Value) string { return k.change(v, withUnit) })(q)
+	},
+	"pct1":       gapped(pct1),
+	"signedPct1": gapped(signedPct1),
+	"z":          gapped(func(v transform.Value) string { return val(v, 1, true) }),
+	"gapNotes":   gapNotes,
+	"cotDate":    cotDateCell,
 
 	"marketChange": marketChange,
 
@@ -86,6 +91,8 @@ var templateFuncs = template.FuncMap{
 	"factChange":       factChangeCell,
 	"factRevision":     factRevisionCell,
 	"documentHeading":  documentHeading,
+	"documentOmitted":  documentOmitted,
+	"releaseOmitted":   releaseOmitted,
 	"growthCell":       growthCell,
 	"laborChange":      laborChange,
 	"laborAverage":     laborAverage,
@@ -94,11 +101,14 @@ var templateFuncs = template.FuncMap{
 	"impliedCell":      impliedCell,
 	"contractMonth":    func(d Day) string { return contractMonth(d.Time) },
 	"byMonth":          func(d Day) string { return byMonth(d.Time) },
-	"bp":               func(q Quantity) string { return bp(q.val()) },
-	"rate2":            func(q Quantity) string { return rate2(q.val()) },
+	"bp":               gapped(bp),
+	"rate2":            gapped(rate2),
 	"moves":            func(q Quantity) string { return moves(q.val()) },
 	"moveChance":       func(q Quantity) string { return moveChance(q.val()) },
 	"keyValue":         keyValue,
+	"keyLegend":        keyLegend,
+	"maCell":           maCell,
+	"priceDatesLine":   priceDatesLine,
 	"keyChange1W":      keyChange1W,
 	"keyChange4W":      keyChange4W,
 	"calendarHourNote": calendarHourNote,
@@ -109,9 +119,10 @@ var templateFuncs = template.FuncMap{
 	"dateOf":           func(t time.Time) string { return t.Format(time.DateOnly) },
 	"clock":            func(t time.Time) string { return t.Format("15:04") },
 	"levelCell":        levelCell,
-	"billions":         func(q Quantity) string { return billions(q.val(), false) },
-	"billionsSigned":   func(q Quantity) string { return billions(q.val(), true) },
+	"billions":         gapped(func(v transform.Value) string { return billions(v, false) }),
+	"billionsSigned":   gapped(func(v transform.Value) string { return billions(v, true) }),
 	"eurBn":            func(q Quantity) string { return eurBillions(q.val()) },
+	"auctionBids":      auctionBids,
 	"bondKind":         bondKind,
 	"couponWhen":       couponWhen,
 	"couponName":       couponName,
@@ -119,7 +130,7 @@ var templateFuncs = template.FuncMap{
 	"yield3":           yield3,
 	"ppUnit":           ppUnit,
 	"num2":             func(q Quantity) string { return num(q.val().V, 2, false) },
-	"signed2":          func(q Quantity) string { return val(q.val(), 2, true) },
+	"signed2":          gapped(func(v transform.Value) string { return val(v, 2, true) }),
 	"bucket":           func(s string) string { return strings.ReplaceAll(s, " to ", "–") },
 	"treasuryNextLine": treasuryNextLine,
 	"fomcETime":        fomcETime,
@@ -129,16 +140,18 @@ var templateFuncs = template.FuncMap{
 	"ecbLink":          ecbLink,
 	"ecbNoticeLine":    ecbNoticeLine,
 	"ecbDiffMarkdown":  ecbDiffMarkdown,
+	"ecbDiffBrief":     ecbDiffBrief,
 	"ecbRate":          ecbRateCell,
 	"ecbDecisionCell":  ecbDecisionCell,
 	"decisionCell":     decisionCell,
 	"decisionVote":     decisionVote,
 	"decisionAgainst":  decisionAgainst,
 	"diffMarkdown":     diffMarkdown,
-	"val2":             func(q Quantity) string { return val(q.val(), 2, false) },
-	"val3":             func(q Quantity) string { return val(q.val(), 3, false) },
-	"signedInt":        func(q Quantity) string { return val(q.val(), 0, true) },
-	"whole":            func(q Quantity) string { return val(q.val(), 0, false) },
+	"diffBrief":        diffBrief,
+	"val2":             gapped(func(v transform.Value) string { return val(v, 2, false) }),
+	"val3":             gapped(func(v transform.Value) string { return val(v, 3, false) }),
+	"signedInt":        gapped(func(v transform.Value) string { return val(v, 0, true) }),
+	"whole":            gapped(func(v transform.Value) string { return val(v, 0, false) }),
 	"regimeName":       regimeName,
 	"join":             strings.Join,
 	"inList":           slices.Contains[[]string],
@@ -223,7 +236,7 @@ var endsWithPosts = map[string]bool{"news": true, "news_filtered": true, "uncate
 // render executes the template name of a report of the kind report.
 func (t *Templates) render(report, name string, model any) (string, error) {
 	var b strings.Builder
-	if err := t.set.ExecuteTemplate(&b, name, model); err != nil {
+	if err := t.set.ExecuteTemplate(&b, name, numberGaps(model)); err != nil {
 		return "", fmt.Errorf("export render %s: %w", name, err)
 	}
 	if endsWithPosts[report] {
