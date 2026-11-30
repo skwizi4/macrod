@@ -137,6 +137,7 @@ var templateFuncs = template.FuncMap{
 	"levelCell":             levelCell,
 	"billions":              gapped(func(v transform.Value) string { return billions(v, false) }),
 	"billionsSigned":        gapped(func(v transform.Value) string { return billions(v, true) }),
+	"billionsNum":           gapped(func(v transform.Value) string { return billionsNum(v, false) }),
 	"eurBn":                 func(q Quantity) string { return eurBillions(q.val()) },
 	"auctionBids":           auctionBids,
 	"bondKind":              bondKind,

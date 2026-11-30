@@ -28,6 +28,12 @@ func fiscalRange(field, from, to string) url.Values {
 	}
 }
 
+func mspdRange(from, to string) url.Values {
+	q := fiscalRange("record_date", from, to)
+	q.Set("fields", mspdFields)
+	return q
+}
+
 func searchRange(typ, from, to string) url.Values {
 	return url.Values{"type": {typ}, "startDate": {from}, "endDate": {to}}
 }
@@ -44,6 +50,8 @@ var Fixtures = []Fixture{
 	{"mts_2026_08_09.json", "fiscal", endpointMTS, fiscalRange("record_date", "2026-08-31", "2026-09-30")},
 	{"buybacks_2026_10.json", "fiscal", endpointBuybacks, fiscalRange("operation_date", "2026-10-01", "2026-10-23")},
 	{"release_calendar.json", "calendar", "", nil},
+	// MSPD table 3: the October 2026 month end, the fields the parse reads.
+	{"mspd_2026_10.json", "fiscal", endpointMSPD, mspdRange("2026-10-31", "2026-10-31")},
 	// TA_WS: week W43 coupons and bills, a year of bonds (6-auction
 	// averages), an auction from 2000 without bidder shares, upcoming.
 	{"ta_search_note_2026_10.json", "direct", "search", searchRange("Note", "2026-10-01", "2026-10-23")},

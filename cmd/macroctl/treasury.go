@@ -45,6 +45,8 @@ func runTreasury(env *app.Env, mode ingest.Mode) error {
 				r.Dataset, r.Since.Format(time.DateOnly), a.Inserted, a.Updated, a.Resulted, a.Unchanged)
 		case config.DatasetBuybacks:
 			fmt.Printf("treasury %-20s since %s: %d new or changed\n", r.Dataset, r.Since.Format(time.DateOnly), r.Buybacks)
+		case config.DatasetMSPD:
+			fmt.Printf("treasury %-20s since %s: %d maturity rows written\n", r.Dataset, r.Since.Format(time.DateOnly), r.Maturities)
 		default:
 			fmt.Printf("treasury %-20s since %s: rows inserted %d, revised %d, unchanged %d\n",
 				r.Dataset, r.Since.Format(time.DateOnly), r.Inserted, r.Revised, r.Unchanged)

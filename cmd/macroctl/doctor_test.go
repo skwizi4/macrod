@@ -42,7 +42,7 @@ func TestRequiredKeys(t *testing.T) {
 func TestNumericSourceNames(t *testing.T) {
 	cfg := configs(t)["presets/rates-only.yaml"]
 	got := numericSourceNames(cfg)
-	if !slices.Equal(got, allNumericSources()) || got[0] != config.SourceECB || got[len(got)-1] != config.SourceBdF {
+	if !slices.Equal(got, allNumericSources()) || got[0] != config.SourceECB || got[len(got)-1] != config.SourceAAII {
 		t.Errorf("names %v", got)
 	}
 	for _, n := range got {

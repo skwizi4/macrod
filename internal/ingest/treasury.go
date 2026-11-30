@@ -20,6 +20,7 @@ type TreasuryClient interface {
 	FetchPublicDebt(ctx context.Context, since time.Time) (map[string][]model.Observation, error)
 	FetchAuctions(ctx context.Context, types []string, from, to time.Time) ([]model.Auction, error)
 	FetchBuybacks(ctx context.Context, since time.Time) ([]model.Buyback, error)
+	FetchMaturities(ctx context.Context, since time.Time) ([]model.Maturity, error)
 }
 
 // Incremental look-back of the Treasury datasets.
@@ -30,6 +31,8 @@ const (
 	treasuryBuybacksWindow = 30 // days
 	// treasuryPublicDebtYears of public debt transactions are loaded first.
 	treasuryPublicDebtYears = 2
+	// treasuryMSPDMonths of MSPD month ends are loaded first.
+	treasuryMSPDMonths = 24
 )
 
 // treasurySeries describes the observation series of the datasets.
@@ -54,9 +57,10 @@ type DatasetResult struct {
 	Dataset string
 	Since   time.Time
 	store.UpsertResult
-	Auctions store.AuctionUpsert // auctions only
-	Buybacks int                 // buybacks: rows inserted or changed
-	Err      error
+	Auctions   store.AuctionUpsert // auctions only
+	Buybacks   int                 // buybacks: rows inserted or changed
+	Maturities int                 // mspd: rows written (new month ends only)
+	Err        error
 }
 
 // TreasuryReport summarises a run.
@@ -91,7 +95,7 @@ type Treasury struct {
 // fetch_state["treasury:<dataset>"] and does not stop the others.
 func (t *Treasury) Run(ctx context.Context, mode Mode) TreasuryReport {
 	var rep TreasuryReport
-	for _, name := range []string{config.DatasetDTS, config.DatasetPublicDebt, config.DatasetMTS, config.DatasetAuctions, config.DatasetBuybacks} {
+	for _, name := range []string{config.DatasetDTS, config.DatasetPublicDebt, config.DatasetMTS, config.DatasetAuctions, config.DatasetBuybacks, config.DatasetMSPD} {
 		ds, ok := t.Config.Dataset(name)
 		if !ok {
 			continue
@@ -136,7 +140,7 @@ func (t *Treasury) run(ctx context.Context, mode Mode, ds config.TreasuryDataset
 	default:
 		t.Log.Info("dataset done", "dataset", ds.Name, "since", res.Since.Format(time.DateOnly),
 			"inserted", res.Inserted+res.Auctions.Inserted, "revised", res.Revised+res.Auctions.Updated,
-			"auction_results", res.Auctions.Resulted, "buybacks", res.Buybacks)
+			"auction_results", res.Auctions.Resulted, "buybacks", res.Buybacks, "maturities", res.Maturities)
 	}
 	return res
 }
@@ -209,6 +213,16 @@ func (t *Treasury) runDataset(ctx context.Context, mode Mode, ds config.Treasury
 			res.Buybacks, err = store.UpsertBuybacks(tx, bs, now)
 			return err
 		}
+	case config.DatasetMSPD:
+		ms, err := t.Client.FetchMaturities(ctx, since)
+		if err != nil {
+			res.Err = err
+			return res
+		}
+		write = func(tx *sql.Tx) (err error) {
+			res.Maturities, err = store.ReplaceMaturities(tx, ms, now)
+			return err
+		}
 	default:
 		res.Err = fmt.Errorf("treasury dataset %s: not collected here", ds.Name)
 		return res
@@ -243,6 +257,9 @@ func (t *Treasury) since(ctx context.Context, mode Mode, dataset string, now tim
 			// ~40 rows a day; the export needs this and the last quarter.
 			return latest(t.History, today.AddDate(-treasuryPublicDebtYears, 0, 0)), nil
 		}
+		if dataset == config.DatasetMSPD {
+			return latest(t.History, today.AddDate(0, -treasuryMSPDMonths, 0)), nil
+		}
 		return t.History, nil
 	}
 	switch dataset {
@@ -269,6 +286,13 @@ func (t *Treasury) since(ctx context.Context, mode Mode, dataset string, now tim
 			return t.History, err
 		}
 		return latest(t.History, last.AddDate(0, 0, -treasuryAuctionWindow)), nil
+	case config.DatasetMSPD:
+		// A statement is final: only month ends after the last stored one.
+		last, ok, err := t.Store.LastMaturityRecord(ctx)
+		if err != nil || !ok {
+			return latest(t.History, today.AddDate(0, -treasuryMSPDMonths, 0)), err
+		}
+		return last.AddDate(0, 0, 1), nil
 	case config.DatasetBuybacks:
 		st, ok, err := t.Store.FetchStateOf(ctx, treasuryKey(dataset))
 		if err != nil || !ok || st.Cursor == "" {

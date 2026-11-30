@@ -158,7 +158,13 @@ func cotDateCell(r COTRow) string {
 type Positioning struct {
 	Contracts []COTRow    `json:"contracts"`
 	MMF       *ChangesRow `json:"mmf"`
+	// Retail is the AAII survey of individual investors (batch B22): bulls,
+	// neutrals, bears and bulls minus bears; empty when not configured.
+	Retail []ChangesRow `json:"retail"`
 }
+
+// aaiiSeries are the rows of the AAII survey, in order.
+var aaiiSeries = []string{"AAII_BULL", "AAII_NEUTRAL", "AAII_BEAR", "AAII_SPREAD"}
 
 // SentimentReport is usa/news/sentiment.md (FIXES_W44 batch F, D16).
 type SentimentReport struct {
@@ -396,7 +402,7 @@ const mmfSeries = "WRMFNS"
 // sentPositioning is F5: CFTC COT (moved from master/markets, D16) and money
 // market fund assets.
 func (w *week) sentPositioning(ctx context.Context) (Positioning, []view, error) {
-	out := Positioning{Contracts: []COTRow{}}
+	out := Positioning{Contracts: []COTRow{}, Retail: []ChangesRow{}}
 	for _, k := range w.cfg.CFTC.ContractsOfTags(w.agent.SeriesTags) {
 		row, err := w.cot(ctx, k.Code, k.Name)
 		if err != nil {
@@ -414,6 +420,18 @@ func (w *week) sentPositioning(ctx context.Context) (Positioning, []view, error)
 		u := v.Kind.changeUnit()
 		out.MMF = &ChangesRow{Metric: metricOf(v), Level: levelQty(v), Change1W: qty(v.get(transform.D1W), u), Change4W: qty(v.get(transform.D4W), u), Z: qty(transform.Value{}, unitSigma)}
 	}
+	var ids []string
+	for _, id := range aaiiSeries {
+		if _, ok := w.cfg.ResolveSeries(id); ok {
+			ids = append(ids, id)
+		}
+	}
+	retail, err := w.seriesList(ctx, ids)
+	if err != nil {
+		return out, nil, err
+	}
+	vs = append(vs, retail...)
+	out.Retail = changesRows(retail)
 	return out, vs, nil
 }
 

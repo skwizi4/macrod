@@ -4,3 +4,6 @@ CLAUDE.md
 docs/archive/
 docs/ideas/
 ideas_for_next_fitches/
+# AAII's own workbook (batch B22): its terms forbid copying the content, so
+# the recorded file stays private; the parse test skips without it.
+testdata/aaii/

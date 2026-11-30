@@ -456,11 +456,21 @@
               "$ref": "#/$defs/ChangesRow"
             }
           ]
+        },
+        "retail": {
+          "items": {
+            "$ref": "#/$defs/ChangesRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         }
       },
       "required": [
         "contracts",
-        "mmf"
+        "mmf",
+        "retail"
       ],
       "type": "object"
     },

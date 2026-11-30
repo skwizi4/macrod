@@ -164,6 +164,17 @@ type Num struct {
 // Some returns a present Num.
 func Some(v float64) Num { return Num{V: v, OK: true} }
 
+// Maturity is the marketable Treasury debt outstanding at RecordDate (a
+// month end, MSPD) that matures on MaturityDate, summed over the securities
+// of one class: bills | notes | bonds | tips | frn. Millions of dollars;
+// TIPS at their inflation-adjusted amount.
+type Maturity struct {
+	RecordDate   time.Time
+	MaturityDate time.Time
+	Class        string
+	AmountMn     float64
+}
+
 // Buyback is one Treasury buyback operation (Fiscal Data).
 type Buyback struct {
 	OperationDate  time.Time

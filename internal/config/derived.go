@@ -32,8 +32,10 @@ var DerivedFormulas = map[string]DerivedFormula{
 	// Europe (spec 6.1, D25). Both legs of the country spreads are the
 	// Euronext MTS yields of one source; the Bundesbank yield stands in
 	// for the Bund leg only when the MTS one is gone.
-	"BTP_BUND":        withFallback(spreadFormula("MIT10.AS", "MDE10.AS"), "MDE10.AS", "BUND_10Y"),
-	"OAT_BUND":        withFallback(spreadFormula("MFR10.AS", "MDE10.AS"), "MDE10.AS", "BUND_10Y"),
+	"BTP_BUND": withFallback(spreadFormula("MIT10.AS", "MDE10.AS"), "MDE10.AS", "BUND_10Y"),
+	"OAT_BUND": withFallback(spreadFormula("MFR10.AS", "MDE10.AS"), "MDE10.AS", "BUND_10Y"),
+	// Batch B22: Spain's 10Y (Euronext MTS) over the Bund, as BTP and OAT.
+	"BONOS_BUND":      withFallback(spreadFormula("MES10.AS", "MDE10.AS"), "MDE10.AS", "BUND_10Y"),
 	"UST_BUND":        spreadFormula("DGS10", "BUND_10Y"),
 	"BUND_2S10S":      spreadFormula("BUND_10Y", "BUND_2Y"),
 	"ECB_ALL_AAA_10Y": spreadFormula("ECB_YC_ALL_10Y", "ECB_YC_AAA_10Y"),
@@ -54,7 +56,9 @@ var DerivedFormulas = map[string]DerivedFormula{
 	// the year — gross borrowing plus the (negative) redemptions.
 	// Batch B18: the OAT-Bund spread from the Banque de France's TEC 10
 	// (official, a day late) beside the MTS one of Yahoo.
-	"OAT_BUND_TEC":      spreadFormula("FR_TEC10", "BUND_10Y"),
+	"OAT_BUND_TEC": spreadFormula("FR_TEC10", "BUND_10Y"),
+	// Batch B22: the AAII survey's bulls minus bears, in percentage points.
+	"AAII_SPREAD":       {Formula: "AAII_BULL - AAII_BEAR", Inputs: []string{"AAII_BULL", "AAII_BEAR"}},
 	"DE_NET_BORROW_YTD": {Formula: "DE_BORROW_YTD + DE_REDEEM_YTD", Inputs: []string{"DE_BORROW_YTD", "DE_REDEEM_YTD"}},
 }
 

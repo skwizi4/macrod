@@ -70,7 +70,7 @@ func TestBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.SchemaVersion != 17 || rep.DBBytes == 0 {
+	if rep.SchemaVersion != 18 || rep.DBBytes == 0 {
 		t.Errorf("db = v%d, %d bytes", rep.SchemaVersion, rep.DBBytes)
 	}
 	rows := map[string]Row{}

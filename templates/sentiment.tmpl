@@ -91,11 +91,18 @@ CFTC COT, TFF — Futures Only: данные на вторник, публика
 {{range .Contracts}}| {{.Name}} | {{cotDate .}} | {{signedInt .LevNet}} | {{signedInt .LevChange}} | {{z .LevZ}} | {{signedInt .AMNet}} | {{signedInt .AMChange}} | {{z .AMZ}} | {{whole .OpenInterest}} |
 {{end}}{{gapNotes .Contracts}}{{else}}Контракты CFTC не настроены.
 {{end}}{{with .MMF}}
-Фонды денежного рынка — деньги «на берегу»: рост — уход в кэш, отток — деньги идут в рискованные активы. Только розничные фонды (ФРС H.6), данные с лагом ~4 недели; ICI (все фонды) не отдаёт данные программе.
+Фонды денежного рынка — деньги «на берегу»: рост — уход в кэш, отток — деньги идут в рискованные активы. Только розничные фонды (ФРС H.6), данные с лагом ~4 недели; все фонды (OFR, месяц) — в USA Fiscal & Liquidity §2.2.
 
 | Показатель | Дата | Уровень | Δ1w | Δ4w | Флаги |
 |---|---|---|---|---|---|
 | {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W true}} | {{change .Kind .Change4W true}} | {{flags .Flags}} |
+{{end}}{{if .Retail}}
+Опрос частных инвесторов AAII (по четвергам): доли «быков», нейтральных и «медведей», спред = быки − медведи; Δ — в п.п., `z` — за 52 нед. Для личного анализа (условия AAII запрещают перепубликацию).
+
+| Показатель | Дата | Уровень | Δ1w | Δ4w | z | Флаги |
+|---|---|---|---|---|---|---|
+{{range .Retail}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W true}} | {{change .Kind .Change4W true}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Retail}}{{historyNote .Retail}}
 {{end}}
 {{end}}
 

@@ -67,6 +67,7 @@ func TestEuropeRowsAndFlags(t *testing.T) {
 	const last = "2026-11-06"
 	put("yahoo", "MIT10.AS", config.UnitsRate, weekdays(last, 50, 4.30))
 	put("yahoo", "MFR10.AS", config.UnitsRate, weekdays(last, 130, 4.74))
+	put("yahoo", "MES10.AS", config.UnitsRate, weekdays(last, 130, 3.31))
 	// No MDE10.AS: the Bund leg of the spreads is the Bundesbank yield.
 	put("bundesbank", "BUND_10Y", config.UnitsRate, weekdays(last, 300, 3.28))
 	put("bundesbank", "BUND_2Y", config.UnitsRate, weekdays(last, 300, 2.99))

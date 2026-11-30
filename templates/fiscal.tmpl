@@ -16,7 +16,13 @@
 | Показатель | Дата | Уровень | Δ1w (б.п.) | Флаги |
 |---|---|---|---|---|
 {{range .Funding}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Funding}}{{sourceLine .Funding}}
+{{end}}{{gapNotes .Funding}}{{sourceLine .Funding}}{{if .MoneyFunds}}
+Фонды денежного рынка (OFR, все фонды по формам N-MFP; конец месяца, лаг ~1 мес.): где лежит кэш — в Treasuries (bills), в частном репо или в RRP у ФРС.
+
+| Показатель | Месяц | Уровень | Δ м/м | YoY | Флаги |
+|---|---|---|---|---|---|
+{{range .MoneyFunds}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change true}} | {{pct1 .YoY}} | {{flags .Flags}} |
+{{end}}{{gapNotes .MoneyFunds}}{{sourceLine .MoneyFunds}}{{end}}
 ### 2.3 Бюджет и долг
 | Показатель | Дата | Уровень | Изменение | Скольз. 12m | YoY¹ | Флаги |
 |---|---|---|---|---|---|---|
@@ -42,7 +48,7 @@
 {{end}}{{gapNotes .Bills}}{{else}}Аукционов bills за неделю не было.
 {{end}}
 ### 2.5 Предложение долга и байбэки
-{{template "supply" .Supply}}
+{{template "supply" .Supply}}{{with .Maturities}}{{template "maturities" .}}{{end}}
 ### 2.6 Кривая доходностей
 | Показатель | Дата | Уровень | Δ1w (б.п.) | Δ4w (б.п.) | z |
 |---|---|---|---|---|---|
@@ -82,6 +88,25 @@
 |---|---|---|---|---|---|
 {{range .Buybacks}}| {{date .Date}} {{.StartTime}} | {{.Type}} | {{.Security}} | {{bucket .Bucket}} | {{billions .ParOffered}} | {{billions .ParAccepted}} |
 {{end}}{{gapNotes .Buybacks}}{{else}}Байбэков за неделю не было.
+{{end}}{{end}}
+
+{{- define "maturities" -}}
+{{if .RecordDate.IsZero}}
+Стена погашений: данных MSPD нет.
+{{else}}
+Стена погашений (MSPD на {{date .RecordDate}}; рыночный долг в обращении {{billions .Outstanding}}), к погашению после {{date .From}}, млрд $:
+
+| Срок | Bills | Notes | Bonds | TIPS | FRN | Всего | Доля bills |
+|---|---|---|---|---|---|---|---|
+{{range .Buckets}}| ≤{{.Months}} мес. | {{range .ByClass}}{{billionsNum .}} | {{end}}**{{billionsNum .Total}}** | {{pct1 .BillsShare}} |
+{{end}}
+{{if .Peaks}}Пиковые недели ближайших 13 (пн–вс), млрд $:
+
+| Неделя с | Всего | Из них купонные (notes, bonds, TIPS, FRN) |
+|---|---|---|
+{{range .Peaks}}| {{date .Monday}} | {{billionsNum .Total}} | {{billionsNum .Coupons}} |
+{{end}}
+{{end}}Сумма на конец месяца MSPD: векселя, выпущенные позже, не учтены. TIPS — с поправкой на инфляцию. Векселя обычно перекатываются; потребность в рефинансировании за пределами потока bills — купонные погашения.
 {{end}}{{end}}
 
 {{- define "treasury_texts" -}}

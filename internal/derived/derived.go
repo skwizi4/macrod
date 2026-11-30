@@ -82,6 +82,7 @@ var Formulas = map[string]formula{
 	"BTP_BUND":        spread("BTP_BUND"),
 	"OAT_BUND":        spread("OAT_BUND"),
 	"OAT_BUND_TEC":    spread("OAT_BUND_TEC"),
+	"BONOS_BUND":      spread("BONOS_BUND"),
 	"UST_BUND":        spread("UST_BUND"),
 	"BUND_2S10S":      spread("BUND_2S10S"),
 	"ECB_ALL_AAA_10Y": spread("ECB_ALL_AAA_10Y"),
@@ -101,6 +102,11 @@ var Formulas = map[string]formula{
 	// Excess liquidity, approximately: banks' current accounts with the
 	// Eurosystem plus the deposit facility (minimum reserves, about 1% of
 	// it, are not subtracted: the weekly statement does not show them).
+	"AAII_SPREAD": {
+		DerivedFormula: config.DerivedFormulas["AAII_SPREAD"],
+		Frequency:      "w", Units: config.UnitsPercent,
+		Compute: func(in inputs) []model.Observation { return Combine(in["AAII_BULL"], in["AAII_BEAR"], -1) },
+	},
 	"DE_NET_BORROW_YTD": {
 		DerivedFormula: config.DerivedFormulas["DE_NET_BORROW_YTD"],
 		Frequency:      "m", Units: UnitsMillionsEUR,

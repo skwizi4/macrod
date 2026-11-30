@@ -47,12 +47,12 @@ func TestOpenMigratesOnceAndReopens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, err := s.SchemaVersion(ctx); err != nil || v != 17 {
-		t.Fatalf("version = %d, %v; want 17", v, err)
+	if v, err := s.SchemaVersion(ctx); err != nil || v != 18 {
+		t.Fatalf("version = %d, %v; want 18", v, err)
 	}
 	tables := count(t, s, `SELECT count(*) FROM sqlite_master WHERE type = 'table'`)
-	if tables != 21 {
-		t.Errorf("tables = %d, want 21", tables)
+	if tables != 22 {
+		t.Errorf("tables = %d, want 22", tables)
 	}
 	var mode string
 	if err := s.ReadDB().QueryRow("PRAGMA journal_mode").Scan(&mode); err != nil || mode != "wal" {

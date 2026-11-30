@@ -521,8 +521,27 @@
             "null"
           ]
         },
+        "maturities": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/MaturityWall"
+            }
+          ]
+        },
         "missing": {
           "$ref": "#/$defs/MissingSection"
+        },
+        "money_funds": {
+          "items": {
+            "$ref": "#/$defs/BudgetRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "released": {
           "items": {
@@ -545,6 +564,7 @@
         "released",
         "liquidity",
         "funding",
+        "money_funds",
         "budget",
         "auction_window",
         "coupons",
@@ -674,6 +694,118 @@
         "id",
         "label",
         "text"
+      ],
+      "type": "object"
+    },
+    "MaturityBucket": {
+      "additionalProperties": false,
+      "properties": {
+        "bills_share": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "by_class": {
+          "items": {
+            "$ref": "#/$defs/Quantity"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "months": {
+          "type": "integer"
+        },
+        "total": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "months",
+        "by_class",
+        "total",
+        "bills_share"
+      ],
+      "type": "object"
+    },
+    "MaturityWall": {
+      "additionalProperties": false,
+      "properties": {
+        "buckets": {
+          "items": {
+            "$ref": "#/$defs/MaturityBucket"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "classes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "from": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outstanding": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "peaks": {
+          "items": {
+            "$ref": "#/$defs/MaturityWeek"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "record_date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "record_date",
+        "from",
+        "classes",
+        "outstanding",
+        "buckets",
+        "peaks"
+      ],
+      "type": "object"
+    },
+    "MaturityWeek": {
+      "additionalProperties": false,
+      "properties": {
+        "coupons": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "monday": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "monday",
+        "total",
+        "coupons"
       ],
       "type": "object"
     },

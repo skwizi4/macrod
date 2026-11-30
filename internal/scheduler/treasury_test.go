@@ -68,6 +68,11 @@ func (f *fakeTreasury) FetchBuybacks(context.Context, time.Time) ([]model.Buybac
 	return nil, nil
 }
 
+func (f *fakeTreasury) FetchMaturities(context.Context, time.Time) ([]model.Maturity, error) {
+	f.count("mspd")
+	return nil, nil
+}
+
 func treasuryConfig() *config.Treasury {
 	return &config.Treasury{Datasets: []config.TreasuryDataset{
 		{Name: config.DatasetDTS, Agent: "usa_fiscal", Enabled: true},

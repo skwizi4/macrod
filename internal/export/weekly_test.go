@@ -78,6 +78,9 @@ var bases = map[string]float64{
 	"XLK": 290, "XLC": 115, "XLY": 235, "XLF": 53, "XLI": 150, "XLB": 90, "XLRE": 42, "XLV": 150,
 	// B7: Canada (Bank of Canada) and Japan (MoF) yields, the BoC rate.
 	"CA_2Y": 2.5, "CA_10Y": 3.2, "BOC_RATE": 2.25, "JGB_2Y": 0.95, "JGB_10Y": 1.65,
+	// B22: OFR money market funds (millions $, monthly), AAII (%, weekly).
+	"MMF_TOTAL": 7.9e6, "MMF_TREASURY": 3.3e6, "MMF_REPO": 2.9e6, "MMF_REPO_FED": 0.2e6,
+	"AAII_BULL": 38, "AAII_NEUTRAL": 31, "AAII_BEAR": 31,
 }
 
 // trends are the growth per observation by frequency.
@@ -268,6 +271,26 @@ func seed(t *testing.T, cfg *config.Config, st *store.Store) {
 			s.series(src.name, sc.ID, sc.Label, sc.Agent, "d", sc.Units, obs, initialLoadAt)
 		}
 	}
+	// B22: OFR monthly to September (a month's lag), AAII on Thursdays to
+	// 10-22; the three AAII shares add up to 100.
+	for _, sc := range cfg.OFR.Series {
+		var obs []model.Observation
+		for i, d := range dates("m", day("2023-01-01"), day("2026-09-01"), 0) {
+			obs = append(obs, model.Observation{Date: d, Value: math.Round(synth(sc.ID, "m", bases[sc.ID], i))})
+		}
+		s.series(config.SourceOFR, sc.ID, sc.Label, sc.Agent, "m", sc.Units, obs, initialLoadAt)
+	}
+	aaii := map[string][]model.Observation{}
+	for i, d := range dates("w", day("2024-01-04"), day("2026-10-22"), time.Thursday) {
+		bull := math.Round((38+8*math.Sin(float64(i)/5))*10) / 10
+		bear := math.Round((31-6*math.Sin(float64(i)/7))*10) / 10
+		aaii["AAII_BULL"] = append(aaii["AAII_BULL"], model.Observation{Date: d, Value: bull})
+		aaii["AAII_BEAR"] = append(aaii["AAII_BEAR"], model.Observation{Date: d, Value: bear})
+		aaii["AAII_NEUTRAL"] = append(aaii["AAII_NEUTRAL"], model.Observation{Date: d, Value: math.Round((100-bull-bear)*10) / 10})
+	}
+	for _, sc := range cfg.AAII.Series {
+		s.series(config.SourceAAII, sc.ID, sc.Label, sc.Agent, "w", sc.Units, aaii[sc.ID], initialLoadAt)
+	}
 	// Derived series: the history at the initial load, this week's after
 	// the H.4.1.
 	comp := &derived.Computer{Store: st, Config: cfg, Defs: cfg.Derived, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return initialLoadAt }}
@@ -388,6 +411,24 @@ func seed(t *testing.T, cfg *config.Config, st *store.Store) {
 		_, err := store.UpsertBuybacks(tx, []model.Buyback{{OperationDate: day("2026-10-21"), StartTime: "13:40",
 			OperationType: "Liquidity Support", SecurityType: "TIPS", MaturityBucket: "1Y to 10Y",
 			ParOffered: model.Some(4.751e9), ParAccepted: model.Some(7.5e8), MaxRedeemed: model.Some(7.5e8)}}, initialLoadAt)
+		return err
+	})
+	// MSPD at the September month end: one row matured before the period
+	// end, the rest spread over the next year (B22).
+	s.write(func(tx *sql.Tx) error {
+		rec := day("2026-09-30")
+		_, err := store.ReplaceMaturities(tx, []model.Maturity{
+			{RecordDate: rec, MaturityDate: day("2026-10-15"), Class: "bills", AmountMn: 90000},
+			{RecordDate: rec, MaturityDate: day("2026-10-29"), Class: "bills", AmountMn: 120000},
+			{RecordDate: rec, MaturityDate: day("2026-10-31"), Class: "notes", AmountMn: 150000},
+			{RecordDate: rec, MaturityDate: day("2026-11-15"), Class: "notes", AmountMn: 110000},
+			{RecordDate: rec, MaturityDate: day("2026-11-19"), Class: "bills", AmountMn: 280000},
+			{RecordDate: rec, MaturityDate: day("2027-01-15"), Class: "tips", AmountMn: 40000},
+			{RecordDate: rec, MaturityDate: day("2027-01-31"), Class: "frn", AmountMn: 30000},
+			{RecordDate: rec, MaturityDate: day("2027-04-15"), Class: "bonds", AmountMn: 20000},
+			{RecordDate: rec, MaturityDate: day("2027-09-30"), Class: "notes", AmountMn: 60000},
+			{RecordDate: rec, MaturityDate: day("2036-08-15"), Class: "bonds", AmountMn: 50000},
+		}, initialLoadAt)
 		return err
 	})
 	// CFTC: a year and a bit of weekly positions.

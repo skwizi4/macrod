@@ -20,6 +20,7 @@ type fakeTreasury struct {
 	debt     map[string][]model.Observation
 	auctions []model.Auction
 	buybacks []model.Buyback
+	maturity []model.Maturity
 	failMTS  error
 	since    map[string]time.Time // dataset → requested since/from
 	to       time.Time
@@ -48,6 +49,11 @@ func (f *fakeTreasury) FetchAuctions(_ context.Context, types []string, from, to
 func (f *fakeTreasury) FetchBuybacks(_ context.Context, since time.Time) ([]model.Buyback, error) {
 	f.since["buybacks"] = since
 	return f.buybacks, nil
+}
+
+func (f *fakeTreasury) FetchMaturities(_ context.Context, since time.Time) ([]model.Maturity, error) {
+	f.since["mspd"] = since
+	return f.maturity, nil
 }
 
 func newTreasury(t *testing.T, client *fakeTreasury, now time.Time) (*Treasury, *store.Store) {
@@ -166,5 +172,33 @@ func TestTreasuryPublicDebt(t *testing.T) {
 	m, ok, err := st.Meta(ctx, treasury.Source, treasury.SeriesBillsRedeemed)
 	if err != nil || !ok || m.Units != treasury.UnitsMillionsUSD || m.Frequency != "d" {
 		t.Errorf("meta = %+v %v %v", m, ok, err)
+	}
+}
+
+func TestTreasuryMSPD(t *testing.T) {
+	now := time.Date(2026, 11, 30, 18, 0, 0, 0, time.UTC)
+	client := &fakeTreasury{since: map[string]time.Time{}, maturity: []model.Maturity{
+		{RecordDate: day("2026-10-31"), MaturityDate: day("2026-11-19"), Class: "bills", AmountMn: 282515},
+	}}
+	tr, st := newTreasury(t, client, now)
+	tr.Config.Datasets = append(tr.Config.Datasets, config.TreasuryDataset{Name: config.DatasetMSPD, Agent: "usa_fiscal", Enabled: true})
+	ctx := context.Background()
+	res, ok := tr.RunDataset(ctx, Incremental, config.DatasetMSPD)
+	if !ok || res.Err != nil || res.Maturities != 1 {
+		t.Fatalf("first run = %+v, %v", res, ok)
+	}
+	if got := client.since["mspd"]; !got.Equal(day("2024-11-30")) {
+		t.Errorf("first since = %v, want 24 months back", got)
+	}
+	client.maturity = nil
+	if res, _ := tr.RunDataset(ctx, Incremental, config.DatasetMSPD); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	if got := client.since["mspd"]; !got.Equal(day("2026-11-01")) {
+		t.Errorf("next since = %v, want the day after the last month end", got)
+	}
+	ms, err := st.Maturities(ctx, day("2026-11-30"))
+	if err != nil || len(ms) != 1 {
+		t.Errorf("stored = %+v, %v", ms, err)
 	}
 }

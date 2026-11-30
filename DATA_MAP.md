@@ -172,6 +172,7 @@ Monetary §1a shows two pairs, sources never mixed: «Прогноз FF · Пр�
 | 53 | ★ IORB | `IORB` | FRED | daily | level |
 | 54 | ★ SOFR − IORB | derived | Go | daily | bp, flag > 0 |
 | 55 | Standing Repo Facility | `RPONTSYD` | FRED | daily | level, flag > 0 |
+| 55a | Money market funds (B22): total assets, Treasury holdings, repo, repo with the Fed (RRP side) | `MMF_TOTAL`, `MMF_TREASURY`, `MMF_REPO`, `MMF_REPO_FED` | OFR MMF Monitor (all funds, Form N-MFP; agents only) | mo., ~1 mo. lag | level, Δ, YoY. Where the cash sits: bills vs RRP vs repo — who absorbs Treasury supply. Table «Фондирование» §2.2 |
 
 ### Budget and debt
 | # | Metric | ID | Source | Freq. | Go computes |
@@ -187,6 +188,7 @@ Monetary §1a shows two pairs, sources never mixed: «Прогноз FF · Пр�
 | 60 | ★ Auctions: size, high yield, **tail**, bid-to-cover, indirect/direct/dealer shares | Treasury Fiscal Data / TreasuryDirect | per event | tail (bp), deviation from the average of the last 6 auctions of the same tenor; the previous auction of the same tenor from the history — BTC, Indirect, ≈tail |
 | 61 | ★ Quarterly Refunding: sizes, bills vs coupons share; **net issuance** (issues − redemptions of marketable bills and coupons, DTS Public Debt Transactions, cash basis) | Treasury | daily → week, quarter | for the week, quarter to date, previous quarter |
 | 62 | Treasury buybacks | Treasury | per event | size |
+| 62a | ★ Maturity wall (B22): marketable debt maturing within 1/3/6/12 months of the week's end, by class (bills, notes, bonds, TIPS, FRN), bills share; the 5 heaviest weeks of the next 13 | Treasury Fiscal Data, MSPD Table 3 (month end) | mo. | sums by CUSIP, checked against the class totals of the statement (≤ 0.5 %). Refinancing need beyond the bill roll; heavy coupon weeks are TGA and liquidity events |
 
 ### Yield curve
 | # | Metric | ID | Source | Freq. | Go computes |
@@ -297,6 +299,8 @@ Opinions over a channel's limit are only counted in the file (whole in `archive/
 **Rule:** News does not analyse data; it describes the landscape of opinions. Comparing opinions with facts is USA Master's job.
 
 **sentiment.md — breadth and rotation (Yahoo, ratios of closes, Δ1w / Δ4w in %):** RSP/SPY, QQEW/QQQ, IWM/SPY, SMH/QQQ; all 11 sector ETFs against SPY as one block — cyclicals and growth (XLK, XLC, XLY, XLF, XLI, XLB, XLRE), then commodities and defensives (XLE, XLV, XLP, XLU); TLT/SHY — long against short UST (rising: demand for duration). Daily moves of the week: NDX, 2Y (ZT=F), DXY, USD/JPY, WTI.
+
+**sentiment.md — positioning (B22):** the AAII survey of individual investors (`AAII_BULL`, `AAII_NEUTRAL`, `AAII_BEAR`, `AAII_SPREAD` = bull − bear; weekly, Thursday; level, Δ1w, Δ4w, z over 52 weeks) next to CFTC COT and retail money market funds. Contrarian at extremes. AAII terms forbid redistribution: personal analysis only, never on the site. NAAIM is not collected (free only with a 3-month delay, D35).
 
 ---
 
@@ -433,6 +437,7 @@ Flag `new` (B9, both regions): the value of a monthly or quarterly series came o
 | 112 | ★ 10Y BTP | ⚠ same | daily | Δ1w, Δ4w |
 | 113 | ★ **BTP-Bund** | Go | daily | bp, Δ, z |
 | 114 | OAT-Bund | ⚠ + Go | daily | bp, Δ |
+| 114a | Bonos-Bund (B22) = `MES10.AS − MDE10.AS` | Euronext MTS via Yahoo + Go | daily | bp, Δ, z; the periphery beyond Italy and France (spreads table, markets_eu, dashboard, morning brief) |
 | 115 | ★ 10Y UST − 10Y Bund | Go | daily | bp, Δ |
 | 116 | 2s10s Bund | Go | daily | level, Δ |
 | 117 | Bund auctions (size, bid-to-cover) | ⚠ Finanzagentur | per event | deviation from the average |

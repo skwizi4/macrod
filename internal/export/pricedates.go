@@ -21,6 +21,7 @@ type PriceDate struct {
 var priceSourceNames = map[string]string{
 	"yahoo": "Yahoo", "fred": "FRED", "bundesbank": "Бундесбанк", "ecb": "ЕЦБ", "stoxx": "STOXX",
 	"cboe": "Cboe", "kalshi": "Kalshi", "polymarket": "Polymarket", "treasury": "Treasury",
+	"aaii": "AAII",
 }
 
 // priceDated is a report whose header lists the dates of its prices.

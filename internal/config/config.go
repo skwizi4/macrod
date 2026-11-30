@@ -75,6 +75,8 @@ type Config struct {
 	MoF           NumericSource     `yaml:"mof"`                // Ministry of Finance Japan, JGB curve (batch B7)
 	DebtDE        NumericSource     `yaml:"finanzagentur_debt"` // Federal debt statistics (batch B18)
 	BdF           NumericSource     `yaml:"bdf"`                // Banque de France Webstat, TEC yields (batch B18)
+	OFR           NumericSource     `yaml:"ofr"`                // OFR money market fund monitor (batch B22)
+	AAII          NumericSource     `yaml:"aaii"`               // AAII investor sentiment survey (batch B22)
 	Daily         Daily             `yaml:"daily"`              // the morning brief (daily/morning.md)
 	Manual        Manual            `yaml:"manual"`
 	Finanzagentur Finanzagentur     `yaml:"finanzagentur"`
@@ -492,9 +494,10 @@ const (
 	DatasetAuctions         = "auctions"
 	DatasetUpcomingAuctions = "upcoming_auctions"
 	DatasetBuybacks         = "buybacks"
+	DatasetMSPD             = "mspd" // MSPD marketable securities by maturity (B22)
 )
 
-var treasuryDatasets = []string{DatasetDTS, DatasetPublicDebt, DatasetMTS, DatasetAuctions, DatasetUpcomingAuctions, DatasetBuybacks}
+var treasuryDatasets = []string{DatasetDTS, DatasetPublicDebt, DatasetMTS, DatasetAuctions, DatasetUpcomingAuctions, DatasetBuybacks, DatasetMSPD}
 
 // auctionSecurityTypes are the security types TreasuryDirect accepts.
 var auctionSecurityTypes = []string{"Bill", "Note", "Bond"}

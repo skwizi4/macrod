@@ -73,7 +73,7 @@ regions:
             title: "EU Fiscal & Bonds"
             tables:
               curve: [BUND_2Y, BUND_5Y, BUND_10Y, BUND_30Y, BUND_2S10S, ECB_YC_AAA_10Y, ECB_YC_ALL_10Y]
-              spreads: [BTP_BUND, OAT_BUND, OAT_BUND_TEC, UST_BUND, ECB_ALL_AAA_10Y, "MIT10.AS", "MFR10.AS", FR_TEC10, "MDE10.AS"]
+              spreads: [BTP_BUND, OAT_BUND, OAT_BUND_TEC, BONOS_BUND, UST_BUND, ECB_ALL_AAA_10Y, "MIT10.AS", "MFR10.AS", FR_TEC10, "MES10.AS", "MDE10.AS"]
               monthly: [IRS_IT_10Y, IRS_FR_10Y, IRS_ES_10Y, IRS_DE_10Y]
               debt: [EA_DEBT_GDP, DE_DEBT_GDP, FR_DEBT_GDP, IT_DEBT_GDP, ES_DEBT_GDP, EA_DEFICIT_GDP, DE_DEFICIT_GDP, FR_DEFICIT_GDP, IT_DEFICIT_GDP,
                      ES_DEFICIT_GDP, EA_INTEREST_GDP, TARGET_IT, TARGET_DE]
@@ -152,7 +152,7 @@ regions:
             tables:
               # только рынок (QE7, аудит W46): цены, кривая, спреды, волатильность, валюты, сырьё, стресс; макро — у E1/E2
               # и в key_metrics_eu, COT Euro FX — секцией cftc
-              rows: [ECB_DFR, ESTR, BUND_2Y, BUND_5Y, BUND_10Y, BUND_30Y, BUND_2S10S, BTP_BUND, OAT_BUND, UST_BUND, ECB_ALL_AAA_10Y,
+              rows: [ECB_DFR, ESTR, BUND_2Y, BUND_5Y, BUND_10Y, BUND_30Y, BUND_2S10S, BTP_BUND, OAT_BUND, BONOS_BUND, UST_BUND, ECB_ALL_AAA_10Y,
                      "MIT10.AS", "MFR10.AS", VDAX_NEW, VSTOXX, "^GDAXI", "^STOXX50E", "^FCHI", "^FTSE", GER40_NDX,
                      "EURUSD=X", EURGBP, EURJPY, EUR_NEER, "CNY=X", "BZ=F", "TTF=F", CISS]
               daily_closes: ["^GDAXI", "^STOXX50E", "SAP.DE", "SIE.DE", "ALV.DE", "DTE.DE", "AIR.DE", "MUV2.DE", "IFX.DE", "RHM.DE"]   # Б4: дневные закрытия недели (уровни слома мастера)
@@ -233,7 +233,7 @@ regions:
                 - { ref: bundesbank/BUND_5Y, label: "5Y" }
                 - { ref: bundesbank/BUND_10Y, label: "10Y" }
                 - { ref: bundesbank/BUND_30Y, label: "30Y" }
-            - { title: "Спреды к Bund 10Y", title_en: "Spreads to Bund 10Y", kind: line, series: [{ ref: derived/BTP_BUND }, { ref: derived/OAT_BUND }, { ref: derived/UST_BUND }] }
+            - { title: "Спреды к Bund 10Y", title_en: "Spreads to Bund 10Y", kind: line, series: [{ ref: derived/BTP_BUND }, { ref: derived/OAT_BUND }, { ref: derived/BONOS_BUND }, { ref: derived/UST_BUND }] }
             - { title: "Bund 2s10s", kind: line, series: [{ ref: derived/BUND_2S10S }] }
             - { title: "Кривые ЕЦБ 10Y: AAA и все эмитенты", title_en: "ECB 10Y curves: AAA and all issuers", kind: line, series: [{ ref: ecb/ECB_YC_AAA_10Y }, { ref: ecb/ECB_YC_ALL_10Y }] }
             - title: "Госдолг, % ВВП"
@@ -361,6 +361,7 @@ derived:
   - {name: ECB_FWD_1Y_DFR, label: "Форвард AAA 1Y − DFR", label_en: "AAA forward 1Y − DFR", formula: "ECB_AAA_FWD_1Y - ECB_DFR", agent: eu_monetary, unit: bp, transforms: [level, d1w, d4w]}
   - { name: BTP_BUND,        label: "BTP-Bund 10Y",  formula: "MIT10.AS - MDE10.AS", agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w, z], short_history: true }
   - { name: OAT_BUND,        label: "OAT-Bund 10Y",  formula: "MFR10.AS - MDE10.AS", agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w, z], short_history: true }
+  - { name: BONOS_BUND,      label: "Bonos-Bund 10Y", formula: "MES10.AS - MDE10.AS", agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w, z], short_history: true }  # Б22
   - { name: UST_GILT_2Y,     label: "UST 2Y − Gilt 2Y", formula: "DGS2 - GILT_2Y",  agent: eu_fiscal, unit: bp, transforms: [level, d1w, d4w] }
   - { name: UST_BUND,        label: "UST-Bund 10Y",  formula: "DGS10 - BUND_10Y",    agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w] }
   - { name: BUND_2S10S,      label: "2s10s Bund",    formula: "BUND_10Y - BUND_2Y",  agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w] }
@@ -415,6 +416,7 @@ yahoo:
     - { symbol: "MIT5Y.AS",  agent: eu_fiscal,   label: "BTP 5Y (MTS)",   transforms: [level, d1w, d4w], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }
     - { symbol: "MIT10.AS",  agent: eu_fiscal,   label: "BTP 10Y (MTS)",  transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }
     - { symbol: "MFR10.AS",  agent: eu_fiscal,   label: "OAT 10Y (MTS)",  transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }
+    - { symbol: "MES10.AS",  agent: eu_fiscal,   label: "Bonos 10Y (MTS)", label_en: "Spain 10Y (MTS)", transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }  # Б22
     - { symbol: "MDE10.AS",  agent: eu_fiscal,   label: "Bund 10Y (MTS, нога спредов)", label_en: "Bund 10Y (MTS, spread leg)", transforms: [level, d1w, d4w, z], interval: 1h, exchange_tz: "Europe/Amsterdam", units: "Percent per Annum", short_history: true }
 
 ecb:

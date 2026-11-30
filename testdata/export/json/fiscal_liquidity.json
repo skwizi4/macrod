@@ -398,6 +398,125 @@
       }
     }
   ],
+  "money_funds": [
+    {
+      "id": "MMF_TOTAL",
+      "source": "ofr",
+      "label": "Фонды денежного рынка: активы (OFR, все фонды)",
+      "date": "2026-09-01",
+      "freq": "m",
+      "kind": "bn",
+      "flags": [],
+      "quality": "official",
+      "saar": false,
+      "level": {
+        "value": 8652.598,
+        "unit": "usd_bn"
+      },
+      "change": {
+        "value": 1.1990000000005239,
+        "unit": "usd_bn"
+      },
+      "sum_12m": {
+        "value": null,
+        "unit": "usd_bn"
+      },
+      "yoy": {
+        "value": 3.9101227548642203,
+        "unit": "percent"
+      }
+    },
+    {
+      "id": "MMF_TREASURY",
+      "source": "ofr",
+      "label": "Фонды денежного рынка: в Treasuries",
+      "date": "2026-09-01",
+      "freq": "m",
+      "kind": "bn",
+      "flags": [
+        "YoY min с 2025-07",
+        "YoY снижение 6-й мес. подряд"
+      ],
+      "quality": "official",
+      "saar": false,
+      "level": {
+        "value": 3561.347,
+        "unit": "usd_bn"
+      },
+      "change": {
+        "value": -0.11899999999968713,
+        "unit": "usd_bn"
+      },
+      "sum_12m": {
+        "value": null,
+        "unit": "usd_bn"
+      },
+      "yoy": {
+        "value": 1.2221648404776353,
+        "unit": "percent"
+      }
+    },
+    {
+      "id": "MMF_REPO",
+      "source": "ofr",
+      "label": "Фонды денежного рынка: в репо",
+      "date": "2026-09-01",
+      "freq": "m",
+      "kind": "bn",
+      "flags": [
+        "YoY min за всю историю (с 2024-01)",
+        "YoY снижение 10-й мес. подряд"
+      ],
+      "quality": "official",
+      "saar": false,
+      "level": {
+        "value": 3129.213,
+        "unit": "usd_bn"
+      },
+      "change": {
+        "value": 8.581000000000131,
+        "unit": "usd_bn"
+      },
+      "sum_12m": {
+        "value": null,
+        "unit": "usd_bn"
+      },
+      "yoy": {
+        "value": 0.5425199400577396,
+        "unit": "percent"
+      }
+    },
+    {
+      "id": "MMF_REPO_FED",
+      "source": "ofr",
+      "label": "Фонды денежного рынка: репо с ФРС (RRP)",
+      "date": "2026-09-01",
+      "freq": "m",
+      "kind": "bn",
+      "flags": [
+        "YoY min с 2025-07",
+        "YoY снижение 7-й мес. подряд"
+      ],
+      "quality": "official",
+      "saar": false,
+      "level": {
+        "value": 215.761,
+        "unit": "usd_bn"
+      },
+      "change": {
+        "value": 0.04099999999999682,
+        "unit": "usd_bn"
+      },
+      "sum_12m": {
+        "value": null,
+        "unit": "usd_bn"
+      },
+      "yoy": {
+        "value": 1.103056600767549,
+        "unit": "percent"
+      }
+    }
+  ],
   "budget": [
     {
       "id": "MTSDS133FMS",
@@ -887,6 +1006,201 @@
         },
         "par_accepted": {
           "value": 0.75,
+          "unit": "usd_bn"
+        }
+      }
+    ]
+  },
+  "maturities": {
+    "record_date": "2026-09-30",
+    "from": "2026-10-25",
+    "classes": [
+      "bills",
+      "notes",
+      "bonds",
+      "tips",
+      "frn"
+    ],
+    "outstanding": {
+      "value": 950,
+      "unit": "usd_bn"
+    },
+    "buckets": [
+      {
+        "months": 1,
+        "by_class": [
+          {
+            "value": 400,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 260,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 0,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 0,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 0,
+            "unit": "usd_bn"
+          }
+        ],
+        "total": {
+          "value": 660,
+          "unit": "usd_bn"
+        },
+        "bills_share": {
+          "value": 60.60606060606061,
+          "unit": "percent"
+        }
+      },
+      {
+        "months": 3,
+        "by_class": [
+          {
+            "value": 400,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 260,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 0,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 40,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 0,
+            "unit": "usd_bn"
+          }
+        ],
+        "total": {
+          "value": 700,
+          "unit": "usd_bn"
+        },
+        "bills_share": {
+          "value": 57.14285714285714,
+          "unit": "percent"
+        }
+      },
+      {
+        "months": 6,
+        "by_class": [
+          {
+            "value": 400,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 260,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 20,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 40,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 30,
+            "unit": "usd_bn"
+          }
+        ],
+        "total": {
+          "value": 750,
+          "unit": "usd_bn"
+        },
+        "bills_share": {
+          "value": 53.333333333333336,
+          "unit": "percent"
+        }
+      },
+      {
+        "months": 12,
+        "by_class": [
+          {
+            "value": 400,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 320,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 20,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 40,
+            "unit": "usd_bn"
+          },
+          {
+            "value": 30,
+            "unit": "usd_bn"
+          }
+        ],
+        "total": {
+          "value": 810,
+          "unit": "usd_bn"
+        },
+        "bills_share": {
+          "value": 49.382716049382715,
+          "unit": "percent"
+        }
+      }
+    ],
+    "peaks": [
+      {
+        "monday": "2026-10-26",
+        "total": {
+          "value": 270,
+          "unit": "usd_bn"
+        },
+        "coupons": {
+          "value": 150,
+          "unit": "usd_bn"
+        }
+      },
+      {
+        "monday": "2026-11-09",
+        "total": {
+          "value": 110,
+          "unit": "usd_bn"
+        },
+        "coupons": {
+          "value": 110,
+          "unit": "usd_bn"
+        }
+      },
+      {
+        "monday": "2026-11-16",
+        "total": {
+          "value": 280,
+          "unit": "usd_bn"
+        },
+        "coupons": {
+          "value": 0,
+          "unit": "usd_bn"
+        }
+      },
+      {
+        "monday": "2027-01-11",
+        "total": {
+          "value": 40,
+          "unit": "usd_bn"
+        },
+        "coupons": {
+          "value": 40,
           "unit": "usd_bn"
         }
       }

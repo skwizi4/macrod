@@ -133,6 +133,8 @@ func sourceName(source string) string {
 		return "Банк Франции (Webstat)"
 	case config.SourceDebtDE:
 		return "Finanzagentur"
+	case config.SourceOFR:
+		return "OFR (MMF Monitor)"
 	}
 	if n, ok := priceSourceNames[source]; ok {
 		return n

@@ -169,11 +169,13 @@ type FiscalReport struct {
 	Released      []ReleaseRow    `json:"released"`
 	Liquidity     []ChangesRow    `json:"liquidity"`
 	Funding       []ChangesRow    `json:"funding"`
+	MoneyFunds    []BudgetRow     `json:"money_funds"`
 	Budget        []BudgetRow     `json:"budget"`
 	AuctionWindow int             `json:"auction_window"`
 	Coupons       []CouponAuction `json:"coupons"`
 	Bills         []BillAuctions  `json:"bills"`
 	Supply        Supply          `json:"supply"`
+	Maturities    *MaturityWall   `json:"maturities,omitempty"`
 	Curve         []ChangesRow    `json:"curve"`
 	Derived       []ChangesRow    `json:"derived"`
 	Formulas      []FormulaNote   `json:"formulas"`
@@ -212,6 +214,10 @@ func (w *week) fiscal(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	funds, err := w.seriesList(ctx, w.table("money_funds"))
+	if err != nil {
+		return "", err
+	}
 	budget, err := w.seriesList(ctx, w.table("budget"))
 	if err != nil {
 		return "", err
@@ -224,12 +230,16 @@ func (w *week) fiscal(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	all := concat(liq, funding, budget, curve)
+	all := concat(liq, funding, funds, budget, curve)
 	sources := w.sourcesWithTexts("fred")
 	m := FiscalReport{Header: w.newHeader("", w.title(), sources, staleIDs(all), w.from, w.to),
-		Liquidity: changesRows(liq), Funding: changesRows(funding), Curve: changesRows(curve), Derived: changesRows(der), Formulas: w.formulaNotes(liq, funding, budget, curve, der), AuctionWindow: transform.AuctionWindow}
+		Liquidity: changesRows(liq), Funding: changesRows(funding), Curve: changesRows(curve), Derived: changesRows(der), Formulas: w.formulaNotes(liq, funding, funds, budget, curve, der), AuctionWindow: transform.AuctionWindow}
 	for _, v := range budget {
 		m.Budget = append(m.Budget, budgetRow(v))
+	}
+	m.MoneyFunds = []BudgetRow{}
+	for _, v := range funds {
+		m.MoneyFunds = append(m.MoneyFunds, budgetRow(v))
 	}
 	if m.Released, err = w.releasedRows(ctx, all); err != nil {
 		return "", err
@@ -238,6 +248,9 @@ func (w *week) fiscal(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if m.Supply, err = w.supply(ctx); err != nil {
+		return "", err
+	}
+	if m.Maturities, err = w.maturityWall(ctx); err != nil {
 		return "", err
 	}
 	if slices.Contains(w.agent.Texts, config.TextsTreasury) {

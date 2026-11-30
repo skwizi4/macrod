@@ -50,6 +50,11 @@
         "date": "2026-10-23"
       },
       {
+        "source": "aaii",
+        "freq": "w",
+        "date": "2026-10-22"
+      },
+      {
         "source": "fred",
         "freq": "w",
         "date": "2026-10-21"
@@ -960,7 +965,115 @@
         "value": null,
         "unit": "sigma"
       }
-    }
+    },
+    "retail": [
+      {
+        "id": "AAII_BULL",
+        "source": "aaii",
+        "label": "AAII: быки",
+        "date": "2026-10-22",
+        "freq": "w",
+        "kind": "pct",
+        "flags": [],
+        "quality": "official",
+        "level": {
+          "value": 31.6,
+          "unit": "percent"
+        },
+        "change_1w": {
+          "value": -1.1000000000000014,
+          "unit": "pp"
+        },
+        "change_4w": {
+          "value": -5.399999999999999,
+          "unit": "pp"
+        },
+        "z": {
+          "value": -1.4268743970855495,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "AAII_NEUTRAL",
+        "source": "aaii",
+        "label": "AAII: нейтральные",
+        "date": "2026-10-22",
+        "freq": "w",
+        "kind": "pct",
+        "flags": [
+          "max с 2025-02"
+        ],
+        "quality": "official",
+        "level": {
+          "value": 42.8,
+          "unit": "percent"
+        },
+        "change_1w": {
+          "value": 0.7999999999999972,
+          "unit": "pp"
+        },
+        "change_4w": {
+          "value": 4.899999999999999,
+          "unit": "pp"
+        },
+        "z": {
+          "value": 2.726947581574259,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "AAII_BEAR",
+        "source": "aaii",
+        "label": "AAII: медведи",
+        "date": "2026-10-22",
+        "freq": "w",
+        "kind": "pct",
+        "flags": [],
+        "quality": "official",
+        "level": {
+          "value": 25.6,
+          "unit": "percent"
+        },
+        "change_1w": {
+          "value": 0.3000000000000007,
+          "unit": "pp"
+        },
+        "change_4w": {
+          "value": 0.5,
+          "unit": "pp"
+        },
+        "z": {
+          "value": -1.0248310702709085,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "AAII_SPREAD",
+        "source": "derived",
+        "label": "AAII: быки − медведи",
+        "date": "2026-10-22",
+        "freq": "w",
+        "kind": "pct",
+        "flags": [],
+        "quality": "official",
+        "level": {
+          "value": 6,
+          "unit": "percent"
+        },
+        "change_1w": {
+          "value": -1.4000000000000021,
+          "unit": "pp"
+        },
+        "change_4w": {
+          "value": -5.899999999999999,
+          "unit": "pp"
+        },
+        "z": {
+          "value": -0.35747858362947027,
+          "unit": "sigma"
+        }
+      }
+    ]
   },
   "predictions": {
     "enabled": true,

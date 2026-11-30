@@ -527,8 +527,8 @@ func TestCommittedConfigsLoad(t *testing.T) {
 			if s := c.Yahoo.FedFundsFutures.Symbol(nov); s != "ZQX26.CBT" {
 				t.Errorf("ZQ symbol = %s", s)
 			}
-			if n := len(c.Treasury.Datasets); n != 6 {
-				t.Errorf("treasury datasets = %d, want 6", n)
+			if n := len(c.Treasury.Datasets); n != 7 {
+				t.Errorf("treasury datasets = %d, want 7", n)
 			}
 			// With the region eu (the migrated config.yaml, phase 11) Euro FX
 			// belongs to eu_master: markets_eu.md shows its COT.
@@ -610,8 +610,8 @@ func TestEUPresetYahoo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(c.Yahoo.SymbolsFor("eu")); n != 23 {
-		t.Errorf("eu yahoo symbols = %d, want 23 (13 + CAC 40, FTSE 100 + 8 GER40 stocks, B11)", n)
+	if n := len(c.Yahoo.SymbolsFor("eu")); n != 24 {
+		t.Errorf("eu yahoo symbols = %d, want 24 (13 + CAC 40, FTSE 100 + 8 GER40 stocks, B11; Bonos 10Y, B22)", n)
 	}
 	for _, id := range []string{"ZEW_SENTIMENT", "ZEW_SITUATION"} {
 		if f, ok := c.FillOf(SourceZEW, id); !ok || f.Source != SourceNasdaq || f.ID != id {

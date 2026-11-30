@@ -65,6 +65,7 @@ regions:
             tables:
               liquidity: [WALCL, WDTGAL, TGA_DTS, RRPONTSYD, WRESBAL, NET_LIQUIDITY]
               funding: [SOFR, IORB, SOFR_IORB, RPONTSYD]
+              money_funds: [MMF_TOTAL, MMF_TREASURY, MMF_REPO, MMF_REPO_FED]   # Б22: OFR, месяц
               budget: [MTSDS133FMS, MTS_RECEIPTS, MTS_OUTLAYS, GFDEGDQ188S, A091RC1Q027SBEA, GCE]
               curve: [DGS3MO, DGS2, DGS10, DGS30, DFII10, THREEFYTP10, UST_2S10S, UST_3M10Y]
               derived: [NET_LIQUIDITY, SOFR_IORB, UST_2S10S, UST_3M10Y]
@@ -466,8 +467,34 @@ treasury:
     - { name: auctions,           agent: usa_fiscal, enabled: true, security_types: ["Bill","Note","Bond"] }
     - { name: upcoming_auctions,  agent: usa_master, enabled: true }    # для календаря
     - { name: buybacks,           agent: usa_fiscal, enabled: true }
+    - { name: mspd,               agent: usa_fiscal, enabled: true }    # MSPD: стена погашений рыночного долга (Б22)
   quarterly_refunding_url: "https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents"
 
+ofr:
+  # OFR Money Market Fund Monitor (батч Б22, LOOKUP 2026-11-30): data.financialresearch.gov/v1, без ключа.
+  # Все фонды денежного рынка по формам N-MFP (SEC), месяц, лаг ~1 мес.; ICI недоступен программе (403).
+  # Явных условий использования у OFR не найдено → только агентам, в демо не включено.
+  enabled: true
+  endpoint: "https://data.financialresearch.gov/v1"
+  poll_cron: "20 22 * * 1-5"          # Europe/Bratislava
+  series:
+    - { id: MMF_TOTAL,    key: "MMF-MMF_TOT-M",    agent: usa_fiscal, label: "Фонды денежного рынка: активы (OFR, все фонды)", label_en: "Money market funds: assets (OFR, all funds)", frequency: m, units: "Millions of Dollars", transforms: [level, d, yoy] }
+    - { id: MMF_TREASURY, key: "MMF-MMF_T_TOT-M",  agent: usa_fiscal, label: "Фонды денежного рынка: в Treasuries", label_en: "Money market funds: Treasury holdings", frequency: m, units: "Millions of Dollars", transforms: [level, d, yoy] }
+    - { id: MMF_REPO,     key: "MMF-MMF_RP_TOT-M", agent: usa_fiscal, label: "Фонды денежного рынка: в репо", label_en: "Money market funds: repo", frequency: m, units: "Millions of Dollars", transforms: [level, d, yoy] }
+    - { id: MMF_REPO_FED, key: "MMF-MMF_RP_wFR-M", agent: usa_fiscal, label: "Фонды денежного рынка: репо с ФРС (RRP)", label_en: "Money market funds: repo with the Fed (RRP)", frequency: m, units: "Millions of Dollars", transforms: [level, d, yoy] }
+aaii:
+  # AAII Investor Sentiment Survey (батч Б22, LOOKUP 2026-11-30): sentiment.xls (BIFF), лист SENTIMENT,
+  # доли Bullish/Neutral/Bearish → %. Опрос по четвергам. Условия aaii.com (Conduct): копировать и пересылать
+  # содержимое нельзя → только для личного анализа агентами, не на сайт и не в демо. Проверка: сумма ≈ 100%,
+  # недели без дыр (последние 2 года); не прошло — ошибка, в БД ничего.
+  enabled: true
+  endpoint: "https://www.aaii.com/files/surveys/sentiment.xls"
+  sheet: "SENTIMENT"
+  poll_cron: "30 20 * * 4,5"          # Europe/Bratislava: чт вечер, пт — повтор
+  series:
+    - { id: AAII_BULL,    key: "Bullish", agent: usa_news, label: "AAII: быки", label_en: "AAII: bullish", frequency: w, units: "Percent", transforms: [level, d1w, d4w, z] }
+    - { id: AAII_NEUTRAL, key: "Neutral", agent: usa_news, label: "AAII: нейтральные", label_en: "AAII: neutral", frequency: w, units: "Percent", transforms: [level, d1w, d4w, z] }
+    - { id: AAII_BEAR,    key: "Bearish", agent: usa_news, label: "AAII: медведи", label_en: "AAII: bearish", frequency: w, units: "Percent", transforms: [level, d1w, d4w, z] }
 boc:
   # Bank of Canada Valet API (батч Б7, LOOKUP B6-CA 2026-11-23): без ключа. Условия (bankofcanada.ca/terms):
   # свободно, с указанием Bank of Canada как источника; не обходить лимиты частоты запросов (не опубликованы).
@@ -572,6 +599,7 @@ derived:
   - { name: NET_LIQUIDITY, formula: "WALCL - WDTGAL - RRPONTSYD", agent: usa_fiscal, transforms: [level, d1w, d4w, z], note: "привести единицы (млн/млрд) и частоту к недельной" }
   - { name: U_V,           formula: "UNEMPLOY / JTSJOL",          agent: usa_monetary, transforms: [level, d] }
   - { name: SOFR_IORB,     formula: "SOFR - IORB",                agent: usa_fiscal, unit: bp, flag_if_gt: 0 }
+  - { name: AAII_SPREAD,   label: "AAII: быки − медведи", label_en: "AAII: bull − bear", formula: "AAII_BULL - AAII_BEAR", agent: usa_news, transforms: [level, d1w, d4w, z] }  # Б22, п.п.
   - {name: UST_CA_2Y, label: "UST 2Y − Canada 2Y", formula: "DGS2 - CA_2Y", agent: usa_master, unit: bp, transforms: [level, d1w, d4w]}
   - {name: UST_JGB_2Y, label: "UST 2Y − JGB 2Y", formula: "DGS2 - JGB_2Y", agent: usa_master, unit: bp, transforms: [level, d1w, d4w]}
   - { name: UST_2S10S,     formula: "DGS10 - DGS2",               agent: usa_fiscal, unit: bp, transforms: [level, d] }

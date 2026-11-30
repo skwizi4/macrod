@@ -11,6 +11,7 @@ import (
 	"macro-collector/internal/ingest"
 	"macro-collector/internal/logging"
 	"macro-collector/internal/sources"
+	"macro-collector/internal/sources/aaii"
 	"macro-collector/internal/sources/bdf"
 	"macro-collector/internal/sources/boc"
 	"macro-collector/internal/sources/boe"
@@ -20,6 +21,7 @@ import (
 	"macro-collector/internal/sources/finanzagentur"
 	"macro-collector/internal/sources/httpx"
 	"macro-collector/internal/sources/mof"
+	"macro-collector/internal/sources/ofr"
 	"macro-collector/internal/sources/stoxx"
 	"macro-collector/internal/sources/ustcurve"
 	"macro-collector/internal/sources/zew"
@@ -65,6 +67,14 @@ func NewNumericSource(cfg *config.Config, name string, root *slog.Logger) (sourc
 		// wrong?" in fetch_state; doctor reports the variable.
 		kh := httpx.New(httpx.WithLogger(log), httpx.WithInterval(numericInterval), httpx.WithHeader(bdf.AuthHeader, "Apikey "+os.Getenv(bdf.EnvAPIKey)))
 		return bdf.New(sec.Endpoint, kh, log), true
+	case config.SourceOFR:
+		keys := make([]string, len(sec.Series))
+		for i, s := range sec.Series {
+			keys[i] = s.Key
+		}
+		return ofr.New(sec.Endpoint, keys, h, log), true
+	case config.SourceAAII:
+		return aaii.New(sec.Endpoint, h, log), true
 	}
 	return nil, false
 }

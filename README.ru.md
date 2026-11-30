@@ -399,6 +399,14 @@ docker compose run --rm --no-deps --entrypoint macroctl macrod --config /app/con
 - **Ключ:** зарегистрируйтесь на webstat.banque-france.fr → личный кабинет → вкладка «API Keys» → создайте ключ → `WEBSTAT_API_KEY=…` в `.env` (на сервере — `~/macrod/.env`). Ключ уходит в заголовке `Authorization: Apikey …`, в URL и логи не попадает.
 - **Включение на сервере:** `python3 ~/migrate-b18/bdf_enable.py config.yaml` (сначала на копии) → `docker compose build && up -d` → `macroctl backfill --source bdf`. Фикстуры `testdata/bdf/*.json` записаны 29.11 с сервера; перезапись — `macroctl record-fixtures --source bdf`. Скрипт включает секцию, добавляет `OAT_BUND_TEC` и строки в таблицу спредов, во Франции утренней сводки — 2/5/30Y из TEC (10Y остаётся MTS — он свежее).
 
+#### Ликвидность, позиционирование, стена погашений (Б22)
+
+- **`ofr`** — OFR Money Market Fund Monitor (`data.financialresearch.gov/v1`, без ключа): активы фондов денежного рынка, в Treasuries, в репо, репо с ФРС → `MMF_TOTAL`, `MMF_TREASURY`, `MMF_REPO`, `MMF_REPO_FED` (месяц, лаг ~1 мес., доллары → млн $). USA Fiscal & Liquidity §2.2 «Фондирование». Только агентам.
+- **`aaii`** — опрос AAII (`sentiment.xls`, лист `SENTIMENT`): быки, нейтральные, медведи (%) и производный `AAII_SPREAD`. Sentiment §6. Условия AAII запрещают перепубликацию: только агентам, не на сайт и не в демо.
+- **Стена погашений** — датасет Treasury `mspd` (MSPD Table 3 на конец месяца, таблица `ust_maturities`): USA Fiscal & Liquidity §2.5 — к погашению за ≤1/3/6/12 мес. по классам, доля bills, пиковые недели ближайших 13. Загружается только новая дата MSPD (≈4-й рабочий день месяца); первый запуск — 24 месяца. Догрузка: `macroctl fetch --source treasury` (backfill перегружает все датасеты Treasury с 2000 г.).
+- **Bonos-Bund** — Yahoo `MES10.AS` (Euronext MTS) и производный `BONOS_BUND` = `MES10.AS − MDE10.AS` (запасная нога `BUND_10Y`): таблица спредов EU Fiscal & Bonds, markets_eu, график «Спреды к Bund 10Y», утренняя сводка (Испания 10Y и спред).
+- **На сервере:** `python3 ~/migrate-b22/b22_config.py config.yaml` (сначала на копии; повторный запуск ничего не меняет) → `docker compose build && up -d` → `macroctl backfill --source ofr`, `--source aaii`; стена и Испания — обычным `macroctl fetch --source treasury` / `--source yahoo` (пустая `ust_maturities` грузится за 24 месяца, новый символ Yahoo — с доступной истории).
+
 #### Экспорт прошлой недели (`--week` старой недели)
 
 По расписанию экспорт пишет только что закончившуюся неделю, и в нём ровно то, что было известно в этот момент. При ручном экспорте старой недели совпадает не всё:

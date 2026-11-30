@@ -27,7 +27,11 @@ const (
 	SourceDebtDE = "finanzagentur_debt"
 	// SourceBdF is the Banque de France Webstat API: the French constant
 	// maturity yields TEC (batch B18; needs WEBSTAT_API_KEY).
-	SourceBdF    = "bdf"
+	SourceBdF = "bdf"
+	// SourceOFR is the OFR money market fund monitor (batch B22).
+	SourceOFR = "ofr"
+	// SourceAAII is the AAII investor sentiment survey (batch B22).
+	SourceAAII   = "aaii"
 	SourceManual = "manual"
 )
 
@@ -37,15 +41,16 @@ const (
 	UnitsRate         = "Percent per Annum" // rates and yields: changes in basis points
 	UnitsPercent      = "Percent"
 	UnitsIndex        = "Index"
-	UnitsBalance      = "Balance"          // survey balances, in points
-	UnitsPoints       = "Index Points"     // a quoted index: VDAX-NEW
-	UnitsMillionsEUR  = "Millions of Euro" // shown in billions
+	UnitsBalance      = "Balance"             // survey balances, in points
+	UnitsPoints       = "Index Points"        // a quoted index: VDAX-NEW
+	UnitsMillionsEUR  = "Millions of Euro"    // shown in billions
+	UnitsMillionsUSD  = "Millions of Dollars" // shown in billions (batch B22: OFR)
 	UnitsPercentOfGDP = "Percent of GDP"
 	UnitsThousands    = "Thousands of Persons" // employment
 )
 
 // SourceUnits lists the values of the units key.
-var SourceUnits = []string{UnitsRate, UnitsPercent, UnitsIndex, UnitsBalance, UnitsPoints, UnitsMillionsEUR, UnitsPercentOfGDP, UnitsThousands, UnitsFX}
+var SourceUnits = []string{UnitsRate, UnitsPercent, UnitsIndex, UnitsBalance, UnitsPoints, UnitsMillionsEUR, UnitsMillionsUSD, UnitsPercentOfGDP, UnitsThousands, UnitsFX}
 
 // sourceFrequencies are the values of the frequency key (the short FRED
 // codes, lower case).
@@ -181,7 +186,7 @@ func (c *Config) NumericSources() []NamedSource {
 	return []NamedSource{
 		{SourceECB, &c.ECB}, {SourceBundesbank, &c.Bundesbank}, {SourceEurostat, &c.Eurostat},
 		{SourceSTOXX, &c.STOXX}, {SourceZEW, &c.ZEW}, {SourceUSTCurve, &c.USTCurve}, {SourceBoE, &c.BoE},
-		{SourceBoC, &c.BoC}, {SourceMoF, &c.MoF}, {SourceDebtDE, &c.DebtDE}, {SourceBdF, &c.BdF},
+		{SourceBoC, &c.BoC}, {SourceMoF, &c.MoF}, {SourceDebtDE, &c.DebtDE}, {SourceBdF, &c.BdF}, {SourceOFR, &c.OFR}, {SourceAAII, &c.AAII},
 	}
 }
 
