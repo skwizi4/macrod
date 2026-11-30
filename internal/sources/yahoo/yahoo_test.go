@@ -3,6 +3,7 @@ package yahoo
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -78,6 +79,38 @@ func TestParseIndexAndFutures(t *testing.T) {
 	}
 }
 
+// B1: a currency pair and a sector ETF (recorded 2026-11-23, 2026-09-01 …
+// 2026-10-23). FX bars are stamped 00:00 London — 23:00 UTC of the day
+// before in summer — so their dates are London days, as the pairs'
+// exchange_tz says. Yahoo names the pair USDJPY=X in meta; the series is
+// stored under the configured symbol.
+func TestParseCurrencyAndETF(t *testing.T) {
+	for _, tt := range []struct {
+		symbol, meta, typ, currency string
+		close                       float64
+	}{
+		{"JPY=X", "USDJPY=X", "CURRENCY", "JPY", 156.494},
+		{"XLK", "XLK", "ETF", "USD", 183.23},
+	} {
+		s, err := Parse(fixture(t, tt.symbol), saturday)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Symbol != tt.meta || s.Type != tt.typ || s.Currency != tt.currency || len(s.Bars) < 35 {
+			t.Fatalf("%s = %s %s %d bars", tt.symbol, s.Type, s.Currency, len(s.Bars))
+		}
+		last := s.Bars[len(s.Bars)-1]
+		if d := last.Date.Format(time.DateOnly); d != "2026-10-23" || last.Close < tt.close-0.001 || last.Close > tt.close+0.001 {
+			t.Errorf("%s last bar = %s %v, want 2026-10-23 %v", tt.symbol, d, last.Close, tt.close)
+		}
+		for _, b := range s.Bars {
+			if wd := b.Date.Weekday(); wd == time.Saturday || wd == time.Sunday {
+				t.Errorf("%s bar on %s", tt.symbol, b.Date.Format("Mon 2006-01-02"))
+			}
+		}
+	}
+}
+
 // The bar of a session in progress is left out; futures sessions run to
 // 23:59 New York, so on Friday evening their Friday bar is not final yet.
 func TestParseDropsOpenSession(t *testing.T) {
@@ -109,10 +142,10 @@ func chart(ts []int64, cl []any) []byte {
 
 func TestCleanAnomalies(t *testing.T) {
 	var ts []int64
-	for i := range 7 {
-		ts = append(ts, time.Date(2026, 10, 12+i, 13, 30, 0, 0, time.UTC).Unix())
+	for _, d := range []int{12, 13, 14, 15, 16, 19, 20} { // weekdays
+		ts = append(ts, time.Date(2026, 10, d, 13, 30, 0, 0, time.UTC).Unix())
 	}
-	// 10-14 zero, 10-16 a one-day spike that returns; 10-18 a real jump
+	// 10-14 zero, 10-16 a one-day spike that returns; 10-20 a real jump
 	// that stays.
 	s, err := Parse(chart(ts, []any{100.0, 101.0, 0.0, 100.5, 180.0, 101.0, 140.0}), saturday)
 	if err != nil {
@@ -125,7 +158,7 @@ func TestCleanAnomalies(t *testing.T) {
 	if _, ok := got["2026-10-16"]; ok {
 		t.Error("spike kept")
 	}
-	if got["2026-10-18"] != 140 || len(s.Bars) != 5 {
+	if got["2026-10-20"] != 140 || len(s.Bars) != 5 {
 		t.Errorf("bars = %v", got)
 	}
 }
@@ -213,5 +246,73 @@ func TestHourlySymbolRequest(t *testing.T) {
 	}
 	if q := queries[1]; !strings.Contains(q, "interval=1d") || !strings.Contains(q, "period1="+strconv.FormatInt(history.Unix(), 10)) {
 		t.Errorf("daily query = %s", q)
+	}
+}
+
+// Batch B7: Yahoo serves a CME €STR future with only the bar of the
+// session in progress (recorded 2026-11-23 evening, session 2026-11-23).
+// A closed-session parse stores nothing; a snapshot symbol keeps the bar.
+func TestSnapshotKeepsOpenSession(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "yahoo", "chart_ESRZ26.CME.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 11, 23, 21, 50, 0, 0, time.UTC) // in the session
+	if s, err := Parse(body, now); err != nil || len(s.Bars) != 0 {
+		t.Fatalf("closed sessions only: %+v, %v", s.Bars, err)
+	}
+	s, err := Parse(body, time.Time{})
+	if err != nil || len(s.Bars) != 1 || s.Bars[0].Close != 97.3125 || s.Bars[0].Date.Format(time.DateOnly) != "2026-11-23" {
+		t.Fatalf("snapshot: %+v, %v", s.Bars, err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) }))
+	defer srv.Close()
+	c := New(srv.URL+"/{symbol}", httpx.New(), nil)
+	c.SetSnapshot(func(sym string) bool { return sym == "ESRZ26.CME" })
+	got, err := c.Fetch(context.Background(), "ESRZ26.CME", now.AddDate(0, 0, -10), now)
+	if err != nil || len(got.Bars) != 1 {
+		t.Errorf("fetch snapshot: %+v, %v", got.Bars, err)
+	}
+	if got, _ := c.Fetch(context.Background(), "OTHER", now.AddDate(0, 0, -10), now); len(got.Bars) != 0 {
+		t.Errorf("not a snapshot symbol: %+v", got.Bars)
+	}
+}
+
+// chartWith is a daily chart of symbol with one close per timestamp.
+func chartWith(symbol string, days []string) []byte {
+	var ts, cl []string
+	for i, d := range days {
+		t, _ := time.Parse(time.DateOnly, d)
+		ts = append(ts, fmt.Sprint(t.Add(21*time.Hour).Unix()))
+		cl = append(cl, fmt.Sprintf("%.2f", 6.6+float64(i)/100))
+	}
+	return []byte(`{"chart":{"result":[{"meta":{"symbol":"` + symbol + `","currency":"CNY","instrumentType":"CURRENCY","exchangeTimezoneName":"Europe/London"},` +
+		`"timestamp":[` + strings.Join(ts, ",") + `],"indicators":{"quote":[{"close":[` + strings.Join(cl, ",") + `]}]}}],"error":null}}`)
+}
+
+// Yahoo has weekend bars of CNY=X (2026-11-14/15, 21/22): no trading
+// day, dropped; a crypto pair keeps its weekend.
+func TestParseDropsWeekendBars(t *testing.T) {
+	days := []string{"2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23"}
+	s, err := Parse(chartWith("CNY=X", days), time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, b := range s.Bars {
+		got = append(got, b.Date.Format(time.DateOnly))
+	}
+	if strings.Join(got, " ") != "2026-11-20 2026-11-23" {
+		t.Errorf("CNY=X bars %v", got)
+	}
+	if len(s.Dropped) != 2 || s.Dropped[0].Reason != reasonWeekend {
+		t.Errorf("dropped %v", s.Dropped)
+	}
+	c, err := Parse(chartWith("BTC-USD", days), time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Bars) != 4 || len(c.Dropped) != 0 {
+		t.Errorf("BTC-USD: %d bars, dropped %v", len(c.Bars), c.Dropped)
 	}
 }

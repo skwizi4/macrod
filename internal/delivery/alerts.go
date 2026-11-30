@@ -16,11 +16,17 @@ import (
 // family, so a restart does not repeat it.
 const alertPrefix = "notify:down:"
 
+// MinFailures is how many failed fetches in a row make a row down.
+const MinFailures = 2
+
 // SourceAlerts sends «Источник X недоступен > 24 ч» (ТЗ §12.11). A row of
 // fetch_state is down when it has an error (a success clears it) and its last
 // success — or first failure, if it never succeeded — is older than After. Rows are grouped by family (the part
 // before ':' — fred, yahoo, telegram…); a family is reported at most once per
-// After while it stays down, all families of a check in one message.
+// After while it stays down, all families of a check in one message. A row
+// must also have failed MinFailures times in a row: a job that runs on
+// weekdays only fails once on Monday morning already more than a day past
+// its Friday success, and one failed run is not an outage.
 type SourceAlerts struct {
 	Store  *store.Store
 	Notify Notifier
@@ -34,6 +40,7 @@ type downFamily struct {
 	rows    int
 	lastErr string
 	since   time.Time // oldest last success
+	fails   int       // most failed fetches in a row among the rows
 }
 
 // Check sends the message if some family is newly down.
@@ -54,7 +61,7 @@ func (a *SourceAlerts) Check(ctx context.Context) error {
 		}
 		// A success clears last_error, so an error on the row means failing
 		// now; updated_at is the last success (or the first failure).
-		if st.LastErrorAt.IsZero() || now.Sub(st.UpdatedAt) < a.After {
+		if st.LastErrorAt.IsZero() || now.Sub(st.UpdatedAt) < a.After || st.Failures < MinFailures {
 			continue
 		}
 		d := down[fam]
@@ -63,6 +70,7 @@ func (a *SourceAlerts) Check(ctx context.Context) error {
 			down[fam] = d
 		}
 		d.rows++
+		d.fails = max(d.fails, st.Failures)
 		if st.UpdatedAt.Before(d.since) {
 			d.since = st.UpdatedAt
 		}
@@ -109,7 +117,7 @@ func alertText(fams []*downFamily, after time.Duration, now time.Time) string {
 		if r := []rune(err); len(r) > 200 {
 			err = string(r[:200]) + "…"
 		}
-		fmt.Fprintf(&b, "\n• %s — %d, без успеха %s: %s", d.name, d.rows, fmtDuration(now.Sub(d.since)), err)
+		fmt.Fprintf(&b, "\n• %s — %d, без успеха %s, неудач подряд %d: %s", d.name, d.rows, fmtDuration(now.Sub(d.since)), d.fails, err)
 	}
 	return b.String()
 }

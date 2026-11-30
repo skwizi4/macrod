@@ -10,9 +10,10 @@ import (
 	"macro-collector/internal/store"
 )
 
-// topicCounts counts, for each topic, the USA posts that mention it:
-// canonical classified posts after the cleanup, without the posts the
-// noise filters drop, the same set USA News starts from.
+// topicCounts counts, for each topic, the posts of the news file that
+// mention it: canonical classified posts after the cleanup, without the
+// posts the noise filters drop or another region's posts, the same set the
+// file starts from.
 func topicCounts(news config.News, rep *config.Report, inNews func(store.WeekPost) bool, rules map[string][]string, posts []store.WeekPost) []int {
 	topics := news.MentionTopics
 	phrases := make([][]classify.Phrase, len(topics))
@@ -28,7 +29,8 @@ func topicCounts(news config.News, rep *config.Report, inNews func(store.WeekPos
 			continue
 		}
 		body := cl.clean(p)
-		if _, drop := cl.drop(p, body, cl.topic(p, body)); drop {
+		topic := cl.topic(p, body)
+		if _, drop := cl.drop(p, body, topic); drop || topic == topicOtherRegion {
 			continue
 		}
 		ws := classify.Normalize(p.Title + "\n" + body)

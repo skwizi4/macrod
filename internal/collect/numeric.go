@@ -3,6 +3,7 @@ package collect
 import (
 	"context"
 	"log/slog"
+	"os"
 	"time"
 
 	"macro-collector/internal/config"
@@ -10,11 +11,15 @@ import (
 	"macro-collector/internal/ingest"
 	"macro-collector/internal/logging"
 	"macro-collector/internal/sources"
+	"macro-collector/internal/sources/bdf"
+	"macro-collector/internal/sources/boc"
 	"macro-collector/internal/sources/boe"
 	"macro-collector/internal/sources/bundesbank"
 	"macro-collector/internal/sources/ecbdata"
 	"macro-collector/internal/sources/eurostat"
+	"macro-collector/internal/sources/finanzagentur"
 	"macro-collector/internal/sources/httpx"
+	"macro-collector/internal/sources/mof"
 	"macro-collector/internal/sources/stoxx"
 	"macro-collector/internal/sources/ustcurve"
 	"macro-collector/internal/sources/zew"
@@ -49,6 +54,17 @@ func NewNumericSource(cfg *config.Config, name string, root *slog.Logger) (sourc
 		return boe.New(sec.Endpoint, h, log), true
 	case config.SourceUSTCurve:
 		return ustcurve.New(sec.Endpoint, h, log), true
+	case config.SourceBoC:
+		return boc.New(sec.Endpoint, h, log), true
+	case config.SourceMoF:
+		return mof.New(sec.Endpoint, h, log), true
+	case config.SourceDebtDE:
+		return finanzagentur.NewDebt(sec.Endpoint, h, log), true
+	case config.SourceBdF:
+		// Without the key every request fails with "API key missing or
+		// wrong?" in fetch_state; doctor reports the variable.
+		kh := httpx.New(httpx.WithLogger(log), httpx.WithInterval(numericInterval), httpx.WithHeader(bdf.AuthHeader, "Apikey "+os.Getenv(bdf.EnvAPIKey)))
+		return bdf.New(sec.Endpoint, kh, log), true
 	}
 	return nil, false
 }

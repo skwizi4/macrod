@@ -1,6 +1,6 @@
 # Paths left out of the public snapshot (D30): internal working files of the
 # private repository. One path per line, relative to the repository root.
 CLAUDE.md
-SETUP_CHECKLIST.md
-docs/DATA_AUDIT_2026-W46.md
-docs/DATA_AUDIT_2026-W46_EU.md
+docs/archive/
+docs/ideas/
+ideas_for_next_fitches/

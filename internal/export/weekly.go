@@ -55,17 +55,20 @@ type WeeklyResult struct {
 
 // week is the state of one rendering.
 type week struct {
-	st       *store.Store
-	cfg      *config.Config
-	loc, et  *time.Location
-	from, to time.Time        // period instants
-	asOf     time.Time        // calendar day of the period end (Bratislava), UTC midnight
-	guidance []guidance.Value // capex guidance in force as of asOf (Micro, phase 14b)
-	iso      string
-	now      time.Time
-	states   map[string]store.FetchState
-	cache    map[ref]view
-	log      *slog.Logger
+	// supplyViews are the series of section 2.6 of fiscal_bonds (batch
+	// B18), for its stale flags and missing data.
+	supplyViews []view
+	st          *store.Store
+	cfg         *config.Config
+	loc, et     *time.Location
+	from, to    time.Time        // period instants
+	asOf        time.Time        // calendar day of the period end (Bratislava), UTC midnight
+	guidance    []guidance.Value // capex guidance in force as of asOf (Micro, phase 14b)
+	iso         string
+	now         time.Time
+	states      map[string]store.FetchState
+	cache       map[ref]view
+	log         *slog.Logger
 	// releases is the calendar around the period end (loaded once, see
 	// releaseDay).
 	releases *ReleaseIndex
@@ -77,6 +80,9 @@ type week struct {
 	rep       *config.Report // the report being built
 	// used are the series loaded for the report being built.
 	used []view
+	// filled: the series completed by their fill_from series (D32), by
+	// the last date of their own data.
+	filled map[ref]filledBy
 }
 
 // path is the file of the report being built.
@@ -325,7 +331,7 @@ func (x *Weekly) writePrompts(w *week, res *WeeklyResult) error {
 			return fmt.Errorf("export: %w", err)
 		}
 		for _, dst := range []string{filepath.Join(exch, rel), filepath.Join(exch, "archive", w.iso, rel)} {
-			if err := writeAtomic(dst, p.Render()); err != nil {
+			if err := writeAtomic(dst, p.Render(x.Config.Git.Repo)); err != nil {
 				return err
 			}
 			res.Written = append(res.Written, dst)

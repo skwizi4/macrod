@@ -2416,5 +2416,8 @@
   "missing": {
     "late": [],
     "errors": []
-  }
+  },
+  "quiet": false,
+  "previous_week": "2026-W42",
+  "financials_folded": false
 }

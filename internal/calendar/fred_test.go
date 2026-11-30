@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -31,6 +32,7 @@ type fredServer struct {
 	lookups     []string
 	dropRelease int
 	datesStatus int
+	extraDates  []map[string]any // appended to the recorded release dates
 }
 
 func (s *fredServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -65,6 +67,9 @@ func (s *fredServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if int(d.(map[string]any)["release_id"].(float64)) != s.dropRelease {
 				kept = append(kept, d)
 			}
+		}
+		for _, d := range s.extraDates {
+			kept = append(kept, d)
 		}
 		resp["release_dates"], resp["count"] = kept, len(kept)
 		json.NewEncoder(w).Encode(resp)
@@ -229,6 +234,62 @@ func TestRefreshMarksMovedReleaseRescheduled(t *testing.T) {
 	}
 	if cpi := find(e.events(t), 10); len(cpi) != 1 || cpi[0].Status != model.StatusRescheduled {
 		t.Fatalf("CPI = %+v", cpi)
+	}
+}
+
+// A release of daily series dated on a weekend gets no event (ICE BofA on
+// Saturday 2026-10-31 timed out: Friday's OAS comes on Monday); one with a
+// monthly series keeps it, and so does a daily series not fetched yet.
+func TestRefreshSkipsWeekendDailyRelease(t *testing.T) {
+	e := newEnv(t, "DGS10", "CPIAUCSL")
+	e.srv.extraDates = []map[string]any{
+		{"release_id": 18, "release_name": "H.15 Selected Interest Rates", "date": "2026-10-31"},
+		{"release_id": 10, "release_name": "Consumer Price Index", "date": "2026-11-07"},
+	}
+	saturday := func(evs []model.ReleaseEvent) []string {
+		var out []string
+		for _, ev := range evs {
+			if wd := ev.ScheduledAt.In(e.cal.Calendar.ReleaseLocation).Weekday(); wd == time.Saturday {
+				out = append(out, ev.ScheduledAt.UTC().Format(time.RFC3339))
+			}
+		}
+		return out
+	}
+	// Frequencies unknown: the weekend events stay.
+	if _, err := e.cal.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := saturday(find(e.events(t), 18)); len(got) != 1 {
+		t.Fatalf("H.15 on Saturday before any fetch = %v, want one", got)
+	}
+	// After the series are fetched: H.15 (daily) has no Saturday event, the
+	// stored one is marked rescheduled; CPI (monthly) keeps its own.
+	if err := e.store.Write(context.Background(), func(tx *sql.Tx) error {
+		for id, freq := range map[string]string{"DGS10": "d", "CPIAUCSL": "m"} {
+			if err := store.UpsertSeriesMeta(tx, store.SeriesMeta{Source: "fred", SeriesID: id, Label: id, Agent: "usa_monetary", Frequency: freq}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := e.cal.Refresh(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	evs := e.events(t)
+	h15 := find(evs, 18)
+	for _, ev := range h15 {
+		if ev.ScheduledAt.In(e.cal.Calendar.ReleaseLocation).Weekday() == time.Saturday && ev.Status != model.StatusRescheduled {
+			t.Errorf("H.15 Saturday event %s status %s, want rescheduled", ev.ScheduledAt, ev.Status)
+		}
+	}
+	if rep.Rescheduled != 1 || len(h15) != 13 {
+		t.Errorf("rescheduled %d, H.15 events %d; want 1 and 12 weekdays + the old Saturday", rep.Rescheduled, len(h15))
+	}
+	if got := saturday(find(evs, 10)); len(got) != 1 {
+		t.Errorf("CPI on Saturday = %v, want kept", got)
 	}
 }
 

@@ -106,12 +106,25 @@ func (f *FRED) Refresh(ctx context.Context) (FREDReport, error) {
 		}
 	}
 	events := make(map[int][]model.ReleaseEvent)
+	daily := make(map[int]bool) // releases whose series are all daily, by id
 	for _, rd := range dates {
 		ids, ok := series[rd.ReleaseID]
 		if !ok {
 			continue
 		}
 		names[rd.ReleaseID] = rd.ReleaseName
+		if weekend(rd.Date) {
+			d, seen := daily[rd.ReleaseID]
+			if !seen {
+				if d, err = f.allDaily(ctx, ids); err != nil {
+					return rep, fmt.Errorf("calendar fred: %w", err)
+				}
+				daily[rd.ReleaseID] = d
+			}
+			if d {
+				continue
+			}
+		}
 		events[rd.ReleaseID] = append(events[rd.ReleaseID], model.ReleaseEvent{
 			Source:      SourceFRED,
 			Name:        rd.ReleaseName,
@@ -185,6 +198,30 @@ func (f *FRED) releases(ctx context.Context, rep *FREDReport) (map[string]int, e
 		out[s.ID] = r.ID
 	}
 	return out, nil
+}
+
+// weekend reports whether the calendar date day is a Saturday or Sunday.
+func weekend(day time.Time) bool {
+	wd := day.Weekday()
+	return wd == time.Saturday || wd == time.Sunday
+}
+
+// allDaily reports whether all ids are stored as daily series. A daily
+// release dated on a weekend brings nothing that day: ICE BofA posts
+// Friday's OAS on Monday, yet FRED sometimes dates the release Saturday
+// (2026-10-31), and the event timed out. The Monday event waits for the
+// update. A series not fetched yet (no frequency) keeps the event.
+func (f *FRED) allDaily(ctx context.Context, ids []string) (bool, error) {
+	for _, id := range ids {
+		m, ok, err := f.Store.Meta(ctx, seriesSource, id)
+		if err != nil {
+			return false, err
+		}
+		if !ok || m.Frequency != "d" {
+			return false, nil
+		}
+	}
+	return len(ids) > 0, nil
 }
 
 func (f *FRED) recordError(ctx context.Context, err error) {

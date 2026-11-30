@@ -433,7 +433,10 @@
       "date": "2026-09-01",
       "freq": "m",
       "kind": "bn",
-      "flags": [],
+      "flags": [
+        "YoY max с 2025-09",
+        "YoY рост 5-й мес. подряд"
+      ],
       "quality": "official",
       "saar": false,
       "level": {
@@ -488,7 +491,9 @@
       "freq": "q",
       "kind": "pct",
       "flags": [
-        "stale"
+        "stale",
+        "max за всю историю (с 2015-01)",
+        "рост 44-й кв. подряд"
       ],
       "quality": "official",
       "saar": false,
@@ -543,7 +548,10 @@
       "date": "2026-04-01",
       "freq": "q",
       "kind": "bn",
-      "flags": [],
+      "flags": [
+        "YoY min с 2023-07",
+        "YoY снижение 5-й кв. подряд"
+      ],
       "quality": "official",
       "saar": true,
       "level": {
@@ -616,6 +624,21 @@
       "dealers_dev": {
         "value": -2.3000000000000007,
         "unit": "pp"
+      },
+      "previous": {
+        "date": "2026-09-16",
+        "btc": {
+          "value": 2.65,
+          "unit": "ratio"
+        },
+        "indirect": {
+          "value": 71,
+          "unit": "percent"
+        },
+        "tail_bp": {
+          "value": 36.7,
+          "unit": "bp"
+        }
       }
     },
     {
@@ -668,6 +691,21 @@
       "dealers_dev": {
         "value": -5.4,
         "unit": "pp"
+      },
+      "previous": {
+        "date": "2026-08-20",
+        "btc": {
+          "value": 2.5,
+          "unit": "ratio"
+        },
+        "indirect": {
+          "value": 64,
+          "unit": "percent"
+        },
+        "tail_bp": {
+          "value": null,
+          "unit": "bp"
+        }
       }
     }
   ],
@@ -1172,6 +1210,20 @@
       }
     }
   ],
+  "formulas": [
+    {
+      "label": "Net Liquidity",
+      "formula": "WALCL − WDTGAL − RRPONTSYD"
+    },
+    {
+      "label": "2s10s",
+      "formula": "DGS10 − DGS2"
+    },
+    {
+      "label": "3m10y",
+      "formula": "DGS10 − DGS3MO"
+    }
+  ],
   "treasury": {
     "documents": [],
     "next": [
@@ -1183,7 +1235,15 @@
         "title": "Refunding Statement",
         "at": "2026-11-04T08:30:00-05:00"
       }
-    ]
+    ],
+    "last": [
+      {
+        "published": "2026-08-05",
+        "title": "Quarterly Refunding Statement of Assistant Secretary",
+        "url": "https://home.treasury.gov/news/press-releases/sb0002"
+      }
+    ],
+    "next_approx": null
   },
   "missing": {
     "stale": [

@@ -47,10 +47,14 @@
         },
         "reason": {
           "type": "string"
+        },
+        "title": {
+          "type": "string"
         }
       },
       "required": [
         "reason",
+        "title",
         "count",
         "duplicates",
         "posts"

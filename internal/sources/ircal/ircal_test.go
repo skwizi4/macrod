@@ -43,12 +43,20 @@ func TestParseRecordedPages(t *testing.T) {
 		// "Q4 FY2026 Pre-Close Call" of the publications list is not a report date: the match is the whole line.
 		{"siemens-energy", cal(config.CalendarText, `^Q(?P<q>[1-4]) FY(?P<year>\d{4})$`, "Q{q} FY{year}"),
 			"2027-02-11 Q1 FY2027; 2027-05-13 Q2 FY2027; 2027-08-05 Q3 FY2027; 2027-11-11 Q4 FY2027"},
+		// Siemens Energy became Omterra (2026-11): the calendar moved to its own
+		// page, with the same "Q1 FY2027" lines.
+		{"omterra@2026-11-29", cal(config.CalendarText, `^Q(?P<q>[1-4]) FY(?P<year>\d{4})$`, "Q{q} FY{year}"),
+			"2027-02-11 Q1 FY2027; 2027-05-13 Q2 FY2027; 2027-08-05 Q3 FY2027; 2027-11-11 Q4 FY2027"},
 		{"rheinmetall", cal(config.CalendarText,
 			`Publication of quarterly results Q(?P<q>[1-3]) (?P<year>\d{4})\b`, "Q{q} {year}",
 			`Publication of the Annual Report (?P<year>\d{4})\b`, "FY {year}"),
 			"2026-03-11 FY 2025; 2026-05-07 Q1 2026; 2026-08-06 Q2 2026; 2026-11-05 Q3 2026; 2027-03-11 FY 2026; 2027-05-05 Q1 2027; 2027-08-05 Q2 2027; 2027-11-04 Q3 2027"},
 	} {
-		page, err := os.ReadFile("../../../testdata/ircal/" + tt.file + "-2026-11-14.html")
+		file, day, ok := strings.Cut(tt.file, "@")
+		if !ok {
+			day = "2026-11-14"
+		}
+		page, err := os.ReadFile("../../../testdata/ircal/" + file + "-" + day + ".html")
 		if err != nil {
 			t.Fatal(err)
 		}

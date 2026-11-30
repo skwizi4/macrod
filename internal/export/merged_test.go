@@ -3,6 +3,7 @@ package export
 import (
 	"context"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -118,11 +119,13 @@ func TestEuropeFedCompare(t *testing.T) {
 	for _, want := range []struct{ eu, usa string }{{"Fed Funds", "Fed Funds"}, {"Траектория ставки ФРС (ZQ)", "Траектория ставки (ZQ)"}, {"UST 2Y", "UST 2Y"}} {
 		var e, u string
 		for _, l := range strings.Split(sec, "\n") {
+			l = rowIDRe.ReplaceAllString(l, "| ") // B20: "| [DFF] Fed Funds" → "| Fed Funds"
 			if strings.HasPrefix(l, "| "+want.eu) {
 				e = cells(l)
 			}
 		}
 		for _, l := range strings.Split(km, "\n") {
+			l = rowIDRe.ReplaceAllString(l, "| ")
 			if c := strings.Split(strings.Trim(l, "| "), " | "); len(c) >= 7 && strings.HasPrefix(c[1], want.usa) {
 				u = strings.Join(c[2:7], " | ")
 			}
@@ -139,3 +142,6 @@ func TestEuropeFedCompare(t *testing.T) {
 		t.Errorf("%d rows", n)
 	}
 }
+
+// rowIDRe is the [ID] before the name in a table row (batch B20).
+var rowIDRe = regexp.MustCompile(`\| \[[^\]]+\] `)

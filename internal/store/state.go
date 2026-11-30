@@ -139,7 +139,7 @@ func SetFetchOK(tx *sql.Tx, source, cursor string, now time.Time) error {
 		INSERT INTO fetch_state (source, cursor, updated_at) VALUES (?, ?, ?)
 		ON CONFLICT (source) DO UPDATE SET
 			cursor = excluded.cursor, updated_at = excluded.updated_at,
-			last_error = NULL, last_error_at = NULL`,
+			last_error = NULL, last_error_at = NULL, failures = 0`,
 		source, cursor, formatTS(now))
 	if err != nil {
 		return fmt.Errorf("fetch_state ok %s: %w", source, err)
@@ -153,9 +153,10 @@ func SetFetchOK(tx *sql.Tx, source, cursor string, now time.Time) error {
 func SetFetchError(tx *sql.Tx, source string, fetchErr error, now time.Time) error {
 	ts := formatTS(now)
 	_, err := tx.Exec(`
-		INSERT INTO fetch_state (source, updated_at, last_error, last_error_at) VALUES (?, ?, ?, ?)
+		INSERT INTO fetch_state (source, updated_at, last_error, last_error_at, failures) VALUES (?, ?, ?, ?, 1)
 		ON CONFLICT (source) DO UPDATE SET
-			last_error = excluded.last_error, last_error_at = excluded.last_error_at`,
+			last_error = excluded.last_error, last_error_at = excluded.last_error_at,
+			failures = fetch_state.failures + 1`,
 		source, ts, fetchErr.Error(), ts)
 	if err != nil {
 		return fmt.Errorf("fetch_state error %s: %w", source, err)
@@ -170,6 +171,7 @@ type FetchState struct {
 	UpdatedAt   time.Time
 	LastError   string
 	LastErrorAt time.Time // zero if no error
+	Failures    int       // failed fetches in a row since the last success
 }
 
 // FetchStateOf returns the state of source; ok is false if there is none.
@@ -185,13 +187,13 @@ func (s *Store) FetchStateOf(ctx context.Context, source string) (st FetchState,
 	return st, true, nil
 }
 
-const fetchStateColumns = `source, cursor, updated_at, last_error, last_error_at`
+const fetchStateColumns = `source, cursor, updated_at, last_error, last_error_at, failures`
 
 func scanFetchState(row interface{ Scan(...any) error }) (FetchState, error) {
 	var st FetchState
 	var cursor, lastErr sql.NullString
 	var errAt sql.NullTime
-	if err := row.Scan(&st.Source, &cursor, &st.UpdatedAt, &lastErr, &errAt); err != nil {
+	if err := row.Scan(&st.Source, &cursor, &st.UpdatedAt, &lastErr, &errAt, &st.Failures); err != nil {
 		return FetchState{}, err
 	}
 	st.Cursor, st.LastError, st.LastErrorAt = cursor.String, lastErr.String, errAt.Time

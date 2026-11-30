@@ -7,7 +7,7 @@ generated_at: 2026-11-08T16:00:04+01:00
 kind: weekly
 sources_ok: [telegram]
 sources_failed: []
-stats: { posts_total: 0, junk_dropped: 0, duplicates_merged: 0, image_only_dropped: 0, calendar_dropped: 0, announce_dropped: 0, caption_dropped: 0, product_dropped: 0, eu_only: 0, global_dropped: 0, size_dropped: 0, uncategorized: 0, opinions: 0, opinions_brief: 0, news: 0 }
+stats: { posts_total: 0, junk_dropped: 0, duplicates_merged: 0, image_only_dropped: 0, calendar_dropped: 0, announce_dropped: 0, caption_dropped: 0, product_dropped: 0, non_market_dropped: 0, eu_only: 0, global_dropped: 0, size_dropped: 0, uncategorized: 0, opinions: 0, opinions_brief: 0, news: 0 }
 ---
 
 # USA News — 2026-W43

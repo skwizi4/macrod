@@ -255,7 +255,7 @@ func (v view) stale() bool { return slices.Contains(v.Flags, transform.FlagStale
 var allCodes = []string{
 	transform.Level, transform.D, transform.Diff, transform.D1W, transform.D4W, transform.MoM, transform.YoY,
 	transform.A3M, transform.A6M, transform.QoQA, transform.QoQ, transform.Avg3, transform.Avg4W, transform.Sum12M, transform.Sum12MYoY,
-	transform.Z, transform.MA50, transform.MA200,
+	transform.YTDFlow, transform.Z, transform.MA50, transform.MA200,
 }
 
 // spec is what the export knows about a series beyond the store.
@@ -368,6 +368,18 @@ func (w *week) load(ctx context.Context, r ref, sp spec) (v view, err error) {
 	}
 	in.NextRelease = next
 	v.Flags = transform.Flags(in)
+	if fb, ok := w.filled[r]; ok && v.Last.After(fb.last) {
+		v.Flags = append(v.Flags, filledFlag(fb.source))
+	}
+	if yoy, ok := extremeMeasure(v.Kind, sp.Codes); ok {
+		dec := 1 // YoY is shown with one decimal
+		if !yoy {
+			if dec, ok = v.Kind.shownDecimals(); !ok {
+				dec = -1
+			}
+		}
+		v.Flags = append(v.Flags, transform.Extremes(obs, v.Freq, yoy, dec)...)
+	}
 	if zPending {
 		// The z cell is a number: the note goes to the flags of the row.
 		v.Flags = append(v.Flags, fmt.Sprintf("z: копим историю (%d/%d)", have, transform.MinZShortHistory))
@@ -389,8 +401,52 @@ func (v view) revision(r store.Revision) (cell string, shown bool) {
 // known reads a series as it was known at the period end, so a past week
 // exports the same files later: data fetched and revisions detected after
 // the period are left out (§17.1).
+//
+// A series with fill_from (D32) is completed by that series' days after its
+// own last one, as known at the same moment: FRED DGS10 by the Treasury
+// curve, which has Friday on Friday evening.
 func (w *week) known(ctx context.Context, source, id string, since time.Time) ([]store.KnownObservation, error) {
-	return w.st.ObservationsAsOf(ctx, source, id, since, w.to)
+	k, err := w.st.ObservationsAsOf(ctx, source, id, since, w.to)
+	if err != nil {
+		return nil, err
+	}
+	f, ok := w.cfg.FillOf(source, id)
+	if !ok {
+		return k, nil
+	}
+	more, err := w.st.ObservationsAsOf(ctx, f.Source, f.ID, since, w.to)
+	if err != nil {
+		return nil, err
+	}
+	out := transform.FillAfter(k, more, func(o store.KnownObservation) time.Time { return o.Date })
+	if len(out) > len(k) {
+		var last time.Time
+		if len(k) > 0 {
+			last = k[len(k)-1].Date
+		}
+		if w.filled == nil {
+			w.filled = map[ref]filledBy{}
+		}
+		w.filled[ref{source, id}] = filledBy{last: last, source: f.Source}
+	}
+	return out, nil
+}
+
+// filledBy: a series completed after its own last date by another source.
+type filledBy struct {
+	last   time.Time
+	source string
+}
+
+// filledFlags mark a row whose last value comes from the series that
+// completes it: the Treasury curve (D32), Nasdaq's calendar (D33).
+var filledFlags = map[string]string{config.SourceUSTCurve: "Treasury", config.SourceNasdaq: "Nasdaq"}
+
+func filledFlag(source string) string {
+	if f, ok := filledFlags[source]; ok {
+		return f
+	}
+	return source
 }
 
 // observations is known without the fetch times.
@@ -556,4 +612,19 @@ func (w *week) forecastFlag(ctx context.Context, def config.SeriesDef, v view) (
 		period = fmt.Sprintf("%d-Q%d", last.Date.Year(), (int(last.Date.Month())+2)/3)
 	}
 	return "прогноз на " + period + ": " + v.Kind.level(some(last.Value*v.Factor)), true, nil
+}
+
+// extremeMeasure picks what the history markers measure (batch B20): the
+// YoY of a trending level — an amount (billions, thousands) or a series read
+// by its growth (price indexes, wages, GDP: mom, yoy, 3mA, 6mA, q/q in its
+// codes) —, the level otherwise (rates, spreads, market prices, balances,
+// claims, sentiment). A trending level would be at its all-time high every
+// week.
+func extremeMeasure(k kind, codes []string) (yoy, ok bool) {
+	switch k {
+	case kindBn, kindBnEUR, kindThous:
+		return true, true
+	}
+	growth := []string{transform.YoY, transform.MoM, transform.A3M, transform.A6M, transform.QoQ, transform.QoQA, transform.Sum12M}
+	return slices.ContainsFunc(codes, func(c string) bool { return slices.Contains(growth, c) }), true
 }

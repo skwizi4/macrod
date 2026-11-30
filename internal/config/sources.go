@@ -20,7 +20,15 @@ const (
 	SourceZEW        = "zew"
 	SourceUSTCurve   = "ust_curve"
 	SourceBoE        = "boe"
-	SourceManual     = "manual"
+	SourceBoC        = "boc" // Bank of Canada Valet: Canada yields and the policy rate (batch B7)
+	SourceMoF        = "mof" // Ministry of Finance Japan: the JGB curve (batch B7)
+	// SourceDebtDE is the Federal debt statistics of the Finance Agency
+	// (schuldenbericht_en.xlsx, batch B18).
+	SourceDebtDE = "finanzagentur_debt"
+	// SourceBdF is the Banque de France Webstat API: the French constant
+	// maturity yields TEC (batch B18; needs WEBSTAT_API_KEY).
+	SourceBdF    = "bdf"
+	SourceManual = "manual"
 )
 
 // Units a configured series may state: the stored series_meta.units, which
@@ -173,6 +181,7 @@ func (c *Config) NumericSources() []NamedSource {
 	return []NamedSource{
 		{SourceECB, &c.ECB}, {SourceBundesbank, &c.Bundesbank}, {SourceEurostat, &c.Eurostat},
 		{SourceSTOXX, &c.STOXX}, {SourceZEW, &c.ZEW}, {SourceUSTCurve, &c.USTCurve}, {SourceBoE, &c.BoE},
+		{SourceBoC, &c.BoC}, {SourceMoF, &c.MoF}, {SourceDebtDE, &c.DebtDE}, {SourceBdF, &c.BdF},
 	}
 }
 

@@ -98,10 +98,24 @@ func promptVersion(front string) (string, error) {
 	return version, nil
 }
 
+// RepoPlaceholder in a prompt is replaced by the exchange repository
+// (git.repo, "owner/name") when instructions.md is written: the prompts are
+// public, the repository is the user's.
+const RepoPlaceholder = "{{exchange_repo}}"
+
+// repoUnknown stands for the repository when git.repo is not set.
+const repoUnknown = "the exchange repository (owner/name: ask the user)"
+
 // Render is the text of instructions.md: a header naming the prompt and its
-// version, which the agent copies into its report, then the body.
-func (p Prompt) Render() string {
-	return "---\nprompt: " + p.Name + "\nprompt_version: " + strconv.Quote(p.Version) + "\n---\n\n" + p.Body
+// version, which the agent copies into its report, then the body with the
+// exchange repository repo (empty: not configured) in place of
+// RepoPlaceholder.
+func (p Prompt) Render(repo string) string {
+	if repo == "" {
+		repo = repoUnknown
+	}
+	body := strings.ReplaceAll(p.Body, RepoPlaceholder, repo)
+	return "---\nprompt: " + p.Name + "\nprompt_version: " + strconv.Quote(p.Version) + "\n---\n\n" + body
 }
 
 // CheckPrompts loads the prompt of every agent of every region: n is how many

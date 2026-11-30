@@ -3,11 +3,14 @@ package export
 import (
 	"cmp"
 	"context"
+	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"macro-collector/internal/config"
 	"macro-collector/internal/store"
@@ -62,6 +65,7 @@ const (
 	dropAnnounce
 	dropCaption
 	dropProduct
+	dropNonMarket
 	dropOtherRegion
 	dropGlobal
 	dropSize
@@ -71,23 +75,45 @@ const (
 
 var dropTitles = [dropReasons]string{
 	"Мусор (классификатор)", "Дубли и репосты", "Картинка без текста", "Анонсы календаря",
-	"Анонсы, отсчёты, «скоро выйдет»", "Подписи к картинкам", "Продуктовые новости",
-	"Только Европа (для EU News)", "«Глобально» сверх лимита", "Лимит размера файла", "Без темы (uncategorized.md)",
+	"Анонсы, отсчёты, «скоро выйдет»", "Подписи к картинкам", "Продуктовые новости", "Без рыночных терминов",
+	"Только Европа (в EU News)", "«Глобально» сверх лимита", "Лимит размера файла", "Без темы (uncategorized.md)",
 }
 
 // dropNames are the codes of the reasons in the JSON.
 var dropNames = [dropReasons]string{
-	"junk", "duplicate", "image_only", "calendar", "announce", "caption", "product", "eu_only", "global", "size", "uncategorized",
+	"junk", "duplicate", "image_only", "calendar", "announce", "caption", "product", "non_market", "eu_only", "global", "size", "uncategorized",
 }
 
-// dropTitle is the heading of a reason, by its code.
-func dropTitle(code string) string {
-	for i, n := range dropNames {
-		if n == code {
-			return dropTitles[i]
+// dropTitle is the heading of a reason in this region's file: posts of
+// another region are "only Europe" in USA News and "only the US" in EU News
+// (E4, user decision 2026-11-20). The other region is the one whose series
+// tags carry news.other_tag_prefix: «Только <its title> (в <its news
+// report>)»; a region not configured here is named by the prefix.
+func (w *week) dropTitle(r dropReason) string {
+	prefix := w.newsConfig().OtherTagPrefix
+	if r != dropOtherRegion || prefix == "" {
+		return dropTitles[r]
+	}
+	for _, o := range w.cfg.Owners(config.ReportNews) {
+		if o.Region.ID == w.region.ID || !regionHasTagPrefix(o.Region, prefix) {
+			continue
+		}
+		return "Только " + o.Region.TitleOf() + " (в " + o.Report.Title + ")"
+	}
+	return "Только посты с тегами " + prefix + "*"
+}
+
+// regionHasTagPrefix reports whether an agent of region has a series tag
+// starting with prefix.
+func regionHasTagPrefix(region *config.Region, prefix string) bool {
+	for _, a := range region.Agents {
+		for _, t := range a.SeriesTags {
+			if strings.HasPrefix(t, prefix) {
+				return true
+			}
 		}
 	}
-	return code
+	return false
 }
 
 // newsEntry is one exported post.
@@ -367,6 +393,7 @@ type NewsStats struct {
 	AnnounceDropped  int `json:"announce_dropped"`
 	CaptionDropped   int `json:"caption_dropped"`
 	ProductDropped   int `json:"product_dropped"`
+	NonMarketDropped int `json:"non_market_dropped"`
 	OtherRegion      int `json:"eu_only"` // the contract's name for posts of another region
 	GlobalDropped    int `json:"global_dropped"`
 	SizeDropped      int `json:"size_dropped"`
@@ -409,7 +436,10 @@ type NewsSurpriseRow struct {
 
 // TopicGroup is the posts of one topic.
 type TopicGroup struct {
-	Title string     `json:"title"`
+	Title string `json:"title"`
+	// Brief counts the opinions of the topic given only in "Ещё мнения
+	// (кратко)"; an empty topic says so.
+	Brief int        `json:"brief"`
 	Posts []NewsPost `json:"posts"`
 }
 
@@ -425,6 +455,7 @@ type BriefPost struct {
 // DropCount is how many posts a reason left out.
 type DropCount struct {
 	Reason string `json:"reason"`
+	Title  string `json:"title"` // the heading of the reason in this file (E4: another region depends on the file)
 	Count  int    `json:"count"`
 }
 
@@ -476,7 +507,7 @@ func (w *week) newsReport(d *newsDoc) *NewsReport {
 	m := &NewsReport{
 		Header: w.newHeader("", w.title(), sources, nil, w.from, w.to),
 		Stats: NewsStats{PostsTotal: d.total, JunkDropped: counts[dropJunk], DuplicatesMerged: counts[dropDuplicate], ImageOnlyDropped: counts[dropImageOnly],
-			CalendarDropped: counts[dropCalendar], AnnounceDropped: counts[dropAnnounce], CaptionDropped: counts[dropCaption], ProductDropped: counts[dropProduct],
+			CalendarDropped: counts[dropCalendar], AnnounceDropped: counts[dropAnnounce], CaptionDropped: counts[dropCaption], ProductDropped: counts[dropProduct], NonMarketDropped: counts[dropNonMarket],
 			OtherRegion: counts[dropOtherRegion], GlobalDropped: counts[dropGlobal], SizeDropped: counts[dropSize], Uncategorized: counts[dropUncategorized],
 			Opinions: opinions, OpinionsBrief: brief, News: news},
 		Mentions: d.mentions, ResonanceWeeks: resonanceWeeks, TopPerChannel: newsTopPerChannel, Drops: []DropCount{},
@@ -485,7 +516,7 @@ func (w *week) newsReport(d *newsDoc) *NewsReport {
 	m.Top, m.Channels = w.overview(d)
 	for r := range dropReasons {
 		if counts[r] > 0 {
-			m.Drops = append(m.Drops, DropCount{Reason: dropNames[r], Count: counts[r]})
+			m.Drops = append(m.Drops, DropCount{Reason: dropNames[r], Title: w.dropTitle(dropReason(r)), Count: counts[r]})
 		}
 	}
 	return m
@@ -576,26 +607,69 @@ func (w *week) briefPosts(entries []*newsEntry) []BriefPost {
 // loudest first, news by time. Empty topics are left out.
 func (w *week) topicGroups(entries []*newsEntry, opinions bool) []TopicGroup {
 	out := []TopicGroup{}
+	// Every topic in its fixed order, an empty one too (audit C8): the agent
+	// sees "no posts" instead of a missing heading.
 	for topic, title := range newsTopics {
 		var list []*newsEntry
+		brief := 0
 		for _, e := range entries {
-			if e.topic == topic && e.opinion == opinions && !e.dropped && !e.brief {
-				list = append(list, e)
+			if e.topic != topic || e.opinion != opinions || e.dropped {
+				continue
 			}
-		}
-		if len(list) == 0 {
-			continue
+			if e.brief {
+				brief++
+				continue
+			}
+			list = append(list, e)
 		}
 		if opinions {
 			slices.SortStableFunc(list, byResonance)
 		}
-		g := TopicGroup{Title: title, Posts: []NewsPost{}}
+		g := TopicGroup{Title: title, Brief: brief, Posts: []NewsPost{}}
 		for _, e := range list {
 			g.Posts = append(g.Posts, w.newsPost(e.post, e.text, e.also, e.res))
 		}
 		out = append(out, g)
 	}
 	return out
+}
+
+// emptyTopics is "Без постов за неделю: ФРС и ставки, Глобально." for the
+// topics with no post (audit C8: the list of topics is fixed, an empty one
+// is named, not dropped), "Нет постов за неделю." when none has one.
+// briefChannels counts the opinions over each channel's limit, most first:
+// "@a — 13, @b — 2".
+func briefChannels(posts []BriefPost) string {
+	counts := map[string]int{}
+	var order []string
+	for _, p := range posts {
+		if counts[p.Author] == 0 {
+			order = append(order, p.Author)
+		}
+		counts[p.Author]++
+	}
+	slices.SortStableFunc(order, func(a, b string) int { return cmp.Compare(counts[b], counts[a]) })
+	parts := make([]string, len(order))
+	for i, a := range order {
+		parts[i] = fmt.Sprintf("%s — %d", a, counts[a])
+	}
+	return strings.Join(parts, ", ")
+}
+
+func emptyTopics(groups []TopicGroup) string {
+	var names []string
+	for _, g := range groups {
+		if len(g.Posts) == 0 && g.Brief == 0 {
+			names = append(names, g.Title)
+		}
+	}
+	switch {
+	case len(names) == 0:
+		return ""
+	case len(names) == len(groups):
+		return "Нет постов за неделю."
+	}
+	return "Без постов за неделю: " + strings.Join(names, ", ") + "."
 }
 
 // postViews is " — просмотры: 5.6K (×1.3)", empty without views.
@@ -653,13 +727,53 @@ func compactViews(v int64) string {
 	return strconv.FormatInt(v, 10)
 }
 
-// postText is a Telegram post in full, or an article's title and first
-// articleChars characters.
+// postText is a Telegram post in full, or an article's title and its
+// first whole paragraphs (paragraphsUpTo).
 func postText(p store.WeekPost) string {
 	if p.Title == "" {
 		return strings.TrimSpace(p.Body)
 	}
-	return "**" + p.Title + "**\n\n" + excerpt(p.Body, articleChars)
+	return "**" + p.Title + "**\n\n" + paragraphsUpTo(p.Body, articleChars)
+}
+
+// paragraphEndRe is the end of a whole paragraph; a short one without it is a
+// chart title or a heading ("Three-month job finding rate").
+var paragraphEndRe = regexp.MustCompile(`[.!?…:;»"”)\]]$`)
+
+const captionRunes = 120
+
+// paragraphsUpTo is the first paragraphs of an article up to max
+// characters, whole (C8: never cut inside one; the first always goes in),
+// without trailing chart titles or headings; the rest is counted with a
+// pointer to the link, not cut with "[…]".
+func paragraphsUpTo(body string, max int) string {
+	var paras []string
+	for _, p := range strings.Split(strings.TrimSpace(body), "\n\n") {
+		if p = strings.TrimSpace(p); p != "" {
+			paras = append(paras, p)
+		}
+	}
+	n, size := 0, 0
+	for n < len(paras) {
+		r := utf8.RuneCountInString(paras[n])
+		if n > 0 && size+r > max {
+			break
+		}
+		size += r + 2
+		n++
+	}
+	for n > 1 && n < len(paras) && isCaption(paras[n-1]) {
+		n--
+	}
+	out := strings.Join(paras[:n], "\n\n")
+	if rest := len(paras) - n; rest > 0 {
+		out += fmt.Sprintf("\n\n_Дальше — ещё %d абз., полный текст по ссылке._", rest)
+	}
+	return out
+}
+
+func isCaption(p string) bool {
+	return utf8.RuneCountInString(p) < captionRunes && !paragraphEndRe.MatchString(p)
 }
 
 // FilteredDuplicate is a repost and its canonical post.
@@ -672,6 +786,7 @@ type FilteredDuplicate struct {
 // FilteredGroup is the posts left out for one reason.
 type FilteredGroup struct {
 	Reason     string              `json:"reason"`
+	Title      string              `json:"title"`
 	Count      int                 `json:"count"`
 	Duplicates []FilteredDuplicate `json:"duplicates"`
 	Posts      []NewsPost          `json:"posts"`
@@ -700,7 +815,7 @@ func (w *week) filteredReport(d *newsDoc) *NewsFilteredReport {
 		if len(list) == 0 {
 			continue
 		}
-		g := FilteredGroup{Reason: dropNames[r], Count: len(list), Duplicates: []FilteredDuplicate{}, Posts: []NewsPost{}}
+		g := FilteredGroup{Reason: dropNames[r], Title: w.dropTitle(dropReason(r)), Count: len(list), Duplicates: []FilteredDuplicate{}, Posts: []NewsPost{}}
 		for _, f := range list {
 			if dropReason(r) == dropDuplicate {
 				g.Duplicates = append(g.Duplicates, FilteredDuplicate{Published: f.post.PublishedAt.In(w.loc), URL: f.post.URL, Main: f.dupOf})
@@ -709,6 +824,16 @@ func (w *week) filteredReport(d *newsDoc) *NewsFilteredReport {
 			}
 		}
 		m.Groups = append(m.Groups, g)
+	}
+	// Opinions over the channel's limit: in the agent's file only counted.
+	brief := FilteredGroup{Reason: "brief", Title: "Мнения сверх лимита канала (в файле агента — только счётчик)", Duplicates: []FilteredDuplicate{}, Posts: []NewsPost{}}
+	for _, e := range d.entries {
+		if e.brief && !e.dropped {
+			brief.Posts = append(brief.Posts, w.newsPost(e.post, e.text, e.also, transform.Value{}))
+		}
+	}
+	if brief.Count = len(brief.Posts); brief.Count > 0 {
+		m.Groups = append(m.Groups, brief)
 	}
 	return m
 }

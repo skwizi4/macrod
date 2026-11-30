@@ -69,6 +69,12 @@ func TestEuropeBondsGolden(t *testing.T) {
 			{"bundesbank", "BUND_2Y", "d", config.UnitsRate, weekdays("2026-11-06", 40, 2.99)},
 			{"ecb", "IRS_DE_10Y", "m", config.UnitsRate, []model.Observation{{Date: day("2026-09-01"), Value: 3.473}, {Date: day("2026-10-01"), Value: 3.42}}},
 			{"eurostat", "DE_DEBT_GDP", "q", "Percent of GDP", []model.Observation{{Date: day("2026-01-01"), Value: 63.4}, {Date: day("2026-04-01"), Value: 63.1}}},
+			// Batch B18: the debt statistics of 2025-09 … 2026-10 (bn € of the
+			// recorded workbook, stored in millions).
+			{config.SourceDebtDE, "DE_BORROW_YTD", "m", config.UnitsMillionsEUR, monthsOf("2025-09-01", 1000, 326.1, 371.8, 403.2, 428.8, 43.0, 92.4, 127.1, 170.1, 213.7, 255.1, 298.5, 347.3, 387.9, 436.8)},
+			{config.SourceDebtDE, "DE_REDEEM_YTD", "m", config.UnitsMillionsEUR, monthsOf("2025-09-01", 1000, -249.4, -290.9, -301.2, -326.0, -25.9, -71.1, -99.1, -153.4, -164.4, -194.4, -207.7, -252.9, -283.2, -319.2)},
+			{config.SourceDebtDE, "DE_FED_DEBT", "m", config.UnitsMillionsEUR, monthsOf("2026-08-01", 1000, 1888.3, 1898.5, 1911.4)},
+			{config.SourceDebtDE, "DE_DEBT_UP1Y", "m", config.UnitsMillionsEUR, monthsOf("2026-08-01", 1000, 284.8, 285.1, 300.2)},
 		} {
 			if err := store.UpsertSeriesMeta(tx, store.SeriesMeta{Source: s.source, SeriesID: s.id, Frequency: s.freq, Units: s.units}); err != nil {
 				return err
@@ -79,6 +85,9 @@ func TestEuropeBondsGolden(t *testing.T) {
 		}
 		return nil
 	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := collect.StoreAuctionPlan(ctx, st, cfg, plan, fetched); err != nil {
 		t.Fatal(err)
 	}
 	comp := &derived.Computer{Store: st, Config: cfg, Defs: cfg.Derived, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return fetched }}
@@ -102,10 +111,15 @@ func TestEuropeBondsGolden(t *testing.T) {
 	for _, want := range []string{
 		"| 2026-11-03 | Bobl 5 Y | DE000BU25075 | доразм. | 2.90% | 5.0 млрд € | 5.3 млрд € | 3.8 млрд € | 1.2 млрд € | 3.140% |",
 		"2026-11-11 11:30 Bund 30 years (DE000BU2D012)",
-		"| 2s10s Bund | 2026-11-06 | 29 б.п. |",
+		"| [BUND_2S10S] 2s10s Bund | 2026-11-06 | 29 б.п. |",
 		// bids short of the plan are flagged (EA9), others are not
 		"| 3.0 млрд € | 2.1 млрд € · недоподписан |",
 		"| 1.0 млрд € | 1.8 млрд € | 0.800 млрд € |",
+		// Section 2.6 (B18): the Q4 plan against the auctions held to 11-08.
+		"**План аукционов Q4 2026** (Issuance outlook) — рынок капитала (Schatz, Bobl, Bund): 59.0 млрд €",
+		"| [DE_BORROW_YTD] Валовые заимствования с начала года | 2026-10 | 437 млрд € | +48.9 млрд € | 17.5% |",
+		"| [DE_NET_BORROW_YTD] Чистые заимствования с начала года | 2026-10 | 118 млрд € | +12.9 млрд € |",
+		"| [DE_FED_DEBT] Долг федерации (бюджет и спецфонды) | 2026-10 | 1 911 млрд € | +12.9 млрд € |", "проведено по 2026-11-08 — 35.0 млрд €, осталось — 24.0 млрд €",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("fiscal_bonds has no %q", want)
@@ -121,4 +135,14 @@ func TestEuropeBondsGolden(t *testing.T) {
 	if err != nil || !bytes.Equal(want, []byte(md)) {
 		t.Errorf("current_week.md differs from %s (%v; -update):\n%s", golden, err, md)
 	}
+}
+
+// monthsOf are monthly observations from start, each value times scale.
+func monthsOf(start string, scale float64, values ...float64) []model.Observation {
+	d := day(start)
+	out := make([]model.Observation, len(values))
+	for i, v := range values {
+		out[i] = model.Observation{Date: d.AddDate(0, i, 0), Value: v * scale}
+	}
+	return out
 }

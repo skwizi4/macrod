@@ -169,6 +169,7 @@
       "previous": null
     }
   ],
+  "forecasts": true,
   "daily": [
     {
       "name": "Secured Overnight Financing Rate Data",

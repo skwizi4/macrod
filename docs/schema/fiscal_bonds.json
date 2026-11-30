@@ -134,6 +134,15 @@
             "null"
           ]
         },
+        "formulas": {
+          "items": {
+            "$ref": "#/$defs/FormulaNote"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "header": {
           "$ref": "#/$defs/Header"
         },
@@ -175,6 +184,16 @@
             "array",
             "null"
           ]
+        },
+        "supply": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/BundSupply"
+            }
+          ]
         }
       },
       "required": [
@@ -184,10 +203,235 @@
         "spreads",
         "monthly",
         "debt",
+        "formulas",
         "auction_window",
         "auctions",
         "next",
         "missing"
+      ],
+      "type": "object"
+    },
+    "BundDebtRow": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "diff": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "freq": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "index",
+            "rate",
+            "pct",
+            "bn",
+            "thous",
+            "count",
+            "usd",
+            "ratio",
+            "bp",
+            "px",
+            "usd0",
+            "bn_eur",
+            "eur",
+            "fx",
+            "fx2",
+            "index3"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "quality": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "yoy": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "label",
+        "date",
+        "freq",
+        "kind",
+        "flags",
+        "quality",
+        "level",
+        "diff",
+        "yoy"
+      ],
+      "type": "object"
+    },
+    "BundFlowRow": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "freq": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "index",
+            "rate",
+            "pct",
+            "bn",
+            "thous",
+            "count",
+            "usd",
+            "ratio",
+            "bp",
+            "px",
+            "usd0",
+            "bn_eur",
+            "eur",
+            "fx",
+            "fx2",
+            "index3"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "month": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "quality": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "yoy": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "ytd": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "label",
+        "date",
+        "freq",
+        "kind",
+        "flags",
+        "quality",
+        "ytd",
+        "month",
+        "yoy"
+      ],
+      "type": "object"
+    },
+    "BundSupply": {
+      "additionalProperties": false,
+      "properties": {
+        "debt": {
+          "items": {
+            "$ref": "#/$defs/BundDebtRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "flows": {
+          "items": {
+            "$ref": "#/$defs/BundFlowRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "held": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "held_bubill": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "held_through": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "left": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "left_bubill": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "plan": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "plan_bubill": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "quarter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "quarter",
+        "plan",
+        "held",
+        "left",
+        "plan_bubill",
+        "held_bubill",
+        "left_bubill",
+        "held_through",
+        "flows",
+        "debt"
       ],
       "type": "object"
     },
@@ -284,11 +528,27 @@
         "current": {
           "$ref": "#/$defs/Quantity"
         },
+        "forecast": {
+          "type": "string"
+        },
+        "forecast_post": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/PostRef"
+            }
+          ]
+        },
         "previous": {
           "$ref": "#/$defs/Quantity"
         },
         "previous_first": {
           "$ref": "#/$defs/Quantity"
+        },
+        "surprise": {
+          "type": "string"
         }
       },
       "required": [
@@ -296,6 +556,22 @@
         "current",
         "previous",
         "previous_first"
+      ],
+      "type": "object"
+    },
+    "FormulaNote": {
+      "additionalProperties": false,
+      "properties": {
+        "formula": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "formula"
       ],
       "type": "object"
     },
@@ -459,6 +735,27 @@
         "from",
         "to",
         "tz"
+      ],
+      "type": "object"
+    },
+    "PostRef": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "type": "string"
+        },
+        "published_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "url",
+        "published_at"
       ],
       "type": "object"
     },

@@ -125,3 +125,20 @@ func TestFileReadable(t *testing.T) {
 		t.Errorf("%q, %v", d, err)
 	}
 }
+
+func TestMarketHolidays(t *testing.T) {
+	d := func(s string) time.Time { x, _ := time.Parse(time.DateOnly, s); return x }
+	now := func() time.Time { return d("2026-11-23") }
+	last := map[string]time.Time{"NYSE": d("2027-12-24"), "Xetra": d("2026-12-31")}
+	r := Run(context.Background(), []Check{MarketHolidays(last, now)}, time.Second)[0]
+	if !r.OK() || !strings.Contains(r.Detail, "⚠ add the next year for Xetra") || strings.Contains(r.Detail, "for NYSE") {
+		t.Errorf("ending soon: %+v", r)
+	}
+	last["Xetra"] = d("2026-11-01")
+	if r := Run(context.Background(), []Check{MarketHolidays(last, now)}, time.Second)[0]; r.OK() {
+		t.Error("an ended list passes")
+	}
+	if r := Run(context.Background(), []Check{MarketHolidays(nil, now)}, time.Second)[0]; !r.OK() || r.Detail != "not configured" {
+		t.Errorf("none: %+v", r)
+	}
+}

@@ -6,7 +6,7 @@
 {{end}}
 
 {{- define "news" -}}
-{{template "front" .Header}}stats: { posts_total: {{.Stats.PostsTotal}}, junk_dropped: {{.Stats.JunkDropped}}, duplicates_merged: {{.Stats.DuplicatesMerged}}, image_only_dropped: {{.Stats.ImageOnlyDropped}}, calendar_dropped: {{.Stats.CalendarDropped}}, announce_dropped: {{.Stats.AnnounceDropped}}, caption_dropped: {{.Stats.CaptionDropped}}, product_dropped: {{.Stats.ProductDropped}}, eu_only: {{.Stats.OtherRegion}}, global_dropped: {{.Stats.GlobalDropped}}, size_dropped: {{.Stats.SizeDropped}}, uncategorized: {{.Stats.Uncategorized}}, opinions: {{.Stats.Opinions}}, opinions_brief: {{.Stats.OpinionsBrief}}, news: {{.Stats.News}} }
+{{template "front" .Header}}stats: { posts_total: {{.Stats.PostsTotal}}, junk_dropped: {{.Stats.JunkDropped}}, duplicates_merged: {{.Stats.DuplicatesMerged}}, image_only_dropped: {{.Stats.ImageOnlyDropped}}, calendar_dropped: {{.Stats.CalendarDropped}}, announce_dropped: {{.Stats.AnnounceDropped}}, caption_dropped: {{.Stats.CaptionDropped}}, product_dropped: {{.Stats.ProductDropped}}, non_market_dropped: {{.Stats.NonMarketDropped}}, eu_only: {{.Stats.OtherRegion}}, global_dropped: {{.Stats.GlobalDropped}}, size_dropped: {{.Stats.SizeDropped}}, uncategorized: {{.Stats.Uncategorized}}, opinions: {{.Stats.Opinions}}, opinions_brief: {{.Stats.OpinionsBrief}}, news: {{.Stats.News}} }
 {{template "front_end" .Header -}}
 ## 0. Обзор
 
@@ -45,28 +45,26 @@
 
 {{end}}## 2. Мнения и аналитика
 
-{{template "topic_groups" .Opinions}}{{if .Brief}}### Ещё мнения (кратко)
+{{template "topic_groups" .Opinions}}{{if .Brief}}Целиком выше — мнения канала с наибольшим резонансом (лимит на канал в config.yaml). Сверх лимита, в файл не вошли: {{briefChannels .Brief}}; список — `archive/{{.Header.ISOWeek}}/news_filtered.md` (агентам не передаётся).
 
-Целиком выше — мнения канала с наибольшим резонансом (лимит на канал в config.yaml); остальные — первой фразой и ссылкой.
-
-{{range .Brief}}- {{date .Date}} — {{.Author}} — {{.Topic}} — {{.FirstPhrase}} — {{.URL}}
-{{end}}
 {{end}}## 3. Новости
 
 {{template "topic_groups" .News}}## 4. Отфильтровано
 
 {{if .Drops}}| Причина | Постов |
 |---|---|
-{{range .Drops}}| {{dropTitle .Reason}} | {{.Count}} |
+{{range .Drops}}| {{.Title}} | {{.Count}} |
 {{end}}
 Полный список — `archive/{{.Header.ISOWeek}}/news_filtered.md` (агентам не передаётся).
 {{else}}Ничего не отфильтровано.
 {{end}}{{end}}
 
 {{- define "topic_groups" -}}
-{{range .}}### {{.Title}}
+{{range .}}{{if or .Posts .Brief}}### {{.Title}}
 
-{{range .Posts}}{{template "post" .}}{{end}}{{else}}Нет постов за неделю.
+{{range .Posts}}{{template "post" .}}{{else}}Целиком — нет; ещё {{.Brief}} сверх лимита канала (в архиве).
+
+{{end}}{{end}}{{end}}{{with emptyTopics .}}{{.}}
 
 {{end}}{{end}}
 
@@ -88,7 +86,7 @@
 
 Период: {{period .Header.Period}}. В файлы агентов не попадает (ТЗ §12.4).
 
-{{range .Groups}}## {{dropTitle .Reason}} — {{.Count}}
+{{range .Groups}}## {{.Title}} — {{.Count}}
 
 {{if .Duplicates}}{{range .Duplicates}}- {{minute .Published}} — {{.URL}} → {{if .Main}}{{.Main}}{{else}}пост прошлой недели{{end}}
 {{end}}

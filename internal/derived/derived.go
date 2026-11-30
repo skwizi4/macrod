@@ -10,6 +10,7 @@ import (
 	"macro-collector/internal/config"
 	"macro-collector/internal/model"
 	"macro-collector/internal/store"
+	"macro-collector/internal/transform"
 	"macro-collector/internal/units"
 )
 
@@ -80,10 +81,16 @@ var Formulas = map[string]formula{
 	"UST_3M10Y":       spread("UST_3M10Y"),
 	"BTP_BUND":        spread("BTP_BUND"),
 	"OAT_BUND":        spread("OAT_BUND"),
+	"OAT_BUND_TEC":    spread("OAT_BUND_TEC"),
 	"UST_BUND":        spread("UST_BUND"),
 	"BUND_2S10S":      spread("BUND_2S10S"),
 	"ECB_ALL_AAA_10Y": spread("ECB_ALL_AAA_10Y"),
 	"ESTR_DFR":        spread("ESTR_DFR"),
+	"UST_CA_2Y":       spread("UST_CA_2Y"),
+	"UST_JGB_2Y":      spread("UST_JGB_2Y"),
+	"UST_GILT_2Y":     spread("UST_GILT_2Y"),
+	"ECB_FWD_3M_DFR":  spread("ECB_FWD_3M_DFR"),
+	"ECB_FWD_1Y_DFR":  spread("ECB_FWD_1Y_DFR"),
 	// Net exports of goods and services, current prices (Eurostat has no
 	// B11 line in namq_10_gdp; P6 − P7 is the same balance).
 	"NETEXP_EA": {
@@ -94,6 +101,11 @@ var Formulas = map[string]formula{
 	// Excess liquidity, approximately: banks' current accounts with the
 	// Eurosystem plus the deposit facility (minimum reserves, about 1% of
 	// it, are not subtracted: the weekly statement does not show them).
+	"DE_NET_BORROW_YTD": {
+		DerivedFormula: config.DerivedFormulas["DE_NET_BORROW_YTD"],
+		Frequency:      "m", Units: UnitsMillionsEUR,
+		Compute: func(in inputs) []model.Observation { return Combine(in["DE_BORROW_YTD"], in["DE_REDEEM_YTD"], 1) },
+	},
 	"EXCESS_LIQ": {
 		DerivedFormula: config.DerivedFormulas["EXCESS_LIQ"],
 		Frequency:      "w", Units: UnitsMillionsEUR,
@@ -254,7 +266,12 @@ func Uses(cfg *config.Config, source string) bool {
 			names = append(names, standIn)
 		}
 		for _, name := range names {
-			if def, ok := cfg.ResolveSeries(name); ok && def.Source == source {
+			def, ok := cfg.ResolveSeries(name)
+			if ok && def.Source == source {
+				return true
+			}
+			// an input completed by a series of source (D32)
+			if f, ok := cfg.FillOf(def.Source, def.ID); ok && f.Source == source {
 				return true
 			}
 		}
@@ -274,8 +291,21 @@ func (c *Computer) input(ctx context.Context, name string, dollars bool) ([]mode
 		source, id = def.Source, def.ID
 	}
 	obs, err := c.Store.Observations(ctx, source, id, time.Time{})
-	if err != nil || len(obs) == 0 || !dollars {
-		return obs, err
+	if err != nil {
+		return nil, err
+	}
+	if c.Config != nil {
+		// D32: UST_2S10S on Friday from the Treasury curve before FRED.
+		if f, ok := c.Config.FillOf(source, id); ok {
+			more, err := c.Store.Observations(ctx, f.Source, f.ID, time.Time{})
+			if err != nil {
+				return nil, err
+			}
+			obs = transform.FillAfter(obs, more, func(o model.Observation) time.Time { return o.Date })
+		}
+	}
+	if len(obs) == 0 || !dollars {
+		return obs, nil
 	}
 	u, _, err := c.Store.SeriesUnits(ctx, source, id)
 	if err != nil {

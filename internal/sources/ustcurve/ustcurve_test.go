@@ -16,7 +16,7 @@ import (
 
 func fixture(t *testing.T, month string) []byte {
 	t.Helper()
-	body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", Source, Fixture{month}.File()))
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", Source, fixtureFile(month)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,4 +175,44 @@ func TestPastYearsCached(t *testing.T) {
 	if byYear["2025"] != 1 || byYear["2026"] != 2 {
 		t.Errorf("requests by year = %v, want 2025 once and 2026 twice", byYear)
 	}
+}
+
+// B2: the real par yield curve is its own feed, picked by the TC_ prefix;
+// its history starts in 2003.
+func TestFetchRealCurve(t *testing.T) {
+	body := fixture(t, "real-2026-11")
+	days, err := Parse(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := days[len(days)-1]
+	if last.Date.Format(time.DateOnly) != "2026-11-20" || last.Rates["TC_10YEAR"] != 2.77 || last.Rates["TC_5YEAR"] != 2.53 {
+		t.Fatalf("last day = %+v", last)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("data") != "daily_treasury_real_yield_curve" || q.Get("field_tdr_date_value_month") != "202611" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	c := New(srv.URL, httpx.New(httpx.WithRetries(0, 0)), nil)
+	c.now = func() time.Time { return time.Date(2026, 11, 23, 7, 0, 0, 0, time.UTC) }
+	obs, err := c.FetchSeries(context.Background(), "TC_10YEAR", time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC))
+	if err != nil || len(obs) != 2 || obs[1].Value != 2.77 {
+		t.Fatalf("real 10Y = %v, %v", obs, err)
+	}
+	if got := c.urls(realCurve, time.Time{}, c.now()); len(got) != 2026-2003+1 || !strings.HasSuffix(got[0], "field_tdr_date_value=2003") {
+		t.Errorf("real history: %d requests, first %v", len(got), got[:1])
+	}
+}
+
+// fixtureFile: "2026-11" or "real-2026-11".
+func fixtureFile(name string) string {
+	if m, ok := strings.CutPrefix(name, "real-"); ok {
+		return Fixture{Month: m, Real: true}.File()
+	}
+	return Fixture{Month: name}.File()
 }

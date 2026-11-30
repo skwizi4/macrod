@@ -48,7 +48,7 @@ func pick(t *testing.T, add func(p *SignalPicker)) []Signal {
 // second demand sentence wins the sixth place; memory stays in the capacity
 // sentence.
 func TestSignalsMicrosoftCall(t *testing.T) {
-	text, err := irtranscript.Text(read(t, filepath.Join("..", "ir", "msft_fy-2027_q1.html")))
+	text, err := irtranscript.Text(read(t, filepath.Join("..", "ir", "msft_fy2027_q1.html")))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -35,7 +35,7 @@ type SentimentRow struct {
 	Z      Quantity `json:"z"`
 }
 
-// LaborRow is a row of "2.3 Рынок труда": Change is d, diff or qoqa,
+// LaborRow is a row of "2.3 Рынок труда": Change is d, diff, qoqa or qoq,
 // Average is a3m, avg3 or avg4w by series, null without one.
 type LaborRow struct {
 	Metric
@@ -132,6 +132,7 @@ type FedTexts struct {
 type MonetaryReport struct {
 	Header       Header         `json:"header"`
 	Released     []ReleaseRow   `json:"released"`
+	Surveys      []SurveyRow    `json:"surveys"` // releases without a series of ours, actual from Nasdaq (batch B0)
 	Growth       []GrowthRow    `json:"growth"`
 	Sentiment    []SentimentRow `json:"sentiment"`
 	Labor        []LaborRow     `json:"labor"`
@@ -145,8 +146,12 @@ type MonetaryReport struct {
 	// as key_metrics_usa writes them; empty without the table fed_compare.
 	FedCompare []KeyMetricRow `json:"fed_compare"`
 	FedPath    FedPathReport  `json:"fed_path"`
+	// ECBPath is the ECB rate path from the €STR futures (batch B7); no
+	// rows for a region without them.
+	ECBPath  ECBPathReport `json:"ecb_path"`
 	Energy   []EnergyRow   `json:"energy"`
 	Derived  []DerivedRow  `json:"derived"`
+	Formulas []FormulaNote `json:"formulas"`
 	FedTexts FedTexts      `json:"fed_texts"`
 	// ECBTexts is the section of the ECB texts, nil when the agent does not
 	// read them.
@@ -192,6 +197,8 @@ func laborRow(v view) LaborRow {
 		r.Change = &Tagged{Code: transform.Diff, Value: qty(v.get(transform.Diff), v.Kind.changeUnit())}
 	case v.has(transform.QoQA):
 		r.Change = &Tagged{Code: transform.QoQA, Value: pctQty(v, transform.QoQA)}
+	case v.has(transform.QoQ): // ECI as BLS writes it (B8)
+		r.Change = &Tagged{Code: transform.QoQ, Value: pctQty(v, transform.QoQ)}
 	}
 	switch {
 	case v.has(transform.A3M):
@@ -291,6 +298,10 @@ func (w *week) monetary(ctx context.Context) (string, error) {
 			return "", err
 		}
 	}
+	ecbPath, err := w.ecbPath(ctx)
+	if err != nil {
+		return "", err
+	}
 	compare := []KeyMetricRow{}
 	for i, id := range w.table(config.TableFedCompare) {
 		r, _, err := w.keyRow(ctx, i+1, "", id, "")
@@ -310,9 +321,22 @@ func (w *week) monetary(ctx context.Context) (string, error) {
 	}
 	sources := w.sourcesWithTexts(srcs...)
 
-	m := MonetaryReport{Header: w.newHeader("", w.title(), sources, staleIDs(all, energy), w.from, w.to), FedPath: fedPathReport(path), Credit: []GrowthRow{}, FedCompare: compare}
+	m := MonetaryReport{Header: w.newHeader("", w.title(), sources, staleIDs(all, energy), w.from, w.to), FedPath: fedPathReport(path), ECBPath: ecbPath, Credit: []GrowthRow{}, FedCompare: compare,
+		Formulas: w.formulaNotes(growth, sentiment, labor, inflation, expect, fed, credit)}
 	if m.Released, err = w.releasedRows(ctx, all); err != nil {
 		return "", err
+	}
+	cons, err := w.consensusAround(ctx, w.from, w.to)
+	if err != nil {
+		return "", err
+	}
+	cons.releaseForecasts(m.Released)
+	if err := w.postExpectations(ctx, m.Released); err != nil {
+		return "", err
+	}
+	m.Surveys = cons.surveyRows(w.region.ID, w.from, w.to, w.et)
+	if m.Surveys == nil {
+		m.Surveys = []SurveyRow{}
 	}
 	for _, v := range growth {
 		m.Growth = append(m.Growth, GrowthRow{Metric: metricOf(v), Level: levelQty(v), Growth: growthOf(v), YoY: pctQty(v, transform.YoY), A3M: pctQty(v, transform.A3M), Z: zQty(v)})
@@ -392,6 +416,8 @@ func laborChange(k kind, c *Tagged) string {
 		return k.change(c.Value.val(), true)
 	case transform.QoQA:
 		return "QoQa " + pct1(c.Value.val())
+	case transform.QoQ:
+		return "кв/кв " + pct1(c.Value.val())
 	}
 	return dash
 }
@@ -488,6 +514,8 @@ func (w *week) quote(ctx context.Context, symbol string) (view, error) {
 	if err != nil {
 		return v, err
 	}
+	// USD/JPY at 155 in two decimals, like the ECB yen cross (EC2).
+	v.Kind = v.Kind.byMagnitude(v.V[transform.Level])
 	failed := w.states["yahoo:"+symbol].LastError != ""
 	if !failed && !v.Last.IsZero() && !v.stale() {
 		// The rows of one table are read on one day: a missing close of
@@ -536,10 +564,8 @@ func yahooKind(symbol, unitsText string) (k kind, relative bool) {
 
 func quoteKind(symbol string) kind {
 	switch symbol {
-	case "GC=F", "HG=F", "CL=F", "NG=F", "BZ=F", "TTF=F":
+	case "GC=F", "SI=F", "HG=F", "CL=F", "NG=F", "BZ=F", "TTF=F":
 		return kindUSD
-	case "BTC-USD":
-		return kindUSD0
 	}
 	return kindPx
 }

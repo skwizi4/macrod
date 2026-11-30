@@ -105,7 +105,7 @@ treasury:   # датасетов нет; адреса обязательны д�
   release_calendar_url: "https://api.fiscaldata.treasury.gov/services/calendar/release"
   treasurydirect_url: "https://www.treasurydirect.gov/TA_WS/securities"
   datasets: []
-  quarterly_refunding_url: "https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding"
+  quarterly_refunding_url: "https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents"
 
 fed_texts:
   # FOMC statements, minutes, SEP, речи и testimony членов Board, Beige Book.

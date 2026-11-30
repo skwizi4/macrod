@@ -53,9 +53,9 @@ regions:
               sentiment: [EC_ESI_EA, EC_CONS_EA, EC_SERV_EA, EC_ICI_DE, EC_ESI_DE, ZEW_SENTIMENT, ZEW_SITUATION, IFO_CLIMATE, IFO_EXPECTATIONS]
               labor: [UNEMP_EA, UNEMP_DE, UNEMP_FR, UNEMP_IT, UNEMP_ES, EMPL_EA, JOBVAC_EA, NEG_WAGES, WAGE_TRACKER, LCI_EA, ULC_EA, PROD_EA]
               inflation: [HICP, HICP_CORE, HICP_SA, HICP_CORE_SA, HICP_SERV, HICP_NEIG, HICP_ENERGY, HICP_FOOD,
-                          HICP_DE, HICP_FR, HICP_IT, HICP_ES, PPI_EA, PPI_EA_CORE]
+                          HICP_DE, DE_CPI, HICP_FR, HICP_IT, HICP_ES, PPI_EA, PPI_EA_CORE]
               expectations: [CES_1Y, CES_3Y, SPF_NEXT_YEAR, SPF_LT, EC_PRICE_EXP]
-              fed: [ECB_DFR, ESTR, ESTR_DFR, ECB_ASSETS, EXCESS_LIQ, ILM_GOV_DEP]
+              fed: [ECB_DFR, ESTR, ESTR_DFR, ECB_AAA_FWD_3M, ECB_AAA_FWD_6M, ECB_AAA_FWD_1Y, ECB_FWD_3M_DFR, ECB_FWD_1Y_DFR, ECB_ASSETS, EXCESS_LIQ, ILM_GOV_DEP]
               credit: [M3_YOY, LOANS_NFC_YOY, LOANS_HH_YOY, MIR_NFC, MIR_HOUSE, BLS_NFC_STD, BLS_NFC_DEM, BLS_HH_STD, BLS_HH_DEM]
               energy: ["TTF=F", "BZ=F", "EURUSD=X", "CNY=X"]
               # ФРС для сравнения (EA4) — только если в том же конфиге есть регион usa (ряды DFF, DGS2, ZQ):
@@ -73,10 +73,13 @@ regions:
             title: "EU Fiscal & Bonds"
             tables:
               curve: [BUND_2Y, BUND_5Y, BUND_10Y, BUND_30Y, BUND_2S10S, ECB_YC_AAA_10Y, ECB_YC_ALL_10Y]
-              spreads: [BTP_BUND, OAT_BUND, UST_BUND, ECB_ALL_AAA_10Y, "MIT10.AS", "MFR10.AS", "MDE10.AS"]
+              spreads: [BTP_BUND, OAT_BUND, OAT_BUND_TEC, UST_BUND, ECB_ALL_AAA_10Y, "MIT10.AS", "MFR10.AS", FR_TEC10, "MDE10.AS"]
               monthly: [IRS_IT_10Y, IRS_FR_10Y, IRS_ES_10Y, IRS_DE_10Y]
               debt: [EA_DEBT_GDP, DE_DEBT_GDP, FR_DEBT_GDP, IT_DEBT_GDP, ES_DEBT_GDP, EA_DEFICIT_GDP, DE_DEFICIT_GDP, FR_DEFICIT_GDP, IT_DEFICIT_GDP,
                      ES_DEFICIT_GDP, EA_INTEREST_GDP, TARGET_IT, TARGET_DE]
+              # Б18, §2.6: заимствования с начала года и долг федерации по срокам и типам (Finanzagentur)
+              bund_flows: [DE_BORROW_YTD, DE_REDEEM_YTD, DE_NET_BORROW_YTD, DE_INTEREST_YTD]
+              bund_debt: [DE_FED_DEBT, DE_DEBT_UP1Y, DE_DEBT_1_4Y, DE_DEBT_OVER4Y, DE_DEBT_BUND, DE_DEBT_BOBL, DE_DEBT_SCHATZ, DE_DEBT_BUBILL, DE_DEBT_GREEN, DE_DEBT_LINKERS, DE_DEBT_BUNDESWEHR, DE_DEBT_SVIK]
       - id: micro
         series_tags: [eu_micro]
         companies: [SAP, SIE, ALV, AIR, DTE, ENR, RHM, MBG]
@@ -87,15 +90,16 @@ regions:
       - id: news
         series_tags: [eu_news]
         reports:
-          # Файл новостей общий с USA News (решение пользователя 2026-11-10): тот же блок отчёта, что в пресете
-          # США, — тело файлов одинаково, отличаются шапка и заголовок. sentiment.md — свой, по европейским активам.
+          # Поток постов общий с USA News (решение пользователя 2026-11-10), но в файл идут только посты с тегами eu_*
+          # и общемировые, без чисто американских (E4, решение 2026-11-20). sentiment.md — свой, по европейским активам.
           - report: news
             file: current_week.md
             title: "EU News"
             filtered_file: news_filtered.md
             uncategorized_file: uncategorized.md
             shared: true
-            own_tag_prefixes: ["usa_", "eu_"]
+            own_tag_prefix: "eu_"
+            other_tag_prefix: "usa_" # пост только с тегами usa_* → «Отфильтровано» (Только США)
             tag_topics: { usa_monetary: fed, usa_fiscal: fiscal, usa_politics: politics, energy_geopolitics: energy, usa_micro: earnings,
                           eu_ecb: europe, eu_fiscal: europe, eu_macro: europe, eu_micro: europe }
           - report: sentiment
@@ -149,8 +153,10 @@ regions:
               # только рынок (QE7, аудит W46): цены, кривая, спреды, волатильность, валюты, сырьё, стресс; макро — у E1/E2
               # и в key_metrics_eu, COT Euro FX — секцией cftc
               rows: [ECB_DFR, ESTR, BUND_2Y, BUND_5Y, BUND_10Y, BUND_30Y, BUND_2S10S, BTP_BUND, OAT_BUND, UST_BUND, ECB_ALL_AAA_10Y,
-                     "MIT10.AS", "MFR10.AS", VDAX_NEW, VSTOXX, "^GDAXI", "^STOXX50E", GER40_NDX,
+                     "MIT10.AS", "MFR10.AS", VDAX_NEW, VSTOXX, "^GDAXI", "^STOXX50E", "^FCHI", "^FTSE", GER40_NDX,
                      "EURUSD=X", EURGBP, EURJPY, EUR_NEER, "CNY=X", "BZ=F", "TTF=F", CISS]
+              daily_closes: ["^GDAXI", "^STOXX50E", "SAP.DE", "SIE.DE", "ALV.DE", "DTE.DE", "AIR.DE", "MUV2.DE", "IFX.DE", "RHM.DE"]   # Б4: дневные закрытия недели (уровни слома мастера)
+              megacaps: ["SAP.DE", "SIE.DE", "ALV.DE", "DTE.DE", "AIR.DE", "MUV2.DE", "IFX.DE", "RHM.DE"]   # Б11: крупные бумаги GER40
           - { report: calendar, file: calendar_eu.md, title: "EU Calendar" }
           # 12 строк ТЗ §12.7; строк сентимента США (sentiment_rows) нет
           - report: key_metrics
@@ -235,6 +241,11 @@ regions:
               kind: line
               series: [{ ref: eurostat/EA_DEBT_GDP, label: "Еврозона", label_en: "Euro area" }, { ref: eurostat/DE_DEBT_GDP, label: "Германия", label_en: "Germany" }, { ref: eurostat/FR_DEBT_GDP, label: "Франция", label_en: "France" },
                        { ref: eurostat/IT_DEBT_GDP, label: "Италия", label_en: "Italy" }, { ref: eurostat/ES_DEBT_GDP, label: "Испания", label_en: "Spain" }]
+            - title: "Баланс бюджета, % ВВП"   # Б16: DE_DEFICIT_GDP на сайте
+              title_en: "Budget balance, % of GDP"
+              kind: line
+              series: [{ ref: eurostat/EA_DEFICIT_GDP, label: "Еврозона", label_en: "Euro area" }, { ref: eurostat/DE_DEFICIT_GDP, label: "Германия", label_en: "Germany" }, { ref: eurostat/FR_DEFICIT_GDP, label: "Франция", label_en: "France" },
+                       { ref: eurostat/IT_DEFICIT_GDP, label: "Италия", label_en: "Italy" }, { ref: eurostat/ES_DEFICIT_GDP, label: "Испания", label_en: "Spain" }]
             - { title: "TARGET: Италия и Германия", title_en: "TARGET: Italy and Germany", kind: line, series: [{ ref: ecb/TARGET_IT, label: "Италия", label_en: "Italy" }, { ref: ecb/TARGET_DE, label: "Германия", label_en: "Germany" }] }
         - id: economy
           title: "Экономика"
@@ -339,14 +350,18 @@ metrics:
 fred:
   series:
     - { id: DGS10, agent: eu_fiscal, label: "UST 10Y", transforms: [level, d1w, d4w] }   # нога UST-Bund
+    - { id: DGS2,  agent: eu_fiscal, label: "UST 2Y",  transforms: [level, d1w, d4w] }   # нога UST-Gilt 2Y (батч Б7)
 
 # Производные (считает Go). Имя и формула должны совпадать с реализованными (неизвестное имя — ошибка конфига);
 # входы — ряды любого источника из этого файла. short_history: z только при 120 наблюдениях в БД (ТЗ §17.5).
 derived:
   # обе ноги — доходности Euronext MTS с Yahoo (D25); если MDE10.AS пропал или отстал больше чем на 5 дней —
   # спред считается против Bund 10Y Бундесбанка и помечается «запасная нога»
+  - {name: ECB_FWD_3M_DFR, label: "Форвард AAA 3M − DFR", label_en: "AAA forward 3M − DFR", formula: "ECB_AAA_FWD_3M - ECB_DFR", agent: eu_monetary, unit: bp, transforms: [level, d1w, d4w]}
+  - {name: ECB_FWD_1Y_DFR, label: "Форвард AAA 1Y − DFR", label_en: "AAA forward 1Y − DFR", formula: "ECB_AAA_FWD_1Y - ECB_DFR", agent: eu_monetary, unit: bp, transforms: [level, d1w, d4w]}
   - { name: BTP_BUND,        label: "BTP-Bund 10Y",  formula: "MIT10.AS - MDE10.AS", agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w, z], short_history: true }
   - { name: OAT_BUND,        label: "OAT-Bund 10Y",  formula: "MFR10.AS - MDE10.AS", agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w, z], short_history: true }
+  - { name: UST_GILT_2Y,     label: "UST 2Y − Gilt 2Y", formula: "DGS2 - GILT_2Y",  agent: eu_fiscal, unit: bp, transforms: [level, d1w, d4w] }
   - { name: UST_BUND,        label: "UST-Bund 10Y",  formula: "DGS10 - BUND_10Y",    agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w] }
   - { name: BUND_2S10S,      label: "2s10s Bund",    formula: "BUND_10Y - BUND_2Y",  agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w] }
   # не спред страны: разница двух кривых ЕЦБ, замена показателя → quality: proxy
@@ -357,6 +372,10 @@ derived:
   - { name: NETEXP_EA,  label: "Чистый экспорт еврозоны", label_en: "Euro area net exports",    formula: "EXPORTS_EA - IMPORTS_EA", agent: eu_monetary, transforms: [level, d] }
   - { name: EXCESS_LIQ, label: "Избыточная ликвидность (≈ текущие счета + депозитный механизм)", label_en: "Excess liquidity (≈ current accounts + deposit facility)", formula: "ILM_CURRENT_ACC + ILM_DEPOSIT_FAC", agent: eu_monetary, transforms: [level, d1w, d4w], quality: proxy }
 
+  # Б18: чистые заимствования федерации с начала года (погашения в файле отрицательные)
+  # Б18: OAT-Bund по официальному TEC 10 Банка Франции (на день позже MTS)
+  - {name: OAT_BUND_TEC, label: "OAT-Bund 10Y (TEC, Банк Франции)", formula: "FR_TEC10 - BUND_10Y", agent: eu_fiscal, unit: bp, transforms: [level, d, d1w, d4w]}
+  - {name: DE_NET_BORROW_YTD, label: "Чистые заимствования с начала года", label_en: "Net borrowing, year to date", formula: "DE_BORROW_YTD + DE_REDEEM_YTD", agent: eu_fiscal, transforms: [level, ytd_flow, yoy]}
 yahoo:
   # некритичный источник (D7); опрос — regions[].yahoo_poll, догрузка перед недельным экспортом.
   # У символа: interval: 1h — история часовым интервалом, в ряд идёт последнее значение дня (доходности
@@ -365,11 +384,28 @@ yahoo:
   # units: Percent per Annum (доходность, изменения в б.п.) | Exchange Rate (4 знака) | Euro per MWh;
   # short_history: true — z-score только при 120 наблюдениях в БД (ТЗ §17.5).
   endpoint: "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+  estr_futures:
+    # батч Б7 (LOOKUP B4): 3-мес. фьючерсы CME на €STR, квартальные IMM-контракты; период контракта —
+    # от третьей среды месяца контракта до третьей среды через 3 мес. (ESRZ26 = 16.12.26–17.03.27).
+    # Истории на Yahoo нет — копим дневные бары с первого опроса. CME малоликвиден (основной рынок — Eurex).
+    symbol_format: "ESR{month}{yy}.CME"
+    quarters_ahead: 4
+    agent: eu_monetary
   symbols:
+    - {symbol: "SAP.DE", agent: eu_micro, label: "SAP", transforms: [level, d1w, d4w, ma50, ma200, z], exchange_tz: "Europe/Berlin"} # Б11: мегакапы мастера
+    - {symbol: "SIE.DE", agent: eu_micro, label: "Siemens", transforms: [level, d1w, d4w, ma50, ma200, z], exchange_tz: "Europe/Berlin"} # Б11: мегакапы мастера
+    - {symbol: "ALV.DE", agent: eu_micro, label: "Allianz", transforms: [level, d1w, d4w, ma50, ma200, z], exchange_tz: "Europe/Berlin"} # Б11: мегакапы мастера
+    - {symbol: "DTE.DE", agent: eu_micro, label: "Deutsche Telekom", transforms: [level, d1w, d4w, ma50, ma200, z], exchange_tz: "Europe/Berlin"} # Б11: мегакапы мастера
+    - {symbol: "AIR.DE", agent: eu_micro, label: "Airbus", transforms: [level, d1w, d4w, ma50, ma200, z], exchange_tz: "Europe/Berlin"} # Б11: мегакапы мастера
+    - {symbol: "MUV2.DE", agent: eu_micro, label: "Munich Re", transforms: [level, d1w, d4w, ma50, ma200, z], exchange_tz: "Europe/Berlin"} # Б11: мегакапы мастера
+    - {symbol: "IFX.DE", agent: eu_micro, label: "Infineon", transforms: [level, d1w, d4w, ma50, ma200, z], exchange_tz: "Europe/Berlin"} # Б11: мегакапы мастера
+    - {symbol: "RHM.DE", agent: eu_micro, label: "Rheinmetall", transforms: [level, d1w, d4w, ma50, ma200, z], exchange_tz: "Europe/Berlin"} # Б11: мегакапы мастера
     - { symbol: "^GDAXI",    agent: eu_master,   label: "GER40",         transforms: [level, d1w, d4w, ma50, ma200], exchange_tz: "Europe/Berlin" }
     - { symbol: "^NDX",      agent: eu_master,   label: "NASDAQ 100",    transforms: [level, d1w, d4w] }   # знаменатель GER40/NDX
     - { symbol: "^VIX",      agent: eu_news,     label: "VIX",           transforms: [level, d1w, d4w, z] }   # знаменатель VDAX/VIX (EU Sentiment)
     - { symbol: "^STOXX50E", agent: eu_master,   label: "Euro Stoxx 50", transforms: [level, d1w, d4w],              exchange_tz: "Europe/Berlin" }
+    - { symbol: "^FCHI", agent: eu_master, label: "CAC 40", transforms: [level, d1w, d4w], exchange_tz: "Europe/Paris" }
+    - { symbol: "^FTSE", agent: eu_master, label: "FTSE 100", transforms: [level, d1w, d4w], exchange_tz: "Europe/London" }
     - { symbol: "EURUSD=X",  agent: eu_monetary, label: "EUR/USD",       transforms: [level, d1w, d4w], units: "Exchange Rate" }
     - { symbol: "CNY=X",     agent: eu_monetary, label: "USD/CNY",       transforms: [level, d1w, d4w], units: "Exchange Rate" }
     - { symbol: "BZ=F",      agent: eu_monetary, label: "Brent",         transforms: [level, d1w, d4w] }
@@ -389,6 +425,11 @@ ecb:
   poll_cron: "20 12 * * *"            # Europe/Bratislava: €STR 08:05, HICP 11:00, кривые 12:00
   series:
     - { id: ECB_DFR,        key: "FM/D.U2.EUR.4F.KR.DFR.LEV",            agent: eu_monetary, label: "Deposit Facility Rate",      frequency: d, units: "Percent per Annum", transforms: [level, d] }
+    # батч Б7 (LOOKUP B4): мгновенные форварды кривой AAA — ожидаемая однодневная ставка в точке t+3M/6M/1Y
+    # по кривой Свенссона (не доходность бумаги). Кривая гособлигаций со срочной премией — прокси ожиданий, не OIS.
+    - {id: ECB_AAA_FWD_3M, key: "YC/B.U2.EUR.4F.G_N_A.SV_C_YM.IF_3M", agent: eu_monetary, label: "Форвард AAA 3M (мгновенный, прокси)", label_en: "AAA forward 3M (instantaneous, proxy)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w]}
+    - {id: ECB_AAA_FWD_6M, key: "YC/B.U2.EUR.4F.G_N_A.SV_C_YM.IF_6M", agent: eu_monetary, label: "Форвард AAA 6M (мгновенный, прокси)", label_en: "AAA forward 6M (instantaneous, proxy)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w]}
+    - {id: ECB_AAA_FWD_1Y, key: "YC/B.U2.EUR.4F.G_N_A.SV_C_YM.IF_1Y", agent: eu_monetary, label: "Форвард AAA 1Y (мгновенный, прокси)", label_en: "AAA forward 1Y (instantaneous, proxy)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w]}
     - { id: ESTR,           key: "EST/B.EU000A2X2A25.WT",                agent: eu_monetary, label: "€STR",                       frequency: d, units: "Percent per Annum", transforms: [level, d1w] }
     - { id: ECB_ASSETS,     key: "ILM/W.U2.C.T000000.Z5.Z01",            agent: eu_monetary, label: "Баланс Евросистемы", label_en: "Eurosystem balance sheet",         frequency: w, units: "Millions of Euro",  transforms: [level, d1w, d4w] }
     - { id: HICP,           key: "HICP/M.U2.N.000000.4D0.INX",           agent: eu_monetary, label: "HICP headline",              frequency: m, units: "Index",             transforms: [yoy] }
@@ -453,8 +494,9 @@ bundesbank:
     - { id: BUND_5Y,       key: "BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.R05XX.R.A.A._Z._Z.A", agent: eu_fiscal,   label: "Bund 5Y",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
     - { id: BUND_10Y,      key: "BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A", agent: eu_fiscal,   label: "Bund 10Y", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w, z] }
     - { id: BUND_30Y,      key: "BBSIS/D.I.ZAR.ZI.EUR.S1311.B.A604.R30XX.R.A.A._Z._Z.A", agent: eu_fiscal,   label: "Bund 30Y", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
-    - { id: DE_ORDERS,     key: "BBDE1/M.DE.Y.AEA1.A2P300000.F.C.I21.A",                 agent: eu_monetary, label: "Заказы промышленности DE (2021=100, SA)", label_en: "Industrial orders DE (2021=100, SA)", frequency: m, units: "Index", transforms: [level, mom, yoy] }
-    - { id: DE_PRODUCTION, key: "BBDE1/M.DE.Y.BAA1.A2P000000.G.C.I21.A",                 agent: eu_monetary, label: "Промпроизводство DE (2021=100, SA)", label_en: "Industrial production DE (2021=100, SA)",      frequency: m, units: "Index", transforms: [level, mom, yoy] }
+    - { id: DE_ORDERS,     key: "BBDE1/M.DE.Y.AEA1.A2P300000.F.C.I21.A",                 agent: eu_monetary, label: "Заказы промышленности DE (2021=100, SA)", label_en: "Industrial orders DE (2021=100, SA)", frequency: m, units: "Index", transforms: [mom, yoy] }
+    - { id: DE_PRODUCTION, key: "BBDE1/M.DE.Y.BAA1.A2P000000.G.C.I21.A",                 agent: eu_monetary, label: "Промпроизводство DE (2021=100, SA)", label_en: "Industrial production DE (2021=100, SA)",      frequency: m, units: "Index", transforms: [mom, yoy] }
+    - { id: DE_CPI, key: "BBDP1/M.DE.N.VPI.C.A00000.I20.A", agent: eu_monetary, label: "CPI Германии (VPI, 2020=100)", label_en: "Germany CPI (VPI, 2020=100)", frequency: m, units: "Index", transforms: [mom, yoy] }  # B8: национальный VPI Destatis, без сезонной корр. (LOOKUP 2026-11-24)
 
 boe:
   # Bank of England, дневная спот-кривая gilts (zero-coupon, оценка BoE), лист «4. spot curve» архивов
@@ -550,6 +592,43 @@ zew:
     - { id: ZEW_SENTIMENT, key: "ZEW Indicator of Economic Sentiment Germany, balances", agent: eu_monetary, label: "ZEW Economic Sentiment (DE)", frequency: m, units: "Balance", transforms: [level, d] }
     - { id: ZEW_SITUATION, key: "Economic Situation Germany, balances",                  agent: eu_monetary, label: "ZEW Economic Situation (DE)", frequency: m, units: "Balance", transforms: [level, d] }
 
+finanzagentur_debt:
+  # Статистика федерального долга Германии (Б18, LOOKUP 2026-11-29): один файл schuldenbericht_en.xlsx на все страницы
+  # «Debt statistics» Finanzagentur, помесячно с 1995. key — «лист|подпись строки». Евро → млн € (÷1e6).
+  # Долг и объёмы — остатки на конец месяца; заимствования, погашения, проценты — суммы с начала года (погашения и
+  # проценты отрицательные, как опубликовано). «Reproduction permitted only if source is stated».
+  enabled: true
+  endpoint: "https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/berichtswesen/schuldenbericht_en.xlsx"
+  poll_cron: "40 9 * * 1-5"           # Europe/Bratislava; файл обновляется в начале месяца
+  series:
+    - { id: DE_FED_DEBT,        key: "rpgDebt|Financing Federal budget, special funds; loan financing FMS & ESF", agent: eu_fiscal, label: "Долг федерации (бюджет и спецфонды)", label_en: "Federal debt (budget and special funds)", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_UP1Y,       key: "rpgDebt|up to 1 year",            agent: eu_fiscal, label: "Долг: до 1 года до погашения", label_en: "Debt: up to 1 year to maturity", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_1_4Y,       key: "rpgDebt|over 1 year to 4 years",  agent: eu_fiscal, label: "Долг: 1–4 года до погашения", label_en: "Debt: 1–4 years to maturity", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_OVER4Y,     key: "rpgDebt|more than 4 years",       agent: eu_fiscal, label: "Долг: больше 4 лет до погашения", label_en: "Debt: over 4 years to maturity", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_BUND,       key: "rpgDebt|Federal bonds",           agent: eu_fiscal, label: "Bund (7–30 лет)", label_en: "Bunds (7–30 years)", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_BOBL,       key: "rpgDebt|Federal notes",           agent: eu_fiscal, label: "Bobl (5 лет)", label_en: "Bobls (5 years)", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_SCHATZ,     key: "rpgDebt|Federal Treasury notes",  agent: eu_fiscal, label: "Schatz (2 года)", label_en: "Schatz (2 years)", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_BUBILL,     key: "rpgDebt|Treasury discount paper", agent: eu_fiscal, label: "Bubill (до 12 мес.)", label_en: "Bubills (up to 12 months)", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_GREEN,      key: "rpgDebt|Green Federal securities", agent: eu_fiscal, label: "Зелёные бумаги", label_en: "Green securities", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_LINKERS,    key: "rpgDebt|Inflation-linked Federal securities", agent: eu_fiscal, label: "Бумаги с привязкой к инфляции", label_en: "Inflation-linked securities", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_BUNDESWEHR, key: "rpgDebt|Special Fund for the Bundeswehr", agent: eu_fiscal, label: "Спецфонд бундесвера", label_en: "Special fund for the Bundeswehr", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_DEBT_SVIK,       key: "rpgDebt|Special Fund Infrasturture and Climate Neutrality", agent: eu_fiscal, label: "Спецфонд инфраструктуры и климата", label_en: "Special fund for infrastructure and climate neutrality", frequency: m, units: "Millions of Euro", transforms: [level, diff, yoy] }
+    - { id: DE_BORROW_YTD,      key: "rpgBorrowing|Financing Federal budget, special funds; loan financing FMS & ESF", agent: eu_fiscal, label: "Валовые заимствования с начала года", label_en: "Gross borrowing, year to date", frequency: m, units: "Millions of Euro", transforms: [level, ytd_flow, yoy] }
+    - { id: DE_REDEEM_YTD,      key: "rpgRedemptions|Financing Federal budget, special funds; loan financing FMS & ESF", agent: eu_fiscal, label: "Погашения с начала года (−)", label_en: "Redemptions, year to date (−)", frequency: m, units: "Millions of Euro", transforms: [level, ytd_flow, yoy] }
+    - { id: DE_INTEREST_YTD,    key: "rpgInterest|Financing Federal budget, special funds; loan financing FMS & ESF", agent: eu_fiscal, label: "Процентные платежи с начала года (−)", label_en: "Interest payments, year to date (−)", frequency: m, units: "Millions of Euro", transforms: [level, ytd_flow, yoy] }
+bdf:
+  # Банк Франции, Webstat API (Б18, LOOKUP 2026-11-29): доходности OAT постоянной срочности TEC (датасет FM,
+  # источник котировок — Euronext). Нужен личный ключ WEBSTAT_API_KEY (.env): webstat.banque-france.fr → API Keys.
+  # Условия: свободное повторное использование — только для данных с источником «Banque de France»; у TEC источник
+  # Euronext → только агентам, не на сайт и не в демо (D21). Публикуется на следующий рабочий день.
+  enabled: true                       # нужен WEBSTAT_API_KEY; без ключа — выключить
+  endpoint: "https://webstat.banque-france.fr/api/explore/v2.1"
+  poll_cron: "20 10 * * 1-5"          # Europe/Bratislava
+  series:
+    - { id: FR_TEC2,  key: "FM.D.FR.EUR.FR2.BB.FRMOYTEC2.HSTA",  agent: eu_fiscal, label: "OAT 2Y (TEC 2, Банк Франции)",  label_en: "OAT 2Y (TEC 2, Banque de France)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w, z] }
+    - { id: FR_TEC5,  key: "FM.D.FR.EUR.FR2.BB.FRMOYTEC5.HSTA",  agent: eu_fiscal, label: "OAT 5Y (TEC 5, Банк Франции)",  label_en: "OAT 5Y (TEC 5, Banque de France)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w, z] }
+    - { id: FR_TEC10, key: "FM.D.FR.EUR.FR2.BB.FRMOYTEC10.HSTA", agent: eu_fiscal, label: "OAT 10Y (TEC 10, Банк Франции)", label_en: "OAT 10Y (TEC 10, Banque de France)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w, z] }
+    - { id: FR_TEC30, key: "FM.D.FR.EUR.FR2.BB.FRMOYTEC30.HSTA", agent: eu_fiscal, label: "OAT 30Y (TEC 30, Банк Франции)", label_en: "OAT 30Y (TEC 30, Banque de France)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w, z] }
 manual:
   # Ручной ввод: macroctl input <id> <значение> --period YYYY-MM  → source=manual, в отчётах пометка «ручной ввод».
   # Ifo: сайт ifo.de закрыт проверкой от ботов, у Бундесбанка и DBnomics ряда нет (D25).
@@ -693,7 +772,7 @@ treasury:   # датасетов нет; адреса обязательны д�
   release_calendar_url: "https://api.fiscaldata.treasury.gov/services/calendar/release"
   treasurydirect_url: "https://www.treasurydirect.gov/TA_WS/securities"
   datasets: []
-  quarterly_refunding_url: "https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding"
+  quarterly_refunding_url: "https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents"
 
 fed_texts:
   # FOMC statements, minutes, SEP, речи и testimony членов Board, Beige Book.
@@ -802,6 +881,7 @@ telegram:
 rss_feeds: []
   # name — латиница/цифры/_ (источник в БД: rss:<name>); остальные поля — как у каналов
   # формат: - { name: <имя>, url: "<лента>", region: usa, type: opinion, default_tag: "", profile: "<кто автор>" }
+  # keep_if_contains: [ECB, "FX Daily", …] — необязательно: хранить только записи, в заголовке которых есть одно из слов (целые слова, регистр не важен; Б6)
   # macro_letter убран 2026-11-06 (решение пользователя): лента пуста с 2026-07-13, ноль статей за всё время.
   # Substack иногда отвечает 403 с заглушкой Cloudflare («Just a moment…») — источник попадает в sources_failed.
 
@@ -863,6 +943,14 @@ news:
   # Новый экспорт USA News (2026-11-03): посты не обрезаются, шум убирается целиком.
   caption_max_chars: 300      # пост с фото короче (без эмодзи), со словом из drop_keywords.caption и без маркеров мнения — подпись к графику, не экспортируется
   opinions_per_channel: 6     # мнений канала целиком (по резонансу за неделю); остальные — строкой «первая фраза + ссылка» в «Ещё мнения (кратко)»; 0 — все. У канала — свой лимит opinions_full
+  market_terms: [   # Б16: пост «Политики США» без этих слов (и без слов других тем, без «факт (ожидание)») — в «Отфильтровано»
+    "ринок","ринк*","рынок","рынк*","market*","бірж*","бирж*","акці*","акци*","stock*","облігаці*","облигаци*","bond*","treasur*","дохідн*","доходност*","yield*",
+    "ставк*","rate*","інфляці*","инфляци*","inflation","ціни","цін","цены","цен","prices","ВВП","GDP","рецесі*","рецесс*","recession","економік*","экономик*","економічн*","экономическ*","econom*",
+    "бюджет*","budget*","дефіцит*","дефицит*","deficit*","борг*","долг*","debt","податк*","налог*","tax*","тариф*","tariff*","мито","мита","пошлин*","санкці*","санкци*","sanction*",
+    "шатдаун*","shutdown*","долар*","доллар*","dollar*","валют*","currenc*","нафт*","нефт*","oil","газу","газа","LNG","СПГ","золот*","gold","біткоїн*","биткоин*","bitcoin","крипт*","crypto*",
+    "ФРС","Fed","Powell","Пауелл*","Пауэлл*","Warsh","Варш*","Мінфін*","Минфин*","Bessent","Бессент*","Hassett","Хассет*","Гассет*","Huang","Хуанг*","чіп*","чип*","chip*","банк*","bank*","кредит*","credit*","інвест*","инвест*","invest*",
+    "безробітт*","безработиц*","unemployment","зарплат*","wage*","робоч* місц*","рабочих мест","jobs","прибут*","прибыл*","profit*","earnings","виручк*","выручк*","revenue*",
+    "S&P","Nasdaq","Dow","індекс*","индекс*","AI","ШІ","ИИ","Nvidia","Tesla","Apple","Microsoft","Google","Amazon","Meta","OpenAI","мільярд*","миллиард*","billion*","трлн","trillion*","вибор*","выбор*","election*","midterm*","Палат* представник*","Палат* представител*","Сенат*","Senate","House"]
   drop_keywords:              # пост с этими словами (и без строки «факт (ожидание)») не экспортируется; причина — в счётчике
     announce: ["вже за","уже через","скоро вийде","скоро выйдет","незабаром","stay tuned","coming soon","нагадуємо","напоминаем",
                "пряма трансляці*","прямая трансляци*","дивитись тут","смотреть тут","новий випуск","новый выпуск","свіжий випуск","свежий выпуск"]
@@ -1006,6 +1094,7 @@ dashboard:
     - eurostat/ES_DEFICIT_GDP
     - eurostat/EA_DEFICIT_GDP
     - eurostat/EA_INTEREST_GDP
+    - eurostat/DE_DEFICIT_GDP   # Б16: условия проверены 27.11 (BoC terms, MoF PDL 1.0, Eurostat copyright notice)
 
 edgar:
   # USA Micro в пресете Европы нет. Адрес и контакт нужны годовым цифрам SAP (секция issuers, facts: edgar).
@@ -1182,14 +1271,14 @@ issuers:
               net_income:       { labels: ["NET PROFIT (LOSS)"] }
               # EPS в backup-файле DT нет → «—»
     - ticker: ENR
-      name: Siemens Energy
+      name: Siemens Energy (Omterra)
       symbol: ENR.DE
       currency: EUR
       importance: medium
       report_dates:
         - { date: "2026-11-11", period: "Q4 FY2026", source: "Siemens Energy IR, финансовый календарь" }
       calendar:
-        url: "https://www.siemens-energy.com/global/en/home/investor-relations.html"
+        url: "https://www.omterra.com/global/en/home/investor-relations/financial-calendar-events.html" # Siemens Energy → Omterra (2026-11), календарь — отдельная страница
         kind: text
         events:
           # вся строка — «Q1 FY2027»; «Q4 FY2026 Pre-Close Call» в списке публикаций — не дата отчёта
@@ -1230,3 +1319,81 @@ forecast:
   range_pct: 1.0
   instruments:
     - { name: GER40, price: "^GDAXI" }
+# =====================================================================
+# КОНСЕНСУС (батч Б0, D31; LOOKUP CN1/CN2 — PROGRESS)
+# =====================================================================
+# Прогноз (консенсус) — лента Forex Factory: только текущая неделя, без факта; опрашивается в течение
+# недели, хранится последний снимок до времени релиза. Nasdaq — запас и история, а также факт событий,
+# для которых нашего ряда нет (PMI, CB). Данные — только агентам (D21), в метрики не входят.
+# events — сопоставление события ленты (ff + currency, заголовок дословно) с нашими данными:
+#   series + transform (+ scale: прогноз × scale = единицы ряда) — прогноз к факту нашего ряда («Что вышло», «Сюрприз»);
+#   calendar: true — своя строка в календаре (нашего ряда нет), actual: nasdaq — факт из Nasdaq.
+# Событие ленты без строки здесь: High/Medium — строкой в календаре с английским названием, Low — не показывается.
+# Заголовки — из ленты W48 (testdata/ff/thisweek.json) и Nasdaq; новые события — по `macroctl consensus unmatched`.
+consensus:
+  enabled: true
+  ff_url: "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+  ff_cron: "7 */3 * * *" # каждые 3 ч (лента кэшируется на 60 с); перед экспортом — ещё и по команде экспорта
+  nasdaq_url: "https://api.nasdaq.com/api/calendar/economicevents?date={date}" # date=D — события дня D−1 (CN2)
+  nasdaq_cron: "40 6,23 * * *"
+  nasdaq_days: 3
+  holiday_importance: high
+  currencies: {EUR: eu}
+  countries: {"Euro Zone": eu, Germany: eu, France: eu}
+  # Факт Nasdaq достраивает наш месячный ряд, пока у источника нет месяца релиза (Б3, D33): UMich в FRED —
+  # на месяц позже (требование университета), файл ZEW konjunktur.xls обновляется нерегулярно. Флаг «Nasdaq».
+  actuals:
+    - {nasdaq: "German ZEW Economic Sentiment",          country: Germany,         series: ZEW_SENTIMENT}
+    - {nasdaq: "German ZEW Current Conditions",          country: Germany,         series: ZEW_SITUATION}
+  events:
+    # Европа
+    - {ff: "German Flash Manufacturing PMI", currency: EUR, nasdaq: "HCOB Germany Manufacturing PMI", country: Germany, calendar: true, actual: nasdaq, name: "PMI обраб. промышленности Германии (флеш, HCOB)", importance: high}
+    - {ff: "German Flash Services PMI", currency: EUR, nasdaq: "HCOB Germany Services PMI", country: Germany, calendar: true, actual: nasdaq, name: "PMI услуг Германии (флеш, HCOB)", importance: high}
+    - {ff: "Flash Manufacturing PMI", currency: EUR, nasdaq: "HCOB Eurozone Manufacturing PMI", country: "Euro Zone", calendar: true, actual: nasdaq, name: "PMI обраб. промышленности еврозоны (флеш, HCOB)", importance: high}
+    - {ff: "Flash Services PMI", currency: EUR, nasdaq: "HCOB Eurozone Services PMI", country: "Euro Zone", calendar: true, actual: nasdaq, name: "PMI услуг еврозоны (флеш, HCOB)", importance: high}
+    - {ff: "French Flash Manufacturing PMI", currency: EUR, nasdaq: "HCOB France Manufacturing PMI", country: France, calendar: true, actual: nasdaq, name: "PMI обраб. промышленности Франции (флеш, HCOB)", importance: medium}
+    - {ff: "French Flash Services PMI", currency: EUR, nasdaq: "HCOB France Services PMI", country: France, calendar: true, actual: nasdaq, name: "PMI услуг Франции (флеш, HCOB)", importance: medium}
+    - {ff: "German GfK Consumer Climate", currency: EUR, calendar: true, name: "Потребительский климат GfK (Германия)", importance: medium}
+    - {ff: "German Unemployment Change", currency: EUR, calendar: true, name: "Изменение числа безработных (Германия)", importance: low}
+    - {ff: "German ifo Business Climate", currency: EUR, series: IFO_CLIMATE, transform: level, name: "Ifo: деловой климат", importance: high}
+    - {ff: "German Final GDP q/q", currency: EUR, series: GDP_DE, transform: qoq, name: "ВВП Германии (итог)", importance: medium}
+    - {ff: "M3 Money Supply y/y", currency: EUR, series: M3_YOY, transform: level, name: "M3, г/г"}
+    # B8 (2026-11-24): ключевые релизы; названия — страницы календаря FF, факт сверен с рядами (PROGRESS, LOOKUP Б8)
+    - { ff: "CPI Flash Estimate y/y", currency: EUR, series: HICP, transform: yoy, name: "Флеш HICP еврозоны, г/г", importance: high }
+    - { ff: "Core CPI Flash Estimate y/y", currency: EUR, series: HICP_CORE, transform: yoy, name: "Флеш HICP core еврозоны, г/г", importance: high }
+    - { ff: "Final CPI y/y", currency: EUR, series: HICP, transform: yoy, name: "HICP еврозоны (итог), г/г", importance: medium }
+    - { ff: "Final Core CPI y/y", currency: EUR, series: HICP_CORE, transform: yoy, name: "HICP core еврозоны (итог), г/г", importance: medium }
+    - { ff: "Prelim Flash GDP q/q", currency: EUR, series: GDP_EA, transform: qoq, name: "ВВП еврозоны (предварительный флеш)", importance: high }
+    - { ff: "Flash GDP q/q", currency: EUR, series: GDP_EA, transform: qoq, name: "ВВП еврозоны (флеш)", importance: medium }
+    - { ff: "German Prelim GDP q/q", currency: EUR, series: GDP_DE, transform: qoq, name: "ВВП Германии (предварительный)", importance: medium }
+    - { ff: "Unemployment Rate", currency: EUR, series: UNEMP_EA, transform: level, name: "Безработица еврозоны", importance: medium }
+    - { ff: "Industrial Production m/m", currency: EUR, series: IP_EA, transform: mom, name: "Промпроизводство еврозоны, м/м", importance: low }
+    - { ff: "Retail Sales m/m", currency: EUR, series: RETAIL_EA, transform: mom, name: "Розничные продажи еврозоны, м/м", importance: low }
+    - { ff: "PPI m/m", currency: EUR, series: PPI_EA, transform: mom, name: "PPI еврозоны, м/м", importance: low }
+    - { ff: "German Factory Orders m/m", currency: EUR, series: DE_ORDERS, transform: mom, name: "Заказы промышленности Германии, м/м", importance: low }
+    - { ff: "German Industrial Production m/m", currency: EUR, series: DE_PRODUCTION, transform: mom, name: "Промпроизводство Германии, м/м", importance: low }
+    - { ff: "German Prelim CPI m/m", currency: EUR, series: DE_CPI, transform: mom, name: "CPI Германии (флеш), м/м", importance: medium }
+    - { ff: "German Final CPI m/m", currency: EUR, series: DE_CPI, transform: mom, name: "CPI Германии (итог), м/м", importance: low }
+
+# =====================================================================
+# ПРАЗДНИКИ И КОРОТКИЕ СЕССИИ БИРЖ (батч Б5) — строки «закрыта» / «короткая сессия» в calendar_<регион>.md
+# вместо расплывчатого «Bank Holiday» ленты FF. Статичный список на год вперёд: doctor предупредит за 60 дней до конца.
+# LOOKUP 2026-11-23: NYSE — nyse.com/markets/hours-calendars (короткие сессии — закрытие 13:00 ET);
+# Xetra — cashmarket.deutsche-boerse.com/cash-en/trading/trading-calendar-and-trading-hours, 30.12.2026 — PDF
+# «Final trading session 2026» (закрывающий аукцион с 14:00 CET); часы 30.12.2027 ещё не объявлены (early: true).
+# =====================================================================
+market_holidays:
+  - {region: eu, exchange: Xetra, date: 2026-01-01, name: "Новый год"}
+  - {region: eu, exchange: Xetra, date: 2026-04-03, name: "Страстная пятница"}
+  - {region: eu, exchange: Xetra, date: 2026-04-06, name: "Пасхальный понедельник"}
+  - {region: eu, exchange: Xetra, date: 2026-05-01, name: "День труда"}
+  - {region: eu, exchange: Xetra, date: 2026-12-24, name: "Сочельник"}
+  - {region: eu, exchange: Xetra, date: 2026-12-25, name: "Рождество"}
+  - {region: eu, exchange: Xetra, date: 2026-12-31, name: "канун Нового года"}
+  - {region: eu, exchange: Xetra, date: 2027-01-01, name: "Новый год"}
+  - {region: eu, exchange: Xetra, date: 2027-03-26, name: "Страстная пятница"}
+  - {region: eu, exchange: Xetra, date: 2027-03-29, name: "Пасхальный понедельник"}
+  - {region: eu, exchange: Xetra, date: 2027-12-24, name: "Сочельник"}
+  - {region: eu, exchange: Xetra, date: 2027-12-31, name: "канун Нового года"}
+  - {region: eu, exchange: Xetra, date: 2026-12-30, name: "последний торговый день года", close: "14:00", tz: Europe/Berlin}
+  - {region: eu, exchange: Xetra, date: 2027-12-30, name: "последний торговый день года", early: true}

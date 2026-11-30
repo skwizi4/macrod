@@ -45,6 +45,26 @@ type Related struct {
 	Ticker     string   `json:"ticker,omitempty"`      // company earnings
 	ReportTime string   `json:"report_time,omitempty"` // earnings: after_close | before_open | "" (not stated)
 	Estimated  bool     `json:"estimated,omitempty"`   // earnings date estimated by Nasdaq/Zacks, not announced
+	Consensus  string   `json:"consensus,omitempty"`   // consensus calendar event: the alias key (D31)
+	Holiday    bool     `json:"holiday,omitempty"`     // consensus calendar: a market holiday
+}
+
+// SourceConsensus is releases.source of the Forex Factory events written to
+// the common calendar (batch B10).
+const SourceConsensus = "consensus"
+
+// ConsensusEvent is one event of a consensus calendar (D31): Forex Factory
+// (Area is the currency) or Nasdaq (Area is the country). Values are the
+// source's strings; an empty string is no value.
+type ConsensusEvent struct {
+	Source      string
+	Area        string
+	Title       string
+	ScheduledAt time.Time // UTC
+	Impact      string
+	Forecast    string
+	Previous    string
+	Actual      string
 }
 
 // Document is an official text or a post.

@@ -118,10 +118,47 @@ func (c *Config) validateSeries() error {
 			errs = append(errs, fmt.Errorf("%s: quality %q: want one of %s", s.Ref(), s.Quality, strings.Join(Qualities, ", ")))
 		}
 	}
+	for _, s := range c.FRED.Series {
+		if s.FillFrom == "" {
+			continue
+		}
+		f, ok := c.ResolveSeries(s.FillFrom)
+		switch {
+		case !ok:
+			errs = append(errs, fmt.Errorf("fred/%s: fill_from %q is not a configured series", s.ID, s.FillFrom))
+		case f.Source == SourceFRED || f.Source == SourceDerived:
+			errs = append(errs, fmt.Errorf("fred/%s: fill_from %q: want a series of another source (ust_curve)", s.ID, s.FillFrom))
+		}
+	}
 	for _, id := range sortedKeys(sources) {
 		if len(sources[id]) > 1 {
 			errs = append(errs, fmt.Errorf("series %q is configured in %s: give each its own id", id, strings.Join(sources[id], " and ")))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// FillOf is the series that completes source/id after its last day:
+// fill_from of a FRED series (D32), or Nasdaq's actual values of a series
+// in consensus.actuals (D33), stored as nasdaq/<id>.
+func (c *Config) FillOf(source, id string) (SeriesDef, bool) {
+	if source == SourceFRED {
+		for _, s := range c.FRED.Series {
+			if s.ID == id && s.FillFrom != "" {
+				return c.ResolveSeries(s.FillFrom)
+			}
+		}
+	}
+	if source == SourceNasdaq || !c.Consensus.Enabled {
+		return SeriesDef{}, false
+	}
+	for _, a := range c.Consensus.Actuals {
+		if a.Series != id {
+			continue
+		}
+		if def, ok := c.ResolveSeries(id); ok && def.Source == source {
+			return SeriesDef{Source: SourceNasdaq, ID: id, Label: def.Label + " (Nasdaq)", Quality: def.Quality}, true
+		}
+	}
+	return SeriesDef{}, false
 }

@@ -10,10 +10,12 @@ window.Macro = (function () {
   var state = { meta: null, region: null, page: null, range: "3", charts: [], route: 0 };
   var cache = new Map();
 
-  // euSources names the European publishers whose series the demo shows
-  // (their reuse terms ask for the source, D24).
-  function euSources(meta) {
-    var names = { ecb: "European Central Bank (ECB Data Portal)", bundesbank: "Deutsche Bundesbank", eurostat: "Eurostat (CC BY 4.0)" };
+  // extraSources names the publishers beyond the US ones whose series the
+  // demo shows: their reuse terms ask for the source (D24; Bank of Canada
+  // terms, MoF Japan Public Data License 1.0 — checked 2026-11-27).
+  function extraSources(meta) {
+    var names = { ecb: "European Central Bank (ECB Data Portal)", bundesbank: "Deutsche Bundesbank", eurostat: "Eurostat (CC BY 4.0)",
+      boc: "Bank of Canada", mof: "Ministry of Finance Japan (PDL 1.0, https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/)" };
     var seen = {};
     meta.regions.forEach(function (r) {
       (r.pages || []).forEach(function (p) {
@@ -22,7 +24,7 @@ window.Macro = (function () {
         });
       });
     });
-    var out = ["ecb", "bundesbank", "eurostat"].filter(function (k) { return seen[k]; }).map(function (k) { return names[k]; });
+    var out = ["ecb", "bundesbank", "eurostat", "boc", "mof"].filter(function (k) { return seen[k]; }).map(function (k) { return names[k]; });
     return out.length ? ", " + out.join(", ") : "";
   }
 
@@ -744,7 +746,7 @@ window.Macro = (function () {
       slot.appendChild(state.regionPick.el);
       slot.parentElement.hidden = meta.regions.length < 2;
       if (meta.demo || isStatic) {
-        document.getElementById("foot").textContent = (meta.demo ? t("Demo on open data. Sources: {0}.", "FRED (Federal Reserve Bank of St. Louis), Federal Reserve Board, FRB New York (ON RRP, SOFR), BLS, BEA, U.S. Treasury, SEC EDGAR" + euSources(meta)) + " " : "") +
+        document.getElementById("foot").textContent = (meta.demo ? t("Demo on open data. Sources: {0}.", "FRED (Federal Reserve Bank of St. Louis), Federal Reserve Board, FRB New York (ON RRP, SOFR), BLS, BEA, U.S. Treasury, SEC EDGAR" + extraSources(meta)) + " " : "") +
           t("Data as of {0}.", meta.generated_at.slice(0, 10)) + " This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.";
       }
       if (!meta.demo) showHealth();

@@ -121,6 +121,9 @@
             "null"
           ]
         },
+        "id": {
+          "type": "string"
+        },
         "kind": {
           "enum": [
             "index",

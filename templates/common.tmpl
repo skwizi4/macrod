@@ -34,11 +34,29 @@ sources_failed: {{list .SourcesFailed}}
 {{- define "released" -}}
 ## 1. Что вышло за неделю
 
-{{if .}}| Дата (ET) | Релиз | Показатель | Факт | Пред. | Изменение | Ревизия пред. |
+{{if anyForecast .}}| Дата (ET) | Релиз | Показатель | Факт | Прогноз | Сюрприз | Пред. | Изменение | Ревизия пред. |
+|---|---|---|---|---|---|---|---|---|
+{{range .}}| {{releaseWhen .}} | {{.Name}} | {{.SeriesID}} | {{factCurrent .}} | {{factForecast .}} | {{factSurprise .}} | {{factPrevious .}} | {{factChange .}} | {{factRevision .}} |
+{{end}}{{gapNotes .}}
+{{consensusNote}}
+{{with postExpectSources .}}{{.}}
+{{end}}
+{{else if .}}| Дата (ET) | Релиз | Показатель | Факт | Пред. | Изменение | Ревизия пред. |
 |---|---|---|---|---|---|---|
 {{range .}}| {{releaseWhen .}} | {{.Name}} | {{.SeriesID}} | {{factCurrent .}} | {{factPrevious .}} | {{factChange .}} | {{factRevision .}} |
 {{end}}{{gapNotes .}}
 {{else}}Новых релизов за неделю не было.
+
+{{end}}{{end}}
+
+{{- define "surveys" -}}
+{{if .}}### 1a. Опросы без наших рядов (PMI и др.)
+
+| Дата | Событие | Прогноз FF | Пред. FF | Факт Nasdaq | Пред. Nasdaq | Сюрприз |
+|---|---|---|---|---|---|---|
+{{range .}}| {{minute .At}} {{.At.Format "MST"}} | {{.Name}} | {{.Forecast}} | {{.PreviousFF}} | {{.Actual}} | {{.PreviousNasdaq}} | {{.Surprise}} |
+{{end}}
+Две пары, источники не смешиваются: «Прогноз FF · Пред. FF» — консенсус Forex Factory и его прошлое значение (у флеш-PMI — прошлый флеш); «Факт Nasdaq · Пред. Nasdaq» — факт и прошлое значение Nasdaq (итог прошлого месяца, с ревизией). Прогноз с пометкой (Nasdaq) — FF прогноза не дал. Сюрприз = факт Nasdaq − прогноз. Факт Nasdaq — не наш источник, не проверен, в метрики не входит.
 
 {{end}}{{end}}
 

@@ -41,16 +41,46 @@ func (a *arrivals) gaps() []time.Duration {
 	return out
 }
 
-// Requests are spaced at least the interval apart (SEC: ≤ 10 per second),
-// also when several goroutines share the client. Only the lower bound is
-// checked: a slow machine may space them more, never less. The slack
-// covers scheduling jitter between leaving the limiter and reaching the
-// server.
+// Slots are interval apart (SEC: ≤ 10 requests per second), also when
+// several goroutines reserve at once: on a fixed clock the waits are
+// exactly 0, 1, 2… intervals, each taken once. After a pause the next
+// request goes at once.
+func TestReserveSpacesSlots(t *testing.T) {
+	const interval = 40 * time.Millisecond
+	t0 := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	c := New(WithInterval(interval))
+	const n = 12
+	waits := make([]time.Duration, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { waits[i] = c.reserve(t0) })
+	}
+	wg.Wait()
+	slices.Sort(waits)
+	for i, w := range waits {
+		if want := time.Duration(i) * interval; w != want {
+			t.Errorf("wait %d = %s, want %s", i, w, want)
+		}
+	}
+	// Mid-way through the queue: the wait is to the next free slot.
+	if w := c.reserve(t0.Add(5*interval + interval/2)); w != n*interval-(5*interval+interval/2) {
+		t.Errorf("wait in the queue = %s", w)
+	}
+	// Long after the queue drained: no wait, the slot after is interval on.
+	later := t0.Add(time.Minute)
+	if w := c.reserve(later); w != 0 {
+		t.Errorf("wait after a pause = %s, want 0", w)
+	}
+	if w := c.reserve(later); w != interval {
+		t.Errorf("next wait = %s, want %s", w, interval)
+	}
+}
+
+// End to end the client spaces real requests: n requests take at least
+// (n−1) intervals. Arrival gaps at the server are not checked: they carry
+// network jitter (a 22 ms gap for a 40 ms interval under make check).
 func TestIntervalSpacesRequests(t *testing.T) {
-	const (
-		interval = 40 * time.Millisecond
-		slack    = 15 * time.Millisecond
-	)
+	const interval = 40 * time.Millisecond
 	for _, tc := range []struct {
 		name       string
 		goroutines int
@@ -76,14 +106,8 @@ func TestIntervalSpacesRequests(t *testing.T) {
 			}
 			wg.Wait()
 			n := tc.goroutines * tc.perG
-			gaps := a.gaps()
-			if len(gaps) != n-1 {
-				t.Fatalf("%d arrivals, want %d", len(gaps)+1, n)
-			}
-			for i, g := range gaps {
-				if g < interval-slack {
-					t.Errorf("gap %d = %s, want ≥ %s", i, g, interval)
-				}
+			if got := len(a.gaps()) + 1; got != n {
+				t.Fatalf("%d arrivals, want %d", got, n)
 			}
 			if min := time.Duration(n-1) * interval; time.Since(start) < min {
 				t.Errorf("%d requests took %s, want ≥ %s", n, time.Since(start), min)

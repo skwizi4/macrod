@@ -80,6 +80,11 @@ func TestEuropeRowsAndFlags(t *testing.T) {
 	// excess liquidity.
 	put("ecb", "ESTR", config.UnitsRate, weekdays(last, 30, 1.93))
 	put("ecb", "ECB_DFR", config.UnitsRate, weekdays(last, 30, 2.00))
+	// Batch B7: the AAA curve's instantaneous forwards (the proxy of the
+	// expected rate) over the deposit rate.
+	put("ecb", "ECB_AAA_FWD_3M", config.UnitsRate, weekdays(last, 30, 2.10))
+	put("ecb", "ECB_AAA_FWD_6M", config.UnitsRate, weekdays(last, 30, 2.18))
+	put("ecb", "ECB_AAA_FWD_1Y", config.UnitsRate, weekdays(last, 30, 2.25))
 	weekly := []model.Observation{{Date: day("2026-10-30"), Value: 370000}, {Date: day(last), Value: 371000}}
 	put("ecb", "ILM_CURRENT_ACC", config.UnitsMillionsEUR, weekly)
 	put("ecb", "ILM_DEPOSIT_FAC", config.UnitsMillionsEUR, []model.Observation{{Date: day("2026-10-30"), Value: 1900000}, {Date: day(last), Value: 1897000}})
@@ -93,13 +98,21 @@ func TestEuropeRowsAndFlags(t *testing.T) {
 	put("eurostat", "EXPORTS_EA", config.UnitsMillionsEUR, []model.Observation{{Date: day("2026-04-01"), Value: 2086049.3}})
 	put("eurostat", "IMPORTS_EA", config.UnitsMillionsEUR, []model.Observation{{Date: day("2026-04-01"), Value: 1938249.1}})
 
+	// Batch B18: the Banque de France's TEC 10 (the OAT-Bund spread beside
+	// the MTS one).
+	put(config.SourceBdF, "FR_TEC10", config.UnitsRate, weekdays(last, 30, 3.49))
+	// Batch B18: the Finance Agency's sums since the start of the year
+	// (redemptions negative, as published).
+	put(config.SourceDebtDE, "DE_BORROW_YTD", config.UnitsMillionsEUR, []model.Observation{{Date: day("2026-09-01"), Value: 387900}, {Date: day("2026-10-01"), Value: 436800}})
+	put(config.SourceDebtDE, "DE_REDEEM_YTD", config.UnitsMillionsEUR, []model.Observation{{Date: day("2026-09-01"), Value: -283200}, {Date: day("2026-10-01"), Value: -319200}})
+
 	comp := &derived.Computer{Store: st, Config: cfg, Defs: cfg.Derived, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return fetched }}
 	for _, r := range comp.Run(ctx) {
-		if r.Name != "UST_BUND" && r.Outcome != derived.OutcomeUpdated { // no DGS10 in this store
+		if r.Name != "UST_BUND" && r.Name != "UST_GILT_2Y" && r.Outcome != derived.OutcomeUpdated { // no DGS10, DGS2 in this store
 			t.Fatalf("derived %s: %+v", r.Name, r)
 		}
 	}
-	for id, want := range map[string]float64{"ESTR_DFR": -7, "EXCESS_LIQ": 2268000, "NETEXP_EA": 147800.2} {
+	for id, want := range map[string]float64{"ESTR_DFR": -7, "EXCESS_LIQ": 2268000, "NETEXP_EA": 147800.2, "ECB_FWD_3M_DFR": 10, "ECB_FWD_1Y_DFR": 25, "DE_NET_BORROW_YTD": 117600, "OAT_BUND_TEC": 21} {
 		obs, err := st.Observations(ctx, "derived", id, time.Time{})
 		if err != nil || len(obs) == 0 || math.Abs(obs[len(obs)-1].Value-want) > 0.01 {
 			t.Errorf("%s = %+v, %v; want %v", id, obs, err, want)
@@ -137,7 +150,7 @@ func TestEuropeRowsAndFlags(t *testing.T) {
 	}
 	// 2026-11 is the month of the period end (W45): 3.0 − 10·0.04 = 2.6;
 	// the forecast runs to 2027-09: 3.0 − 20·0.04 = 2.2.
-	if !strings.Contains(monetary, "| Wage tracker ЕЦБ, г/г | 2026-11-01 | 2.6% |") || !strings.Contains(monetary, "прогноз на 2027-09: 2.2%") {
+	if !strings.Contains(monetary, "| [WAGE_TRACKER] Wage tracker ЕЦБ, г/г | 2026-11-01 | 2.6% |") || !strings.Contains(monetary, "прогноз на 2027-09: 2.2%") {
 		t.Errorf("wage tracker row:\n%s", monetary)
 	}
 	// §12.7: twelve rows from the config, none of the US sentiment rows.
@@ -204,7 +217,7 @@ func TestEuropeRowsAndFlags(t *testing.T) {
 			t.Errorf("markets_eu has the row %s", id)
 		}
 	}
-	for _, want := range []string{"| EUR/USD | 2026-11-06 | 1.1228 |", "| BTP-Bund 10Y | 2026-11-06 | 102 б.п. |"} {
+	for _, want := range []string{"| [EURUSD=X] EUR/USD | 2026-11-06 | 1.1228 |", "| [BTP_BUND] BTP-Bund 10Y | 2026-11-06 | 102 б.п. |"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markets_eu.md has no %q", want)
 		}

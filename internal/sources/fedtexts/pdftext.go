@@ -14,9 +14,12 @@ import (
 
 // The press conference transcript is published only as a PDF. The Fed's
 // transcripts are simple PDFs: Flate-compressed page content streams
-// drawing literal strings in single-byte (WinAnsi) TrueType fonts, page
-// header and footer marked as /Artifact. pdfText reads exactly that with the
-// standard library; a PDF it cannot read (hex-coded CID fonts, no text) is an
+// drawing strings in single-byte (WinAnsi) TrueType fonts, page header and
+// footer marked as /Artifact. Some (Acrobat PDFMaker for Word: 2024-11-07,
+// 2025-01-29, 2025-03-19, 2026-06-17) show a few glyphs in a Type0 font,
+// two-byte <hex> codes read through its ToUnicode map; their fonts and
+// pages sit in object streams. pdfText reads that with the standard
+// library; a PDF it cannot read (other fonts without a map, no text) is an
 // error, so no garbage is stored.
 
 var (
@@ -28,49 +31,72 @@ var (
 var errPDFText = errors.New("pdf: no readable text (only single-byte fonts are supported)")
 
 // pdfText returns the text of a PDF, one paragraph per speaker turn, pages
-// in footer order ("Page N of M") or else in file order, headers and
-// footers left out.
+// in page-tree order, headers and footers left out. Without a page tree the
+// content streams are read in file order, sorted by their footer ("Page N
+// of M"), and a <hex> string (a font pdfText cannot know) is an error. The
+// footer does not order a page tree: some pages lack it (2026-06-17, pages
+// 7 and 8).
 func pdfText(b []byte) (string, error) {
 	type page struct {
 		n    int
 		text string
 	}
 	var pages []page
-	for _, m := range streamStart.FindAllIndex(b, -1) {
-		end := bytes.Index(b[m[1]:], []byte("endstream"))
-		if end < 0 {
-			continue
-		}
-		data, ok := inflate(b[m[1] : m[1]+end])
-		if !ok || !isContent(data) {
-			continue
-		}
-		body, artifacts, err := contentText(data)
+	add := func(data []byte, fonts map[pdfName]*pdfFont) error {
+		body, artifacts, err := contentText(data, fonts)
 		if err != nil {
-			return "", err
+			return err
 		}
 		if strings.TrimSpace(body) == "" {
-			continue
+			return nil
 		}
 		n := 0
 		if pm := pageOf.FindStringSubmatch(artifacts); pm != nil {
 			n, _ = strconv.Atoi(pm[1])
 		}
 		pages = append(pages, page{n, body})
+		return nil
 	}
-	sort.SliceStable(pages, func(i, j int) bool { return pages[i].n < pages[j].n })
+	tree, inTree := readObjects(b).pages()
+	if inTree {
+		for _, p := range tree {
+			if err := add(p.content, p.fonts); err != nil {
+				return "", err
+			}
+		}
+	} else {
+		for _, m := range streamStart.FindAllIndex(b, -1) {
+			end := bytes.Index(b[m[1]:], []byte("endstream"))
+			if end < 0 {
+				continue
+			}
+			data, ok := inflate(b[m[1] : m[1]+end])
+			if !ok || !isContent(data) {
+				continue
+			}
+			if err := add(data, nil); err != nil {
+				return "", err
+			}
+		}
+	}
+	if !inTree {
+		sort.SliceStable(pages, func(i, j int) bool { return pages[i].n < pages[j].n })
+	}
 	var parts []string
 	for _, p := range pages {
 		parts = append(parts, p.text)
 	}
 	text := paragraphs(strings.Join(parts, "\n"))
-	letters := 0
+	letters, unknown := 0, 0
 	for _, r := range text {
 		if unicode.IsLetter(r) {
 			letters++
 		}
+		if r == '\uFFFD' {
+			unknown++
+		}
 	}
-	if len(text) < 200 || letters*2 < len([]rune(text)) {
+	if len(text) < 200 || letters*2 < len([]rune(text)) || unknown*100 > len([]rune(text)) {
 		return "", errPDFText
 	}
 	return text, nil
@@ -105,8 +131,10 @@ func isContent(d []byte) bool {
 
 // contentText interprets the text operators of a content stream: body is
 // the text outside /Artifact marked content, one line per text line;
-// artifacts is the header and footer text.
-func contentText(d []byte) (body, artifacts string, err error) {
+// artifacts is the header and footer text. Strings are decoded by the
+// current font (Tf) of fonts; with nil fonts (no page tree) literal strings
+// are WinAnsi and a <hex> string is an error.
+func contentText(d []byte, fonts map[pdfName]*pdfFont) (body, artifacts string, err error) {
 	var out, art strings.Builder
 	var operands []any // string, float64, []any, name (pdfName)
 	var marks []bool   // marked-content stack: true for /Artifact
@@ -125,6 +153,14 @@ func contentText(d []byte) (body, artifacts string, err error) {
 			out.WriteString(s)
 		}
 	}
+	var font *pdfFont
+	show := func(s pdfString, hex bool) error {
+		if fonts == nil && hex {
+			return errPDFText // a CID font without its map
+		}
+		w(font.text(s))
+		return nil
+	}
 	lex := &pdfLexer{b: d}
 	for {
 		tok, ok, lerr := lex.next()
@@ -140,6 +176,12 @@ func contentText(d []byte) (body, artifacts string, err error) {
 			continue
 		}
 		switch op {
+		case "Tf":
+			if len(operands) >= 2 {
+				if n, ok := operands[len(operands)-2].(pdfName); ok {
+					font = fonts[n]
+				}
+			}
 		case "BDC", "BMC":
 			isArt := false
 			for _, o := range operands {
@@ -167,8 +209,15 @@ func contentText(d []byte) (body, artifacts string, err error) {
 				w("\n")
 			}
 			if len(operands) > 0 {
-				if s, ok := operands[len(operands)-1].(string); ok {
-					w(s)
+				switch s := operands[len(operands)-1].(type) {
+				case pdfString:
+					if err := show(s, false); err != nil {
+						return "", "", err
+					}
+				case hexString:
+					if err := show(pdfString(s), true); err != nil {
+						return "", "", err
+					}
 				}
 			}
 		case "TJ":
@@ -176,8 +225,14 @@ func contentText(d []byte) (body, artifacts string, err error) {
 				if arr, ok := operands[len(operands)-1].([]any); ok {
 					for _, e := range arr {
 						switch v := e.(type) {
-						case string:
-							w(v)
+						case pdfString:
+							if err := show(v, false); err != nil {
+								return "", "", err
+							}
+						case hexString:
+							if err := show(pdfString(v), true); err != nil {
+								return "", "", err
+							}
 						case float64:
 							if v < -250 { // a gap wider than a quarter em reads as a space
 								w(" ")
@@ -208,14 +263,17 @@ type (
 	pdfName string
 )
 
-// pdfLexer reads the tokens of a content stream.
+// pdfLexer reads the tokens of a content stream. In values mode (objects,
+// CMaps) "<<", ">>", "[" and "]" are tokens for the parser; otherwise
+// dictionaries are skipped and an array is read whole.
 type pdfLexer struct {
-	b []byte
-	i int
+	b      []byte
+	i      int
+	values bool
 }
 
-// next returns a string, float64, []any, pdfName or pdfOp; ok is false at
-// the end.
+// next returns a pdfString, hexString, float64, []any, pdfName or pdfOp;
+// ok is false at the end.
 func (l *pdfLexer) next() (tok any, ok bool, err error) {
 	for l.i < len(l.b) {
 		c := l.b[l.i]
@@ -230,9 +288,17 @@ func (l *pdfLexer) next() (tok any, ok bool, err error) {
 			l.i++
 			return l.literal(), true, nil
 		case c == '<' && l.i+1 < len(l.b) && l.b[l.i+1] == '<', c == '>' && l.i+1 < len(l.b) && l.b[l.i+1] == '>':
-			l.i += 2 // dictionaries (marked-content properties) are skipped
+			l.i += 2
+			if l.values {
+				return pdfOp(l.b[l.i-2 : l.i]), true, nil
+			}
+			// dictionaries (marked-content properties) are skipped
 		case c == '<':
-			return nil, false, errPDFText // hex string: a CID font
+			l.i++
+			return l.hex(), true, nil
+		case l.values && (c == '[' || c == ']'):
+			l.i++
+			return pdfOp(l.b[l.i-1 : l.i]), true, nil
 		case c == '[':
 			l.i++
 			var arr []any
@@ -281,10 +347,11 @@ func (l *pdfLexer) next() (tok any, ok bool, err error) {
 	return nil, false, nil
 }
 
-// literal reads a (string) after its "(": escapes, nested parentheses,
-// WinAnsi bytes.
-func (l *pdfLexer) literal() string {
-	var sb strings.Builder
+// literal reads a (string) after its "(": escapes, nested parentheses. The
+// escapes \n, \r, \t read as a space and \b, \f as nothing, as when
+// the bytes were decoded here.
+func (l *pdfLexer) literal() pdfString {
+	var out []byte
 	depth := 1
 	for l.i < len(l.b) {
 		c := l.b[l.i]
@@ -292,15 +359,13 @@ func (l *pdfLexer) literal() string {
 		switch c {
 		case '\\':
 			if l.i >= len(l.b) {
-				return sb.String()
+				return out
 			}
 			e := l.b[l.i]
 			l.i++
 			switch e {
-			case 'n', 'r':
-				sb.WriteByte(' ')
-			case 't':
-				sb.WriteByte(' ')
+			case 'n', 'r', 't':
+				out = append(out, ' ')
 			case 'b', 'f':
 			case '\r', '\n':
 				// line continuation
@@ -311,25 +376,61 @@ func (l *pdfLexer) literal() string {
 						v = v*8 + int(l.b[l.i]-'0')
 						l.i++
 					}
-					sb.WriteRune(winAnsi(byte(v)))
+					out = append(out, byte(v))
 				} else {
-					sb.WriteRune(winAnsi(e))
+					out = append(out, e)
 				}
 			}
 		case '(':
 			depth++
-			sb.WriteByte('(')
+			out = append(out, '(')
 		case ')':
 			depth--
 			if depth == 0 {
-				return sb.String()
+				return out
 			}
-			sb.WriteByte(')')
+			out = append(out, ')')
 		default:
-			sb.WriteRune(winAnsi(c))
+			out = append(out, c)
 		}
 	}
-	return sb.String()
+	return out
+}
+
+// hex reads a <hex> string after its "<": white space inside is ignored, a
+// missing last digit is 0.
+func (l *pdfLexer) hex() hexString {
+	var out []byte
+	var digits []byte
+	for l.i < len(l.b) {
+		c := l.b[l.i]
+		l.i++
+		if c == '>' {
+			break
+		}
+		if v, ok := hexDigit(c); ok {
+			digits = append(digits, v)
+		}
+	}
+	if len(digits)%2 == 1 {
+		digits = append(digits, 0)
+	}
+	for i := 0; i < len(digits); i += 2 {
+		out = append(out, digits[i]<<4|digits[i+1])
+	}
+	return out
+}
+
+func hexDigit(c byte) (byte, bool) {
+	switch {
+	case c >= '0' && c <= '9':
+		return c - '0', true
+	case c >= 'a' && c <= 'f':
+		return c - 'a' + 10, true
+	case c >= 'A' && c <= 'F':
+		return c - 'A' + 10, true
+	}
+	return 0, false
 }
 
 func isPDFSpace(c byte) bool {

@@ -7,7 +7,7 @@ generated_at: 2026-11-08T16:00:04+01:00
 kind: weekly
 sources_ok: [telegram]
 sources_failed: []
-stats: { posts_total: 5, junk_dropped: 0, duplicates_merged: 0, image_only_dropped: 0, calendar_dropped: 0, announce_dropped: 0, caption_dropped: 0, product_dropped: 0, eu_only: 0, global_dropped: 0, size_dropped: 0, uncategorized: 0, opinions: 1, opinions_brief: 0, news: 4 }
+stats: { posts_total: 5, junk_dropped: 0, duplicates_merged: 0, image_only_dropped: 0, calendar_dropped: 0, announce_dropped: 0, caption_dropped: 0, product_dropped: 0, non_market_dropped: 0, eu_only: 1, global_dropped: 0, size_dropped: 0, uncategorized: 0, opinions: 1, opinions_brief: 0, news: 3 }
 ---
 
 # EU News — 2026-W45
@@ -40,10 +40,10 @@ stats: { posts_total: 5, junk_dropped: 0, duplicates_merged: 0, image_only_dropp
 
 | Канал | Постов | Доля | Профиль |
 |---|---|---|---|
-| @marketnews_ua | 4 | 80% | укр. рыночная лента: быстрые новости, цифры релизов, отчёты, ссылки на подкасты |
-| @macro_views | 1 | 20% | рус. макро-аналитика, авторские выводы о ставках, ликвидности и AI-капексе |
+| @marketnews_ua | 3 | 75% | укр. рыночная лента: быстрые новости, цифры релизов, отчёты, ссылки на подкасты |
+| @macro_views | 1 | 25% | рус. макро-аналитика, авторские выводы о ставках, ликвидности и AI-капексе |
 
-⚠ @marketnews_ua — 80% постов недели: картина недели — в основном взгляд одного канала.
+⚠ @marketnews_ua — 75% постов недели: картина недели — в основном взгляд одного канала.
 
 ## 1. Сюрпризы недели
 
@@ -61,13 +61,9 @@ stats: { posts_total: 5, junk_dropped: 0, duplicates_merged: 0, image_only_dropp
 ЕЦБ, на мой взгляд, закончил цикл: депозитная ставка 2.50% останется до лета, евро держится на разнице ставок.
 https://t.me/macro_views/601
 
+Без постов за неделю: ФРС и ставки, Фискал и госдолг, Политика США, Энергия и геополитика, AI и техсектор, Корпоративные отчёты, Рынок и позиционирование, Глобально.
+
 ## 3. Новости
-
-### ФРС и ставки
-
-#### 2026-11-03 09:00 — @marketnews_ua
-🏦Ймовірність утримання ставки ФРС у грудні вже 70% проти 62% тиждень тому.
-https://t.me/marketnews_ua/501
 
 ### Европа и ЕЦБ
 
@@ -87,6 +83,12 @@ https://t.me/marketnews_ua/503
 🛢 Brent +3%: OPEC+ продовжить скорочення видобутку.
 https://t.me/marketnews_ua/504
 
+Без постов за неделю: ФРС и ставки, Фискал и госдолг, Политика США, Энергия и геополитика, AI и техсектор, Корпоративные отчёты, Рынок и позиционирование.
+
 ## 4. Отфильтровано
 
-Ничего не отфильтровано.
+| Причина | Постов |
+|---|---|
+| Только посты с тегами usa_* | 1 |
+
+Полный список — `archive/2026-W45/news_filtered.md` (агентам не передаётся).

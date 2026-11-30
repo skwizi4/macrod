@@ -2,6 +2,7 @@ package export
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -197,5 +198,144 @@ func TestCurveSpread(t *testing.T) {
 	}
 	if l, _, _ := curveSpread(ten, view{}); l != dash {
 		t.Errorf("no common day: %s", l)
+	}
+}
+
+// Section 0 on Monday: the master's report, no moves of the week yet.
+func TestDailyWeekMonday(t *testing.T) {
+	t.Parallel()
+	cfg := dailyConfig(t)
+	st, err := store.Open(context.Background(), cfg.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	seedDaily(t, st)
+	body := runDaily(t, cfg, st, "2026-11-23T07:00:00Z", nil, true).Body
+	for _, want := range []string{
+		"## 0. Неделя на сегодня",
+		"- **США:** ⚠ отчёта мастера в `masters/usa/` нет",
+		"Торговая неделя ещё не началась: закрытий этой недели нет (последние — 2026-11-20 (Пт)",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("brief has no %q", want)
+		}
+	}
+}
+
+// Section 0 on Wednesday: the latest master report with the distance to
+// its invalidation level, the moves since Friday's close.
+func TestDailyWeekContext(t *testing.T) {
+	t.Parallel()
+	cfg := dailyConfig(t)
+	st, err := store.Open(context.Background(), cfg.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	s := seeder{t, st}
+	at := ts("2026-11-25T06:00:00Z")
+	s.series("yahoo", "^NDX", "NASDAQ 100", "usa_master", "D", "Index", weekdaysObs("2025-11-03", "2026-11-24", 20000, 21000, 21420, 21630), at)
+	s.series("ust_curve", "UST_2Y", "UST 2Y", "usa_fiscal", "D", config.UnitsRate, []model.Observation{
+		{Date: day("2026-11-20"), Value: 4.76}, {Date: day("2026-11-24"), Value: 4.70}}, at)
+	s.series("ust_curve", "UST_10Y", "UST 10Y", "usa_fiscal", "D", config.UnitsRate, []model.Observation{
+		{Date: day("2026-11-20"), Value: 5.04}, {Date: day("2026-11-24"), Value: 5.02}}, at)
+	pub := func(name, body string) {
+		p := filepath.Join(cfg.Export.ExchangeDir, "masters", "usa", name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pub("2026-W46.md", "Неделя: 2026-W46 | Агент: USA Master\n")
+	pub("2026-W47.md", "Неделя: 2026-W47 | Агент: USA Master\n\n```yaml\nforecast:\n  - instrument: NASDAQ\n    direction: down\n    invalidation: 22000\n```\n")
+	pub("2026-W48.md", "the current week: not out yet in a real run, never read")
+
+	body := runDaily(t, cfg, st, "2026-11-25T07:00:00Z", nil, true).Body
+	if testing.Verbose() {
+		t.Log(body)
+	}
+	for _, want := range []string{
+		"- **США:** `masters/usa/2026-W47.md` (2026-W47)",
+		"  - прогноз: NASDAQ down, слом 22 000; закрытие 2026-11-24 21 630 — до слома +1.7%",
+		"С закрытия 2026-11-20 (Пт) до последнего закрытия",
+		"| NASDAQ 100 | 21 000 | 2026-11-24 | 21 630 | +3.0% |",
+		"| США 2Y | 4.76% | 2026-11-24 | 4.70% | −6 |",
+		"| США 10Y−2Y | +28 | 2026-11-24 | +32 | +4 |",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("brief has no %q", want)
+		}
+	}
+	if strings.Contains(body, "2026-W48") {
+		t.Error("a report of the current week is read")
+	}
+
+	// the latest report is two weeks old: said so
+	if err := os.Remove(filepath.Join(cfg.Export.ExchangeDir, "masters", "usa", "2026-W47.md")); err != nil {
+		t.Fatal(err)
+	}
+	body = runDaily(t, cfg, st, "2026-11-25T07:00:00Z", nil, true).Body
+	if !strings.Contains(body, "`masters/usa/2026-W46.md` (2026-W46) — ⚠ свежего отчёта за 2026-W47 нет — последний за 2026-W46") {
+		t.Errorf("stale report not said:\n%s", body[:min(len(body), 1500)])
+	}
+}
+
+// B10: a Forex Factory event of the common calendar is in «Сегодня» with
+// its consensus; an event of ours with an alias gets the feed's consensus
+// instead of the posts' expectation.
+func TestDailyBriefConsensus(t *testing.T) {
+	t.Parallel()
+	cfg := dailyConfig(t)
+	cfg.Consensus = config.Consensus{Enabled: true, Currencies: map[string]string{"USD": "usa"},
+		Events: []config.ConsensusAlias{
+			{FF: "CPI m/m", Currency: "USD", Series: "CPIAUCSL", Transform: "mom", Scale: 1},
+			{FF: "Flash Manufacturing PMI", Currency: "USD", Calendar: true, Name: "PMI обраб. промышленности США (флеш)", Importance: "high"},
+		}}
+	st, err := store.Open(context.Background(), cfg.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	seedDaily(t, st)
+	ctx := context.Background()
+	cpi, pmi := ts("2026-11-23T13:30:00Z"), ts("2026-11-23T14:45:00Z")
+	if err := st.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := store.UpsertConsensus(tx, []model.ConsensusEvent{
+			{Source: store.ConsensusFF, Area: "USD", Title: "CPI m/m", ScheduledAt: cpi, Impact: "High", Forecast: "0.2%", Previous: "0.3%"},
+			{Source: store.ConsensusFF, Area: "USD", Title: "Flash Manufacturing PMI", ScheduledAt: pmi, Impact: "Medium", Forecast: "54.5", Previous: "56.0"},
+		}, ts("2026-11-22T12:00:00Z")); err != nil {
+			return err
+		}
+		e := model.ReleaseEvent{Source: model.SourceConsensus, Name: "PMI обраб. промышленности США (флеш)", ScheduledAt: pmi, Region: "usa", Importance: "high",
+			Related: model.Related{Consensus: "USD|Flash Manufacturing PMI"}}
+		_, err := store.SyncReleases(tx, e.Source, e.Name, pmi, pmi.Add(time.Second), []model.ReleaseEvent{e})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The CPI event of the seed publishes CPIAUCSL.
+	if err := st.Write(ctx, func(tx *sql.Tx) error {
+		e := model.ReleaseEvent{Source: "fred_release", Name: "Consumer Price Index", ScheduledAt: cpi, Region: "usa", Importance: "high",
+			Related: model.Related{ReleaseID: 10, Series: []string{"CPIAUCSL"}}}
+		_, err := store.SyncReleases(tx, e.Source, e.Name, cpi, cpi.Add(time.Second), []model.ReleaseEvent{e})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	body := runDaily(t, cfg, st, "2026-11-23T07:00:00Z", nil, true).Body
+	for _, want := range []string{
+		"| 15:45 | USA | PMI обраб. промышленности США (флеш) | ★★★ |",
+		"консенсус FF: 54.5",
+		"консенсус FF: CPI m/m 0.2%",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("brief has no %q", want)
+		}
+	}
+	if strings.Contains(body, "CPI (October) m/m: +0,3% (пост 11-22)") {
+		t.Error("the posts' expectation shown over the consensus")
 	}
 }

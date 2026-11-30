@@ -109,3 +109,38 @@ func TestHTMLText(t *testing.T) {
 		t.Error("blank input")
 	}
 }
+
+// B6: keep_if_contains keeps the items whose title has a word of the list,
+// whole words in any case: "EUR" in "EUR/USD"; "US" not in "Thus"; a footer
+// word in the body ("Fed", "Senate") does not let an item through.
+func TestKeepIfContains(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "rss", "keep_feed.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) }))
+	defer srv.Close()
+	cfg := config.RSSFeed{Name: "ing_think", URL: srv.URL, Region: "eu", Type: "opinion", HistoryDays: 30,
+		KeepIfContains: []string{"Eurozone", "ECB", "EUR", "FX Daily", "Rates Spark", "Fed", "Senate", "US"}}
+	if err := cfg.CompileKeep(); err != nil {
+		t.Fatal(err)
+	}
+	f := New(cfg, httpx.New(httpx.WithInterval(0), httpx.WithRetries(0, 0)), nil)
+	f.Now = func() time.Time { return time.Date(2026, 11, 23, 13, 0, 0, 0, time.UTC) }
+	docs, _, err := f.FetchDocuments(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range docs {
+		got = append(got, d.Title)
+	}
+	want := []string{"FX Daily: Uneasy calm as markets stabilise", "Eurozone growth maintains its pace as France weakens further", "EUR/USD: the case for 1.20"}
+	if strings.Join(got, " | ") != strings.Join(want, " | ") {
+		t.Errorf("kept %q, want %q", got, want)
+	}
+	empty := config.RSSFeed{KeepIfContains: []string{"ECB", "  "}}
+	if err := empty.CompileKeep(); err == nil || !strings.Contains(err.Error(), "keep_if_contains[1] is empty") {
+		t.Errorf("an empty word: err = %v", err)
+	}
+}

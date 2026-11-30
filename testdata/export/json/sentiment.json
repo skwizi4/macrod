@@ -277,6 +277,36 @@
         }
       },
       {
+        "label": "USD/JPY",
+        "values": [
+          {
+            "value": 0.18655255750912314,
+            "unit": "percent"
+          },
+          {
+            "value": 0.08871488956117002,
+            "unit": "percent"
+          },
+          {
+            "value": -0.01791924309116899,
+            "unit": "percent"
+          },
+          {
+            "value": -0.12206471798377194,
+            "unit": "percent"
+          },
+          {
+            "value": -0.21238429894275823,
+            "unit": "percent"
+          }
+        ],
+        "best": "2026-10-23",
+        "best_value": {
+          "value": -0.21238429894275823,
+          "unit": "percent"
+        }
+      },
+      {
         "label": "WTI",
         "values": [
           {
@@ -596,18 +626,154 @@
       "flags": []
     },
     {
-      "label": "XLU/SPY (коммунальные)",
+      "label": "XLK/SPY (технологии)",
       "date": "2026-10-23",
       "level": {
-        "value": 0.12583916998459704,
+        "value": 0.4311081403121277,
         "unit": "ratio"
       },
       "change_1w": {
-        "value": 0.5229849002515774,
+        "value": 2.8485060222332104,
         "unit": "percent"
       },
       "change_4w": {
-        "value": -0.02865617059208958,
+        "value": 0.6916456520311476,
+        "unit": "percent"
+      },
+      "flags": []
+    },
+    {
+      "label": "XLC/SPY (связь)",
+      "date": "2026-10-23",
+      "level": {
+        "value": 0.1713359876776425,
+        "unit": "ratio"
+      },
+      "change_1w": {
+        "value": 2.9269460146815307,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.6380089066030159,
+        "unit": "percent"
+      },
+      "flags": []
+    },
+    {
+      "label": "XLY/SPY (товары не первой необходимости)",
+      "date": "2026-10-23",
+      "level": {
+        "value": 0.34653724316312595,
+        "unit": "ratio"
+      },
+      "change_1w": {
+        "value": 2.01136198103693,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.6589421030638087,
+        "unit": "percent"
+      },
+      "flags": []
+    },
+    {
+      "label": "XLF/SPY (финансы)",
+      "date": "2026-10-23",
+      "level": {
+        "value": 0.0791653346508181,
+        "unit": "ratio"
+      },
+      "change_1w": {
+        "value": 2.7177207898223976,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.47661360714044143,
+        "unit": "percent"
+      },
+      "flags": []
+    },
+    {
+      "label": "XLI/SPY (промышленность)",
+      "date": "2026-10-23",
+      "level": {
+        "value": 0.22018948530907614,
+        "unit": "ratio"
+      },
+      "change_1w": {
+        "value": 1.1630883297765182,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.5021563296855769,
+        "unit": "percent"
+      },
+      "flags": []
+    },
+    {
+      "label": "XLB/SPY (материалы)",
+      "date": "2026-10-23",
+      "level": {
+        "value": 0.131855037926124,
+        "unit": "ratio"
+      },
+      "change_1w": {
+        "value": 0.43172172845107326,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.29212009242429726,
+        "unit": "percent"
+      },
+      "flags": []
+    },
+    {
+      "label": "XLRE/SPY (недвижимость)",
+      "date": "2026-10-23",
+      "level": {
+        "value": 0.06203318899125229,
+        "unit": "ratio"
+      },
+      "change_1w": {
+        "value": 2.230988412431434,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.6849743483664517,
+        "unit": "percent"
+      },
+      "flags": []
+    },
+    {
+      "label": "XLE/SPY (энергетика)",
+      "date": "2026-10-23",
+      "level": {
+        "value": 0.13393298264988812,
+        "unit": "ratio"
+      },
+      "change_1w": {
+        "value": 1.2958892293415847,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.07399345940135582,
+        "unit": "percent"
+      },
+      "flags": []
+    },
+    {
+      "label": "XLV/SPY (здравоохранение)",
+      "date": "2026-10-23",
+      "level": {
+        "value": 0.22366241390333924,
+        "unit": "ratio"
+      },
+      "change_1w": {
+        "value": 1.7075244563184544,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.16527282650291575,
         "unit": "percent"
       },
       "flags": []
@@ -630,18 +796,35 @@
       "flags": []
     },
     {
-      "label": "XLE/SPY (энергетика)",
+      "label": "XLU/SPY (коммунальные)",
       "date": "2026-10-23",
       "level": {
-        "value": 0.13393298264988812,
+        "value": 0.12583916998459704,
         "unit": "ratio"
       },
       "change_1w": {
-        "value": 1.2958892293415847,
+        "value": 0.5229849002515774,
         "unit": "percent"
       },
       "change_4w": {
-        "value": 0.07399345940135582,
+        "value": -0.02865617059208958,
+        "unit": "percent"
+      },
+      "flags": []
+    },
+    {
+      "label": "TLT/SHY (длинные / короткие UST)",
+      "date": "2026-10-23",
+      "level": {
+        "value": 1.059608120868744,
+        "unit": "ratio"
+      },
+      "change_1w": {
+        "value": -2.5099939816496497,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": -0.5378975591482815,
         "unit": "percent"
       },
       "flags": []

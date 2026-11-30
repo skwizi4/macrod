@@ -45,6 +45,7 @@ var fredMeta = map[string][2]string{
 	"NASDAQCOM": {"d", "Index Feb 5, 1971=100"}, "NETEXP": {"q", "Billions of Dollars"}, "OPHNFB": {"q", "Index 2017=100"},
 	"PAYEMS": {"m", "Thousands of Persons"}, "PCE": {"m", "Billions of Dollars"}, "PCEPI": {"m", "Index 2017=100"},
 	"PCEPILFE": {"m", "Index 2017=100"}, "PPIFES": {"m", "Index Apr 2010=100"}, "PPIFIS": {"m", "Index Nov 2009=100"},
+	"RSAFS": {"m", "Millions of Dollars"}, "RSFSXMV": {"m", "Millions of Dollars"},
 	"WRMFNS":  {"w", "Billions of Dollars"},
 	"PSAVERT": {"m", "Percent"}, "RPONTSYD": {"d", "Billions of US Dollars"}, "RRPONTSYD": {"d", "Billions of US Dollars"},
 	"SOFR": {"d", "Percent"}, "STICKCPIM159SFRBATL": {"m", "Percent Change from Year Ago"}, "T10YIE": {"d", "Percent"},
@@ -57,7 +58,9 @@ var fredMeta = map[string][2]string{
 // bases are rough real levels of the series (October 2026), so the
 // synthetic files read plausibly.
 var bases = map[string]float64{
-	"GDPC1": 24000, "GDP": 31000, "GDPDEF": 128, "GDPNOW": 2.5, "PCE": 21000, "NETEXP": -900, "PSAVERT": 4.5,
+	// B11: the megacaps of markets_usa.md
+	"NVDA": 180, "MSFT": 510, "AAPL": 270, "AMZN": 230, "GOOGL": 280, "META": 640, "AVGO": 350, "TSLA": 430,
+	"GDPC1": 24000, "GDP": 31000, "GDPDEF": 128, "GDPNOW": 2.5, "PCE": 21000, "NETEXP": -900, "PSAVERT": 4.5, "RSAFS": 748000, "RSFSXMV": 611000,
 	"UMCSENT": 60, "MICH": 3.2, "UNRATE": 4.2, "JTSJOL": 7300, "JTSJOR": 4.4, "UNEMPLOY": 7200, "CES0500000003": 36,
 	"ECIALLCIV": 170, "JTSHIL": 5300, "JTSQUR": 2.0, "ULCNFB": 120, "OPHNFB": 115, "PAYEMS": 158000, "ICSA": 225000,
 	"CCSA": 1900000, "CPIAUCSL": 320, "CPILFESL": 325, "CUSR0000SAH1": 410, "CUSR0000SASL2RS": 450, "CUSR0000SACL1E": 168, "STICKCPIM159SFRBATL": 3.2, "PPIFIS": 150,
@@ -70,6 +73,11 @@ var bases = map[string]float64{
 	// Yahoo symbols without a recorded chart.
 	"NQ=F": 29000, "^GSPC": 7600, "^MOVE": 100, "DX-Y.NYB": 100, "GC=F": 4000, "HG=F": 6.5, "NG=F": 3.0,
 	"^VIX3M": 21, "^SKEW": 150, "ZT=F": 104, "SPY": 680, "RSP": 190, "QQQ": 620, "QQEW": 150, "IWM": 250, "SMH": 380, "XLU": 85, "XLP": 80, "XLE": 90,
+	// B1: FX, indices, silver, bond and sector ETFs.
+	"JPY=X": 152, "CAD=X": 1.4, "CHF=X": 0.8, "^DJI": 47000, "^RUT": 2450, "SI=F": 50, "IEF": 96, "SHY": 83, "TLT": 89,
+	"XLK": 290, "XLC": 115, "XLY": 235, "XLF": 53, "XLI": 150, "XLB": 90, "XLRE": 42, "XLV": 150,
+	// B7: Canada (Bank of Canada) and Japan (MoF) yields, the BoC rate.
+	"CA_2Y": 2.5, "CA_10Y": 3.2, "BOC_RATE": 2.25, "JGB_2Y": 0.95, "JGB_10Y": 1.65,
 }
 
 // trends are the growth per observation by frequency.
@@ -239,9 +247,30 @@ func seed(t *testing.T, cfg *config.Config, st *store.Store) {
 		_, err := store.UpsertObservations(tx, "fred", "GDPNOW", []model.Observation{{Date: day("2026-07-01"), Value: 2.4}}, ts("2026-10-24T15:00:00Z"))
 		return err
 	})
+	// B7: Bank of Canada and MoF Japan daily series (UST_CA_2Y, UST_JGB_2Y
+	// are derived from them). The policy rate is a level, not a walk.
+	for _, src := range []struct {
+		name string
+		ns   config.NumericSource
+	}{{config.SourceBoC, cfg.BoC}, {config.SourceMoF, cfg.MoF}} {
+		for _, sc := range src.ns.Series {
+			if bases[sc.ID] == 0 {
+				t.Fatalf("%s %s: no synthetic base", src.name, sc.ID)
+			}
+			var obs []model.Observation
+			for i, d := range dates("d", day("2025-06-02"), day("2026-10-23"), 0) {
+				v := math.Round(synth(sc.ID, "d", bases[sc.ID], i)*100) / 100
+				if sc.ID == "BOC_RATE" {
+					v = bases[sc.ID]
+				}
+				obs = append(obs, model.Observation{Date: d, Value: v})
+			}
+			s.series(src.name, sc.ID, sc.Label, sc.Agent, "d", sc.Units, obs, initialLoadAt)
+		}
+	}
 	// Derived series: the history at the initial load, this week's after
 	// the H.4.1.
-	comp := &derived.Computer{Store: st, Defs: cfg.Derived, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return initialLoadAt }}
+	comp := &derived.Computer{Store: st, Config: cfg, Defs: cfg.Derived, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return initialLoadAt }}
 	comp.Run(ctx)
 
 	// Yahoo: recorded charts where there are fixtures, synthetic otherwise.
@@ -263,11 +292,18 @@ func seed(t *testing.T, cfg *config.Config, st *store.Store) {
 		if recorded[y.Symbol] {
 			continue
 		}
+		if bases[y.Symbol] == 0 {
+			t.Fatalf("yahoo %s: no synthetic base", y.Symbol)
+		}
+		units, scale := "USD", 100.0
+		if y.Units != "" {
+			units, scale = y.Units, 1e4 // as the collector stores it: USD/CAD is an exchange rate, 4 decimals
+		}
 		var obs []model.Observation
 		for i, d := range dates("d", day("2025-06-02"), day("2026-10-23"), 0) {
-			obs = append(obs, model.Observation{Date: d, Value: math.Round(synth(y.Symbol, "d", bases[y.Symbol], i)*100) / 100})
+			obs = append(obs, model.Observation{Date: d, Value: math.Round(synth(y.Symbol, "d", bases[y.Symbol], i)*scale) / scale})
 		}
-		s.series("yahoo", y.Symbol, y.Label, y.Agent, "d", "USD", obs, initialLoadAt)
+		s.series("yahoo", y.Symbol, y.Label, y.Agent, "d", units, obs, initialLoadAt)
 	}
 	// Cboe put/call ratios.
 	for _, c := range cboe.Series {
@@ -375,6 +411,12 @@ func seed(t *testing.T, cfg *config.Config, st *store.Store) {
 		// Outside the period: not exported.
 		{Source: fedtexts.Source, ExternalID: "old", DocType: "speech", Region: "usa", PublishedAt: ts("2026-10-15T16:00:00Z"),
 			Author: "x", Title: "Old", Body: "old"},
+		// The latest refunding before the period (B9, audit A6): named in a
+		// week without Treasury documents; the earlier day is not.
+		{Source: treasury.Source, ExternalID: "refunding-2026-08-03", DocType: "financing_estimates", Region: "usa", PublishedAt: ts("2026-08-03T19:00:00Z"),
+			Title: "Treasury Announces Marketable Borrowing Estimates", Body: "x", URL: "https://home.treasury.gov/news/press-releases/sb0001"},
+		{Source: treasury.Source, ExternalID: "refunding-2026-08-05", DocType: "refunding_statement", Region: "usa", PublishedAt: ts("2026-08-05T12:30:00Z"),
+			Title: "Quarterly Refunding Statement of Assistant Secretary", Body: "x", URL: "https://home.treasury.gov/news/press-releases/sb0002"},
 	} {
 		s.write(func(tx *sql.Tx) error { _, _, err := store.UpsertDocument(tx, d, initialLoadAt); return err })
 	}
@@ -989,5 +1031,111 @@ func TestWeeklyFOMCRefresh(t *testing.T) {
 		if !strings.Contains(f.Body, want) {
 			t.Errorf("missing %q in\n%s", want, f.Body)
 		}
+	}
+}
+
+// D32: FRED has the week up to Friday only on Monday; the Treasury curve,
+// fetched on Friday evening, completes DGS10 in the export and says so.
+// A Treasury day fetched after the period end stays out (§17.1).
+func TestWeeklyTreasuryFillsFRED(t *testing.T) {
+	t.Parallel()
+	cfg := testConfig(t)
+	ctx := context.Background()
+	st, err := store.Open(ctx, cfg.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	seed(t, cfg, st) // FRED up to Friday 2026-10-23
+	s := seeder{t, st}
+	var ten, two []model.Observation
+	for i, d := range dates("d", day("2026-10-23"), day("2026-10-30"), 0) {
+		ten = append(ten, model.Observation{Date: d, Value: 9 + float64(i)/100}) // 10-23 is FRED's: not taken
+		two = append(two, model.Observation{Date: d, Value: 3.5})
+	}
+	s.series("ust_curve", "UST_10Y", "UST 10Y (Treasury)", "usa_fiscal", "d", "Percent per Annum", ten, ts("2026-10-31T00:15:00Z"))
+	// 2Y: history up to Thursday loaded before the week's end, Friday only after it.
+	s.series("ust_curve", "UST_2Y", "UST 2Y (Treasury)", "usa_fiscal", "d", "Percent per Annum", two[:len(two)-1], ts("2026-10-30T00:15:00Z"))
+	s.series("ust_curve", "UST_2Y", "UST 2Y (Treasury)", "usa_fiscal", "d", "Percent per Annum", two[len(two)-1:], ts("2026-11-02T00:15:00Z"))
+	x := &Weekly{Store: st, Config: cfg, Now: func() time.Time { return ts("2026-11-01T15:00:04Z") }}
+	end, err := PeriodEndOfWeek("2026-W44", cfg.Location)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _, err := x.Render(ctx, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var km string
+	for _, f := range files {
+		if strings.HasSuffix(f.Path, "key_metrics_usa.md") {
+			km = f.Body
+		}
+	}
+	row := func(label string) string {
+		for _, l := range strings.Split(km, "\n") {
+			if strings.Contains(l, "| "+label+" |") || strings.Contains(l, "] "+label+" |") {
+				return l
+			}
+		}
+		t.Fatalf("no %s row in key metrics:\n%s", label, km)
+		return ""
+	}
+	if r := row("UST 10Y"); !strings.Contains(r, "| 2026-10-30 | 9.05% |") || !strings.Contains(r, filledFlag(config.SourceUSTCurve)) {
+		t.Errorf("10Y row = %s", r)
+	}
+	if r := row("UST 2Y"); !strings.Contains(r, "| 2026-10-29 |") || !strings.Contains(r, filledFlag(config.SourceUSTCurve)) {
+		t.Errorf("2Y row (Treasury fetched after the week) = %s", r)
+	}
+}
+
+// D33: UMich comes to FRED a month late; Nasdaq's actual of the month
+// completes UMCSENT: section 1 shows the new month, the table flags it.
+func TestWeeklyNasdaqFillsUMich(t *testing.T) {
+	t.Parallel()
+	cfg := testConfig(t)
+	ctx := context.Background()
+	st, err := store.Open(ctx, cfg.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	seed(t, cfg, st) // FRED UMCSENT up to 2026-10
+	s := seeder{t, st}
+	// The first Nasdaq month is the series' initial load (not a release);
+	// FRED has it already, so it is not taken.
+	s.series(config.SourceNasdaq, "UMCSENT", "UMich Sentiment (Nasdaq)", "usa_monetary", "m", "Index 1966:Q1=100",
+		[]model.Observation{{Date: day("2026-09-01"), Value: 70}}, ts("2026-09-25T22:40:00Z"))
+	s.series(config.SourceNasdaq, "UMCSENT", "UMich Sentiment (Nasdaq)", "usa_monetary", "m", "Index 1966:Q1=100",
+		[]model.Observation{{Date: day("2026-11-01"), Value: 51.5}}, ts("2026-10-30T22:40:00Z"))
+	x := &Weekly{Store: st, Config: cfg, Now: func() time.Time { return ts("2026-11-01T15:00:04Z") }}
+	end, err := PeriodEndOfWeek("2026-W44", cfg.Location)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _, err := x.Render(ctx, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mon string
+	for _, f := range files {
+		if strings.HasSuffix(f.Path, "monetary/current_week.md") {
+			mon = f.Body
+		}
+	}
+	var released, row string
+	for _, l := range strings.Split(mon, "\n") {
+		if strings.Contains(l, "| UMCSENT |") {
+			released = l
+		}
+		if strings.HasPrefix(l, "| [UMCSENT] UMich Sentiment |") {
+			row = l
+		}
+	}
+	if !strings.Contains(released, "| 51.5 |") || !strings.Contains(released, "76.4") {
+		t.Errorf("section 1 row = %q, want November 51.5 after October 76.4", released)
+	}
+	if !strings.Contains(row, "| 2026-11 | 51.5 |") || !strings.Contains(row, filledFlag(config.SourceNasdaq)) {
+		t.Errorf("table row = %q", row)
 	}
 }

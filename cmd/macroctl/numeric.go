@@ -3,15 +3,20 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"slices"
 	"syscall"
+	"time"
 
 	"macro-collector/internal/app"
 	"macro-collector/internal/collect"
 	"macro-collector/internal/config"
 	"macro-collector/internal/ingest"
+	"macro-collector/internal/sources"
+	"macro-collector/internal/sources/bdf"
+	"macro-collector/internal/sources/boc"
 	"macro-collector/internal/store"
 )
 
@@ -71,4 +76,56 @@ func runNumeric(env *app.Env, mode ingest.Mode, all bool, names ...string) error
 		return fmt.Errorf("%d series failed", failed)
 	}
 	return nil
+}
+
+// recordNumeric saves the fixtures of a numeric source into dir.
+func recordNumeric(env *app.Env, name string, src sources.NumericSource, dir string) error {
+	ctx := context.Background()
+	switch rec := src.(type) {
+	case *boc.Client:
+		var keys []string
+		for _, s := range env.Config.BoC.Series {
+			keys = append(keys, s.Key)
+		}
+		files, err := rec.RecordFixtures(ctx, dir, keys, time.Now())
+		fmt.Printf("%s: %v in %s\n", name, files, dir)
+		return err
+	case *bdf.Client:
+		var keys []string
+		for _, s := range env.Config.BdF.Series {
+			keys = append(keys, s.Key)
+		}
+		files, err := rec.RecordFixtures(ctx, dir, keys, time.Now())
+		fmt.Printf("%s: %v in %s\n", name, files, dir)
+		return err
+	case interface {
+		RecordFixtures(ctx context.Context, dir string) ([]string, error)
+	}:
+		files, err := rec.RecordFixtures(ctx, dir)
+		fmt.Printf("%s: %v in %s\n", name, files, dir)
+		return err
+	case fixtureRecorder:
+		return rec.RecordFixtures(ctx, dir)
+	}
+	return fmt.Errorf("source %s records no fixtures", name)
+}
+
+// fixtureRecorder is a numeric source that records its fixtures.
+type fixtureRecorder interface {
+	RecordFixtures(ctx context.Context, dir string) error
+}
+
+// recordsFixtures reports whether record-fixtures serves the numeric source.
+func recordsFixtures(cfg *config.Config, name string) bool {
+	src, ok := collect.NewNumericSource(cfg, name, slog.New(slog.DiscardHandler))
+	if !ok {
+		return false
+	}
+	switch src.(type) {
+	case *boc.Client, *bdf.Client, fixtureRecorder, interface {
+		RecordFixtures(ctx context.Context, dir string) ([]string, error)
+	}:
+		return true
+	}
+	return false
 }

@@ -56,6 +56,7 @@
     {
       "n": 1,
       "form": "series",
+      "id": "NET_LIQUIDITY",
       "label": "Net Liquidity",
       "date": "2026-10-21",
       "freq": "w",
@@ -86,6 +87,7 @@
     {
       "n": 2,
       "form": "series",
+      "id": "DFF",
       "label": "Fed Funds (эффективная)",
       "date": "2026-10-23",
       "freq": "d",
@@ -116,6 +118,7 @@
     {
       "n": 3,
       "form": "fed_path",
+      "id": "FED_PATH",
       "label": "Траектория ставки (ZQ)",
       "date": "2026-10-23",
       "freq": "d",
@@ -146,6 +149,7 @@
     {
       "n": 4,
       "form": "series",
+      "id": "DGS2",
       "label": "UST 2Y",
       "date": "2026-10-23",
       "freq": "d",
@@ -176,6 +180,7 @@
     {
       "n": 5,
       "form": "series",
+      "id": "DGS10",
       "label": "UST 10Y",
       "date": "2026-10-23",
       "freq": "d",
@@ -206,6 +211,7 @@
     {
       "n": 6,
       "form": "series",
+      "id": "DFII10",
       "label": "Real Yield 10Y",
       "date": "2026-10-23",
       "freq": "d",
@@ -236,6 +242,7 @@
     {
       "n": 7,
       "form": "series",
+      "id": "THREEFYTP10",
       "label": "Term Premium 10Y",
       "date": "2026-10-23",
       "freq": "d",
@@ -268,6 +275,7 @@
     {
       "n": 8,
       "form": "transform",
+      "id": "PCEPILFE",
       "label": "Core PCE 3mA",
       "date": "2026-08-01",
       "freq": "m",
@@ -298,6 +306,7 @@
     {
       "n": 9,
       "form": "transform",
+      "id": "CPILFESL",
       "label": "Core CPI 3mA",
       "date": "2026-09-01",
       "freq": "m",
@@ -323,11 +332,15 @@
         "unit": "sigma"
       },
       "horizon": null,
-      "flags": []
+      "flags": [
+        "YoY max с 2025-03",
+        "YoY рост 8-й мес. подряд"
+      ]
     },
     {
       "n": 10,
       "form": "series",
+      "id": "UNRATE",
       "label": "Unemployment Rate",
       "date": "2026-09-01",
       "freq": "m",
@@ -358,6 +371,7 @@
     {
       "n": 11,
       "form": "series",
+      "id": "ICSA",
       "label": "Initial Claims",
       "date": "2026-10-17",
       "freq": "w",
@@ -390,6 +404,7 @@
     {
       "n": 12,
       "form": "series",
+      "id": "BAMLH0A0HYM2",
       "label": "HY-спред",
       "date": "2026-10-23",
       "freq": "d",
@@ -420,6 +435,7 @@
     {
       "n": 13,
       "form": "series",
+      "id": "^VIX",
       "label": "VIX",
       "date": "2026-10-23",
       "freq": "d",
@@ -450,6 +466,7 @@
     {
       "n": 14,
       "form": "series",
+      "id": "^MOVE",
       "label": "MOVE",
       "date": "2026-10-23",
       "freq": "d",
@@ -480,6 +497,7 @@
     {
       "n": 15,
       "form": "series",
+      "id": "^NDX",
       "label": "NASDAQ 100",
       "date": "2026-10-23",
       "freq": "d",

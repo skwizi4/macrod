@@ -33,6 +33,8 @@ func regionConfig(t *testing.T, regions string) *config.Config {
 	}
 	s = s[:from] + "\n" + regions + s[to:]
 	s = strings.ReplaceAll(s, "region: usa,", "region: testland,")
+	s = strings.ReplaceAll(s, "{USD: usa}", "{USD: testland}")
+	s = strings.ReplaceAll(s, `{"United States": usa}`, `{"United States": testland}`)
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
 		t.Fatal(err)

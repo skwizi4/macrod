@@ -382,3 +382,39 @@ func TestNormalize(t *testing.T) {
 	assertObs(t, Normalize(obs("2026-11-06", 1.25, "2026-11-09", 1.3)), obs("2026-11-06", 100.0, "2026-11-09", 104.0))
 	assertObs(t, Normalize(nil), nil)
 }
+
+// D32: FRED's DGS* come a business day late; the Treasury curve completes
+// them, so the 2s10s spread has Friday on Friday evening. FRED's own days
+// are kept even where Treasury differs.
+func TestComputerFillsFromTreasury(t *testing.T) {
+	t.Setenv(config.EnvDataDir, "")
+	root := filepath.Join("..", "..")
+	cfg, err := config.LoadAt(filepath.Join(root, "config.example.yaml"), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newEnv(t)
+	ctx := context.Background()
+	e.seedFrom("fred", "DGS10", units.Percent, obs("2026-11-18", 5.00, "2026-11-19", 5.04))
+	e.seedFrom("fred", "DGS2", units.Percent, obs("2026-11-18", 4.70, "2026-11-19", 4.76))
+	e.seedFrom("ust_curve", "UST_10Y", "Percent per Annum", obs("2026-11-19", 9.99, "2026-11-20", 4.92))
+	e.seedFrom("ust_curve", "UST_2Y", "Percent per Annum", obs("2026-11-19", 9.99, "2026-11-20", 4.63))
+	var defs []config.Derived
+	for _, d := range cfg.Derived {
+		if d.Name == "UST_2S10S" {
+			defs = append(defs, d)
+		}
+	}
+	c := &Computer{Store: e.store, Config: cfg, Defs: defs, Log: slog.New(slog.DiscardHandler)}
+	if r := c.Run(ctx); len(r) != 1 || r[0].Outcome != OutcomeUpdated {
+		t.Fatalf("run = %+v", r)
+	}
+	got, err := e.store.Observations(ctx, Source, "UST_2S10S", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertObs(t, got, obs("2026-11-18", 30.0, "2026-11-19", 28.0, "2026-11-20", 29.0))
+	if !Uses(cfg, "ust_curve") {
+		t.Error("Uses: the Treasury fill is an input")
+	}
+}

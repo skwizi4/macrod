@@ -14,6 +14,15 @@ import (
 	"macro-collector/internal/xlsx"
 )
 
+// Series of the planned auction volume of a quarter (batch B18), stored by
+// the calendar refresh: the capital market (Schatz, Bobl, Bund; no green
+// issues, whose plan states no volume) and the money market (Bubill), in
+// millions of euros, dated the first day of the quarter.
+const (
+	SeriesAuctionPlanQ       = "DE_AUCTION_PLAN_Q"
+	SeriesAuctionPlanQBubill = "DE_AUCTION_PLAN_Q_BUBILL"
+)
+
 // Planned is one auction of the issuance outlook (spec 8.1; LOOKUP
 // 2026-11-11: Issuance_outlook_<year>_Update_Q<n>_en.xlsx, one header row,
 // dates as Excel numbers, the current quarter only).

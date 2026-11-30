@@ -12,14 +12,20 @@ import (
 // record-fixtures --source ust_curve` refreshes them.
 type Fixture struct {
 	Month string // YYYY-MM
+	Real  bool   // the real par yield curve
 }
 
 // File is the fixture's file name.
-func (f Fixture) File() string { return f.Month + ".xml" }
+func (f Fixture) File() string {
+	if f.Real {
+		return "real-" + f.Month + ".xml"
+	}
+	return f.Month + ".xml"
+}
 
-// Fixtures cover a recent month and one without the 30-year (2002-02 to
-// 2006-02 it was not issued).
-var Fixtures = []Fixture{{"2026-11"}, {"2004-03"}}
+// Fixtures cover a recent month, one without the 30-year (2002-02 to
+// 2006-02 it was not issued) and a recent month of the real curve.
+var Fixtures = []Fixture{{Month: "2026-11"}, {Month: "2004-03"}, {Month: "2026-11", Real: true}}
 
 // RecordFixtures fetches every fixture into dir.
 func (c *Client) RecordFixtures(ctx context.Context, dir string) error {
@@ -31,7 +37,11 @@ func (c *Client) RecordFixtures(ctx context.Context, dir string) error {
 		if err != nil {
 			return err
 		}
-		body, err := c.http.Get(ctx, c.MonthURL(m))
+		f2 := nominalCurve
+		if f.Real {
+			f2 = realCurve
+		}
+		body, err := c.http.Get(ctx, c.monthURL(f2, m))
 		if err != nil {
 			return fmt.Errorf("ust_curve record %s: %w", f.Month, err)
 		}

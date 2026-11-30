@@ -27,7 +27,9 @@ secrets/
 /site/
 
 # working documents, kept locally only
-/ТЗ.md
+/docs/archive/ТЗ.md
+/docs/archive/PROGRESS_archive.md
+/docs/archive/DECISIONS_archive.md
 /PROGRESS.md
 /DECISIONS.md
 

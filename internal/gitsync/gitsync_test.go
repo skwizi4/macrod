@@ -164,3 +164,103 @@ func TestSSHCommand(t *testing.T) {
 		t.Error("subcommand")
 	}
 }
+
+// commitElsewhere commits a file to the remote from another clone, as the
+// master does when publishing its report.
+func commitElsewhere(t *testing.T, remote, rel, body, msg string) {
+	t.Helper()
+	other := filepath.Join(t.TempDir(), "other")
+	run(t, t.TempDir(), "clone", "-q", remote, other)
+	write(t, filepath.Join(other, rel), body)
+	run(t, other, "add", "-A")
+	run(t, other, "-c", "user.name=m", "-c", "user.email=m@m", "commit", "-q", "-m", msg)
+	run(t, other, "push", "-q", "origin", "HEAD:main")
+}
+
+// A commit another writer pushed (masters/) is taken before the push: the
+// history stays linear, the other region's uncommitted file stays as is.
+func TestSyncTakesRemoteCommits(t *testing.T) {
+	needGit(t)
+	ctx := context.Background()
+	remote := bare(t)
+	dir := filepath.Join(t.TempDir(), "exchange")
+	write(t, filepath.Join(dir, "usa", "f.md"), "w46\n")
+	r := newRepo(dir, remote)
+	if _, err := r.Sync(ctx, "export usa w46", "usa"); err != nil {
+		t.Fatal(err)
+	}
+	commitElsewhere(t, remote, "masters/usa/2026-W46.md", "Неделя: 2026-W46 | Агент: USA Master\n", "master usa 2026-W46")
+
+	write(t, filepath.Join(dir, "usa", "f.md"), "w47\n")
+	write(t, filepath.Join(dir, "eu", "f.md"), "eu waiting\n") // another region, not committed yet
+	res, err := r.Sync(ctx, "export usa w47", "usa")
+	if err != nil || !res.Committed || !res.Pushed {
+		t.Fatalf("sync after a remote commit: %+v, %v", res, err)
+	}
+	if got := run(t, remote, "log", "--format=%s", "main"); got != "export usa w47\nmaster usa 2026-W46\nexport usa w46" {
+		t.Errorf("remote log %q", got)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "masters", "usa", "2026-W46.md")); err != nil || !strings.HasPrefix(string(b), "Неделя") {
+		t.Errorf("master report not in the working tree: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "eu", "f.md")); string(b) != "eu waiting\n" {
+		t.Errorf("uncommitted file of another region: %q", b)
+	}
+	if st := run(t, dir, "status", "--porcelain"); st != "?? eu/" {
+		t.Errorf("status %q", st)
+	}
+}
+
+// Local commits that conflict with the remote are left as they were.
+func TestSyncConflictAborts(t *testing.T) {
+	needGit(t)
+	ctx := context.Background()
+	remote := bare(t)
+	dir := filepath.Join(t.TempDir(), "exchange")
+	write(t, filepath.Join(dir, "f.md"), "1\n")
+	r := newRepo(dir, remote)
+	if _, err := r.Sync(ctx, "one"); err != nil {
+		t.Fatal(err)
+	}
+	commitElsewhere(t, remote, "f.md", "theirs\n", "theirs")
+	write(t, filepath.Join(dir, "f.md"), "ours\n")
+	res, err := r.Sync(ctx, "ours")
+	if err == nil || !res.Committed || res.Pushed || !strings.Contains(err.Error(), "do not apply") {
+		t.Fatalf("conflict: %+v, %v", res, err)
+	}
+	if got := run(t, dir, "log", "--format=%s"); got != "ours\none" {
+		t.Errorf("local log %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git", "rebase-merge")); !os.IsNotExist(err) {
+		t.Errorf("rebase left in progress: %v", err)
+	}
+}
+
+func TestUpdateTakesRemoteCommits(t *testing.T) {
+	needGit(t)
+	ctx := context.Background()
+	remote := bare(t)
+	dir := filepath.Join(t.TempDir(), "exchange")
+	write(t, filepath.Join(dir, "f.md"), "1\n")
+	r := newRepo(dir, remote)
+	if n, err := r.Update(ctx); n != 0 || err != nil {
+		t.Fatalf("no repository yet: %d, %v", n, err)
+	}
+	if _, err := r.Sync(ctx, "one"); err != nil {
+		t.Fatal(err)
+	}
+	commitElsewhere(t, remote, "masters/eu/2026-W47.md", "Неделя: 2026-W47 | Агент: EU Master\n", "master eu 2026-W47")
+	write(t, filepath.Join(dir, "f.md"), "2\n") // an export not committed yet
+	if n, err := r.Update(ctx); n != 1 || err != nil {
+		t.Fatalf("update: %d, %v", n, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "masters", "eu", "2026-W47.md")); err != nil {
+		t.Error(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "f.md")); string(b) != "2\n" {
+		t.Errorf("uncommitted change lost: %q", b)
+	}
+	if n, err := r.Update(ctx); n != 0 || err != nil {
+		t.Errorf("second update: %d, %v", n, err)
+	}
+}

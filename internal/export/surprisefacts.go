@@ -39,6 +39,10 @@ func (w *week) resolveSurprises(ctx context.Context, d *newsDoc) error {
 	seen := make(map[string]bool)
 	var out []newsSurprise
 	cache := make(map[int]factValue)
+	cons, err := w.consensusAround(ctx, w.from, w.to)
+	if err != nil {
+		return err
+	}
 	for _, s := range d.surprises {
 		key := s.post.PublishedAt.In(w.loc).Format(time.DateOnly) + "|" + strings.Join(classify.Normalize(s.label), " ")
 		if seen[key] {
@@ -65,6 +69,10 @@ func (w *week) resolveSurprises(ctx context.Context, d *newsDoc) error {
 						s.label = strings.TrimSpace(f.Label + " " + periodNames[f.Transform])
 					}
 					s.actual, s.diff, s.ours, s.source = act, surpriseDiff(act, s.expected), true, "FRED "+w.cfg.News.SurpriseFacts[i].Series
+					// The consensus of record replaces the post's expectation (D31).
+					if exp, ok := cons.surpriseExpectation(f.Series, f.Transform, s.post.PublishedAt); ok {
+						s.expected, s.diff = exp+" (консенсус FF)", surpriseDiff(act, exp)
+					}
 				}
 			}
 		}

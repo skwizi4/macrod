@@ -39,9 +39,23 @@ var DerivedFormulas = map[string]DerivedFormula{
 	"ECB_ALL_AAA_10Y": spreadFormula("ECB_YC_ALL_10Y", "ECB_YC_AAA_10Y"),
 	"GER40_NDX":       {Formula: "^GDAXI / ^NDX (нормировано)", Inputs: []string{"^GDAXI", "^NDX"}, Relative: true},
 	// Batch 11f: the money market spread, net exports and excess liquidity.
-	"ESTR_DFR":   spreadFormula("ESTR", "ECB_DFR"),
-	"NETEXP_EA":  {Formula: "EXPORTS_EA - IMPORTS_EA", Inputs: []string{"EXPORTS_EA", "IMPORTS_EA"}},
-	"EXCESS_LIQ": {Formula: "ILM_CURRENT_ACC + ILM_DEPOSIT_FAC", Inputs: []string{"ILM_CURRENT_ACC", "ILM_DEPOSIT_FAC"}},
+	"ESTR_DFR": spreadFormula("ESTR", "ECB_DFR"),
+	// Batch B7: 2Y spreads of the US to Canada, Japan and the UK (USD/CAD,
+	// USD/JPY, GBP), and the ECB AAA curve's instantaneous forwards over the
+	// deposit rate (a proxy of the expected rate, not OIS).
+	"UST_CA_2Y":      spreadFormula("DGS2", "CA_2Y"),
+	"UST_JGB_2Y":     spreadFormula("DGS2", "JGB_2Y"),
+	"UST_GILT_2Y":    spreadFormula("DGS2", "GILT_2Y"),
+	"ECB_FWD_3M_DFR": spreadFormula("ECB_AAA_FWD_3M", "ECB_DFR"),
+	"ECB_FWD_1Y_DFR": spreadFormula("ECB_AAA_FWD_1Y", "ECB_DFR"),
+	"NETEXP_EA":      {Formula: "EXPORTS_EA - IMPORTS_EA", Inputs: []string{"EXPORTS_EA", "IMPORTS_EA"}},
+	"EXCESS_LIQ":     {Formula: "ILM_CURRENT_ACC + ILM_DEPOSIT_FAC", Inputs: []string{"ILM_CURRENT_ACC", "ILM_DEPOSIT_FAC"}},
+	// Batch B18: net borrowing of the Federal government since the start of
+	// the year — gross borrowing plus the (negative) redemptions.
+	// Batch B18: the OAT-Bund spread from the Banque de France's TEC 10
+	// (official, a day late) beside the MTS one of Yahoo.
+	"OAT_BUND_TEC":      spreadFormula("FR_TEC10", "BUND_10Y"),
+	"DE_NET_BORROW_YTD": {Formula: "DE_BORROW_YTD + DE_REDEEM_YTD", Inputs: []string{"DE_BORROW_YTD", "DE_REDEEM_YTD"}},
 }
 
 func spreadFormula(a, b string) DerivedFormula {

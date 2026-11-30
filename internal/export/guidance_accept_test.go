@@ -55,7 +55,7 @@ func TestGuidanceCandidateApproveReject(t *testing.T) {
 			t.Fatalf("guidance line without guidance:\n%s", before)
 		}
 
-		page, err := os.ReadFile("../../testdata/ir/googl_2026-Q3-Earnings-Call.html")
+		page, err := os.ReadFile("../../testdata/ir/googl_fy2026_q3.html")
 		if err != nil {
 			t.Fatal(err)
 		}

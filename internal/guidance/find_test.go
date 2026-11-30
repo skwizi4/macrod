@@ -8,7 +8,7 @@ import (
 )
 
 func TestFindGOOGLTranscript(t *testing.T) {
-	page, err := os.ReadFile("../../testdata/ir/googl_2026-Q3-Earnings-Call.html")
+	page, err := os.ReadFile("../../testdata/ir/googl_fy2026_q3.html")
 	if err != nil {
 		t.Fatal(err)
 	}

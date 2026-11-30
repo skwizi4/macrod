@@ -104,7 +104,7 @@ func billionsNum(v transform.Value, signed bool) string {
 	}
 	dec := 0
 	switch a := math.Abs(v.V); {
-	case a == 0:
+	case a < 0.0005: // under half a million: "0.0", not "0.000" (B18, a debt stock unchanged)
 		dec = 1
 	case a < 1:
 		dec = 3

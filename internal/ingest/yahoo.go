@@ -59,6 +59,13 @@ func YahooSymbols(cfg *config.Yahoo, region string, now time.Time) []YahooSymbol
 	for _, s := range cfg.SymbolsFor(region) {
 		out = append(out, YahooSymbol{Symbol: s.Symbol, Label: s.Label, Agent: s.Agent, Units: s.Units})
 	}
+	if cfg.EstrFuturesIn(region) {
+		for _, c := range cfg.EstrFutures.Contracts(now) {
+			out = append(out, YahooSymbol{
+				Symbol: c.Symbol, Label: "€STR future " + c.Start.Format("02.01.06") + "–" + c.End.Format("02.01.06"), Agent: cfg.EstrFutures.Agent, Volume: true,
+			})
+		}
+	}
 	f := cfg.FedFundsFutures
 	if !cfg.FuturesIn(region) {
 		return out

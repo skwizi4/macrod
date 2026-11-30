@@ -91,6 +91,7 @@ func run(configPath, envPath, dataDir, fetchCron string) error {
 	ylog := logging.For(env.Root, yahoo.Source)
 	yahooClient := yahoo.New(env.Config.Yahoo.Endpoint, httpx.New(httpx.WithLogger(ylog), httpx.WithInterval(time.Second)), ylog)
 	yahooClient.SetHourly(env.Config.Yahoo.HourlySymbols())
+	yahooClient.SetSnapshot(env.Config.Yahoo.IsEstrContract)
 	clog := logging.For(env.Root, cftc.Source)
 	cftcClient := cftc.New(env.Config.CFTC.Endpoint, httpx.New(httpx.WithLogger(clog)), clog)
 	cblog := logging.For(env.Root, cboe.Source)
@@ -126,9 +127,10 @@ func run(configPath, envPath, dataDir, fetchCron string) error {
 		EDGAR: collect.NewEDGARClient(env.Config, env.Root), Transcripts: collect.NewTranscriptClient(env.Config, env.Root),
 		Yahoo: yahooClient, CFTC: cftcClient, Cboe: cboeClient, Kalshi: kalshi, Polymarket: polymarket, Intraday: yahooClient, Posts: posts, Root: env.Root, FetchCron: fetchCron,
 		Sink: sink, Jobs: jobs, Alert: alert, AfterWeekly: afterWeekly,
-		Numeric: collect.NumericRunners(env.Config, st, env.Root),
-		Bund:    collect.NewFinanzagenturClient(env.Config, env.Root),
-		Issuers: collect.NewIssuerClients(env.Config, env.Root),
+		Numeric:   collect.NumericRunners(env.Config, st, env.Root),
+		Bund:      collect.NewFinanzagenturClient(env.Config, env.Root),
+		Issuers:   collect.NewIssuerClients(env.Config, env.Root),
+		Consensus: collect.NewConsensusClients(env.Config, env.Root),
 	})
 	log.Info("started", "data_dir", env.Config.DataDir, "db_path", env.Config.DBPath,
 		"schema_version", version, "fred_series", len(env.Config.FRED.Series), "post_sources", len(posts.Sources),

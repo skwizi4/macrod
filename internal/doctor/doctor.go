@@ -9,9 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -201,5 +203,40 @@ func GeminiModel(client *http.Client, endpoint, model, key string) Check {
 			return "", fmt.Errorf("models.get %s: HTTP %d", model, resp.StatusCode)
 		}
 		return "model " + model + " available", nil
+	}}
+}
+
+// holidaysAhead: a market_holidays list ending sooner than this asks to be
+// extended to the next year (B5).
+const holidaysAhead = 60 * 24 * time.Hour
+
+// MarketHolidays checks the static lists of exchange holidays (B5): an
+// exchange whose list has ended fails; one ending within 60 days passes
+// with a reminder to add the next year (LOOKUP the exchange's calendar).
+func MarketHolidays(last map[string]time.Time, now func() time.Time) Check {
+	return Check{Name: "market holidays", Run: func(context.Context) (string, error) {
+		if len(last) == 0 {
+			return "not configured", nil
+		}
+		t := now()
+		var parts, soon, ended []string
+		for _, ex := range slices.Sorted(maps.Keys(last)) {
+			d := last[ex]
+			parts = append(parts, ex+" to "+d.Format(time.DateOnly))
+			switch {
+			case d.Before(t):
+				ended = append(ended, ex)
+			case d.Sub(t) < holidaysAhead:
+				soon = append(soon, ex)
+			}
+		}
+		if len(ended) > 0 {
+			return "", fmt.Errorf("list ended for %s: add the next year to market_holidays (exchange calendar)", strings.Join(ended, ", "))
+		}
+		detail := strings.Join(parts, ", ")
+		if len(soon) > 0 {
+			detail += " — ⚠ add the next year for " + strings.Join(soon, ", ")
+		}
+		return detail, nil
 	}}
 }

@@ -19,6 +19,8 @@ RUN apk add --no-cache ca-certificates git openssh-client \
 WORKDIR /app
 COPY --from=build /out/macrod /out/macroctl /usr/local/bin/
 COPY prompts/ /app/prompts/
+# reference files of lint-export (C10)
+COPY examples/ /app/examples/
 # GitHub host key (docs.github.com, githubs-ssh-key-fingerprints) for the exchange push
 COPY deploy/github_known_hosts /app/deploy/github_known_hosts
 USER macro

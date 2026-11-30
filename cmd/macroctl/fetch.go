@@ -2,12 +2,10 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -27,7 +25,7 @@ import (
 
 func backfill(env *app.Env, args []string) error {
 	fs := flag.NewFlagSet("backfill", flag.ExitOnError)
-	source := fs.String("source", "", "source to backfill: fred | treasury | yahoo | cftc | cboe | prediction | telegram | rss | edgar | finanzagentur | ecb | bundesbank | eurostat | stoxx | zew | ust_curve | boe")
+	source := fs.String("source", "", "source to backfill: "+sourceList(backfillers))
 	sinceStr := fs.String("since", "", "start date YYYY-MM-DD (default: history_start)")
 	_ = fs.Parse(args)
 	if isNumericSource(env.Config, *source) {
@@ -36,65 +34,16 @@ func backfill(env *app.Env, args []string) error {
 		}
 		return runNumeric(env, ingest.Backfill, false, *source)
 	}
-	switch *source {
-	case "fred":
-	case "treasury":
-		if *sinceStr != "" {
-			return fmt.Errorf("--since is not supported for treasury (history_start is used)")
-		}
-		return runTreasury(env, ingest.Backfill)
-	case "yahoo":
-		if *sinceStr != "" {
-			return fmt.Errorf("--since is not supported for yahoo (history_start is used)")
-		}
-		return runYahoo(env, ingest.Backfill)
-	case "cftc":
-		if *sinceStr != "" {
-			return fmt.Errorf("--since is not supported for cftc (history_start is used)")
-		}
-		return runCFTC(env, ingest.Backfill)
-	case "cboe":
-		if *sinceStr != "" {
-			return fmt.Errorf("--since is not supported for cboe (cboe.history_days is used)")
-		}
-		return runCboe(env, ingest.Backfill)
-	case "prediction":
-		if *sinceStr != "" {
-			return fmt.Errorf("--since is not supported for prediction (prediction_markets.history_days is used)")
-		}
-		return runPredict(env, ingest.Backfill)
-	case "telegram", "rss":
-		if *sinceStr != "" {
-			return fmt.Errorf("--since is not supported for %s (posts.history_days and history_days of a source are used)", *source)
-		}
-		return runPosts(env, *source, true)
-	case "edgar":
-		if *sinceStr != "" {
-			return fmt.Errorf("--since is not supported for edgar (edgar.history_start is used)")
-		}
-		return runEDGAR(env, ingest.Backfill)
-	case "finanzagentur":
-		if *sinceStr != "" {
-			return fmt.Errorf("--since is not supported for finanzagentur (the history file starts in 1999)")
-		}
-		return runBundAuctions(env, ingest.Backfill)
-	default:
-		return fmt.Errorf("--source must be fred, treasury, yahoo, cftc, cboe, prediction, telegram, rss, edgar, finanzagentur or %s, got %q",
-			strings.Join(numericSourceNames(env.Config), ", "), *source)
+	run, ok := backfillers[*source]
+	if !ok {
+		return unknownSource(backfillers, *source)
 	}
-	var since time.Time
-	if *sinceStr != "" {
-		var err error
-		if since, err = time.Parse(time.DateOnly, *sinceStr); err != nil {
-			return fmt.Errorf("--since: %w", err)
-		}
-	}
-	return runFRED(env, ingest.Backfill, since)
+	return run(env, *sinceStr)
 }
 
 func fetch(env *app.Env, args []string) error {
 	fs := flag.NewFlagSet("fetch", flag.ExitOnError)
-	source := fs.String("source", "", "source to fetch: fred | fed | ecb_texts | treasury | yahoo | cftc | cboe | prediction | intraday | telegram | rss | posts | views | edgar | finanzagentur | issuers | ecb | bundesbank | eurostat | stoxx | zew | ust_curve | boe | all")
+	source := fs.String("source", "", "source to fetch: "+sourceList(fetchers))
 	days := fs.Int("days", scheduler.ViewsDays, "views: re-read views and photo flags of posts of the last N days")
 	_ = fs.Parse(args)
 	if *days != scheduler.ViewsDays && *source != "views" {
@@ -106,54 +55,11 @@ func fetch(env *app.Env, args []string) error {
 	if isNumericSource(env.Config, *source) {
 		return runNumeric(env, ingest.Incremental, false, *source)
 	}
-	switch *source {
-	case "fred":
-		return runFRED(env, ingest.Incremental, time.Time{})
-	case "fed":
-		return runFed(env)
-	case "ecb_texts":
-		return runECBTexts(env)
-	case "treasury":
-		return runTreasury(env, ingest.Incremental)
-	case "yahoo":
-		return runYahoo(env, ingest.Incremental)
-	case "cftc":
-		return runCFTC(env, ingest.Incremental)
-	case "cboe":
-		return runCboe(env, ingest.Incremental)
-	case "prediction":
-		return runPredict(env, ingest.Incremental)
-	case "intraday":
-		return runIntraday(env)
-	case "telegram", "rss", "posts":
-		return runPosts(env, *source, false)
-	case "views":
-		return runViews(env, *days)
-	case "edgar":
-		return runEDGAR(env, ingest.Incremental)
-	case "finanzagentur":
-		return runBundAuctions(env, ingest.Incremental)
-	case "issuers":
-		return runIssuers(env)
-	case "all":
-		var ecbErr, faErr, isErr error
-		if env.Config.Issuers.Enabled {
-			isErr = runIssuers(env)
-		}
-		if env.Config.ECBTexts.Enabled {
-			ecbErr = runECBTexts(env)
-		}
-		if env.Config.Finanzagentur.Enabled {
-			faErr = runBundAuctions(env, ingest.Incremental)
-		}
-		return errors.Join(runFRED(env, ingest.Incremental, time.Time{}), runFed(env), ecbErr, faErr, isErr,
-			runTreasury(env, ingest.Incremental), runYahoo(env, ingest.Incremental), runCFTC(env, ingest.Incremental),
-			runCboe(env, ingest.Incremental), runPredict(env, ingest.Incremental), runPosts(env, "posts", false), runEDGAR(env, ingest.Incremental),
-			runNumeric(env, ingest.Incremental, true, numericSourceNames(env.Config)...))
-	default:
-		return fmt.Errorf("--source must be fred, fed, ecb_texts, treasury, yahoo, cftc, cboe, prediction, intraday, telegram, rss, posts, views, edgar, finanzagentur, issuers, %s or all, got %q",
-			strings.Join(numericSourceNames(env.Config), ", "), *source)
+	run, ok := fetchers[*source]
+	if !ok {
+		return unknownSource(fetchers, *source)
 	}
+	return run(env, *days)
 }
 
 // runFed polls federalreserve.gov texts (RSS feeds and the Beige Book).
@@ -270,4 +176,22 @@ func printDerived(sum collect.Summary) {
 	for _, l := range dLines {
 		fmt.Println(l)
 	}
+}
+
+// recordFed saves federalreserve.gov fixtures (feeds and their newest
+// items, the FOMC calendar with the last meeting's documents, the Beige
+// Book) into dir.
+func recordFed(env *app.Env, dir string) error {
+	ft := env.Config.FedTexts
+	log := logging.For(env.Root, "fed")
+	f := &fedtexts.Fixtures{
+		Client: fedtexts.New(httpx.WithLogger(log)), BaseURL: ft.BaseURL,
+		FOMCCalendar: ft.FOMCCalendar, BeigeBook: ft.BeigeBook, Location: env.Config.Calendar.ReleaseLocation, Log: log,
+	}
+	for _, feed := range ft.Feeds {
+		f.Feeds = append(f.Feeds, feed.URL)
+	}
+	files, err := f.Record(context.Background(), dir)
+	fmt.Printf("fed: %d files in %s\n", len(files), dir)
+	return err
 }

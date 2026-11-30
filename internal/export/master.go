@@ -64,6 +64,40 @@ type MarketRow struct {
 	Z     Quantity `json:"z"`
 }
 
+// marketRow is a row of the market table.
+func marketRow(v view) MarketRow {
+	return MarketRow{Metric: metricOf(v), Level: levelQty(v), Change1W: changeQty(v, transform.D1W), Change4W: changeQty(v, transform.D4W),
+		FromMA50: pctQty(v, transform.MA50), FromMA200: pctQty(v, transform.MA200),
+		MA50: maLevel(v, transform.MA50, 50), MA200: maLevel(v, transform.MA200, 200), Z: zQty(v)}
+}
+
+// MegacapsSection is the table of the index's largest stocks (B11): the
+// market columns, and the best and the worst of the week by Δ1w.
+type MegacapsSection struct {
+	Rows  []MarketRow `json:"rows"`
+	Best  string      `json:"best"`  // label of the best Δ1w, "" if none
+	Worst string      `json:"worst"` // of the worst
+}
+
+// bestWorst are the labels of the rows with the highest and the lowest
+// weekly change.
+func bestWorst(rows []MarketRow) (best, worst string) {
+	var hi, lo float64
+	for _, r := range rows {
+		v := r.Change1W.val()
+		if !v.OK {
+			continue
+		}
+		if best == "" || v.V > hi {
+			best, hi = r.Label, v.V
+		}
+		if worst == "" || v.V < lo {
+			worst, lo = r.Label, v.V
+		}
+	}
+	return best, worst
+}
+
 // maLevel is the level of the n-day moving average of v, when its distance
 // to it is configured.
 func maLevel(v view, code string, n int) Quantity {
@@ -86,10 +120,16 @@ func maCell(k kind, dist, level Quantity) string {
 // MarketsReport is markets_<region>.md. COT are the CFTC contracts tagged
 // with the agent's series tags (EU Master: Euro FX), none for USA.
 type MarketsReport struct {
-	Header  Header         `json:"header"`
-	Rows    []MarketRow    `json:"rows"`
-	COT     []COTRow       `json:"cot,omitempty"`
-	Missing MissingSection `json:"missing"`
+	Header Header      `json:"header"`
+	Rows   []MarketRow `json:"rows"`
+	// DailyCloses: the closes by day of the week (B5), nil without the
+	// daily_closes table.
+	DailyCloses *DailyClosesSection `json:"daily_closes,omitempty"`
+	// Megacaps: the largest stocks of the region's index (B11), the same
+	// columns as Rows; nil without the megacaps table.
+	Megacaps *MegacapsSection `json:"megacaps,omitempty"`
+	COT      []COTRow         `json:"cot,omitempty"`
+	Missing  MissingSection   `json:"missing"`
 }
 
 func (w *week) markets(ctx context.Context) (string, error) {
@@ -120,11 +160,25 @@ func (w *week) markets(ctx context.Context) (string, error) {
 		m.COT = append(m.COT, row)
 	}
 	for _, v := range vs {
-		m.Rows = append(m.Rows, MarketRow{Metric: metricOf(v), Level: levelQty(v), Change1W: changeQty(v, transform.D1W), Change4W: changeQty(v, transform.D4W),
-			FromMA50: pctQty(v, transform.MA50), FromMA200: pctQty(v, transform.MA200),
-			MA50: maLevel(v, transform.MA50, 50), MA200: maLevel(v, transform.MA200, 200), Z: zQty(v)})
+		m.Rows = append(m.Rows, marketRow(v))
+	}
+	if ids := w.table("megacaps"); len(ids) > 0 {
+		mc := &MegacapsSection{Rows: []MarketRow{}}
+		for _, id := range ids {
+			v, err := w.market(ctx, id)
+			if err != nil {
+				return "", err
+			}
+			vs = append(vs, v)
+			mc.Rows = append(mc.Rows, marketRow(v))
+		}
+		mc.Best, mc.Worst = bestWorst(mc.Rows)
+		m.Megacaps = mc
 	}
 	var err error
+	if m.DailyCloses, err = w.dailyCloses(ctx); err != nil {
+		return "", err
+	}
 	if m.Missing, err = w.missingSection(ctx, vs, sources); err != nil {
 		return "", err
 	}
@@ -155,6 +209,14 @@ type CalendarRow struct {
 	Highlight  bool              `json:"highlight"`
 	Importance string            `json:"importance"`
 	Previous   *CalendarPrevious `json:"previous"`
+	// Forecast is the consensus (batch B0, D31); PreviousText the previous
+	// value as the calendar writes it, for a row from the consensus feed
+	// (Consensus), which has no series of ours.
+	Forecast     string `json:"forecast,omitempty"`
+	PreviousText string `json:"previous_text,omitempty"`
+	Consensus    bool   `json:"consensus,omitempty"`
+	// AllDay: an exchange closed the whole day (B5); Local is the day.
+	AllDay bool `json:"all_day,omitempty"`
 }
 
 // CalendarDaily is a daily release, named once outside the table.
@@ -181,14 +243,16 @@ type CalendarMissed struct {
 // during the week, in hours; UsualHourDiff is the difference outside the
 // weeks the two zones change clocks on different days.
 type CalendarReport struct {
-	Header        Header           `json:"header"`
-	TZLabel       string           `json:"tz_label"`
-	UsualHourDiff int              `json:"usual_hour_diff"`
-	HourDiffs     []int            `json:"hour_diffs"`
-	Rows          []CalendarRow    `json:"rows"`
-	Daily         []CalendarDaily  `json:"daily"`
-	Expiration    Expiration       `json:"expiration"`
-	Missed        []CalendarMissed `json:"missed"`
+	Header        Header        `json:"header"`
+	TZLabel       string        `json:"tz_label"`
+	UsualHourDiff int           `json:"usual_hour_diff"`
+	HourDiffs     []int         `json:"hour_diffs"`
+	Rows          []CalendarRow `json:"rows"`
+	// Forecasts: the table has the consensus column (consensus enabled).
+	Forecasts  bool             `json:"forecasts"`
+	Daily      []CalendarDaily  `json:"daily"`
+	Expiration Expiration       `json:"expiration"`
+	Missed     []CalendarMissed `json:"missed"`
 }
 
 func (w *week) calendar(ctx context.Context) (string, error) {
@@ -215,8 +279,12 @@ func (w *week) calendar(ctx context.Context) (string, error) {
 		}
 		return true
 	}
+	cons, err := w.consensusAround(ctx, from, to)
+	if err != nil {
+		return "", err
+	}
 	first := w.to.In(w.loc).AddDate(0, 0, 1)
-	m := CalendarReport{
+	m := CalendarReport{Forecasts: cons != nil,
 		Header: w.newHeader("calendar", fmt.Sprintf(w.rep.Title+" — следующая неделя (%s → %s)",
 			first.Format(time.DateOnly), first.AddDate(0, 0, 4).Format(time.DateOnly)),
 			w.calendarSources(), nil, from, to),
@@ -238,13 +306,22 @@ func (w *week) calendar(ctx context.Context) (string, error) {
 			}
 			continue
 		}
-		prev, err := w.previousFor(ctx, e)
-		if err != nil {
-			return "", err
-		}
 		title, highlight := eventTitle(e)
-		m.Rows = append(m.Rows, CalendarRow{Local: local, ET: et, Title: title, Highlight: highlight, Importance: e.Importance, Previous: prev})
+		row := CalendarRow{Local: local, ET: et, Title: title, Highlight: highlight, Importance: e.Importance}
+		if e.Source == model.SourceConsensus {
+			// A Forex Factory event (B10): forecast and previous as the feed writes them.
+			row.Consensus = true
+			row.Forecast, row.PreviousText = cons.forEvent(e.Related.Consensus, e.ScheduledAt)
+		} else {
+			if row.Previous, err = w.previousFor(ctx, e); err != nil {
+				return "", err
+			}
+			row.Forecast = cons.calendarForecast(e.Related.Series, e.ScheduledAt)
+		}
+		m.Rows = append(m.Rows, row)
 	}
+	m.Rows = append(m.Rows, holidayRows(w.cfg.MarketHolidaysOf(w.region.ID), from, to, w.loc, w.et)...)
+	sort.SliceStable(m.Rows, func(i, j int) bool { return m.Rows[i].Local.Before(m.Rows[j].Local) })
 	for d := range diffs {
 		m.HourDiffs = append(m.HourDiffs, d)
 	}
@@ -363,6 +440,8 @@ func eventTitle(e model.ReleaseEvent) (title string, highlight bool) {
 		return earningsTitle(e.Related), false
 	case e.Source == finanzagentur.SourceAuction:
 		return "Аукцион " + e.Name, false
+	case e.Source == model.SourceConsensus && e.Related.Holiday:
+		return e.Name, true
 	}
 	return e.Name, false
 }
@@ -481,8 +560,11 @@ const (
 
 // KeyMetricRow is one row of key_metrics_usa.md, written by its Form.
 type KeyMetricRow struct {
-	N        int      `json:"n"`
-	Form     string   `json:"form"`
+	N    int    `json:"n"`
+	Form string `json:"form"`
+	// ID is the series of the row (FED_PATH for the rate path), cited by
+	// the agents as [ID] (batch B20); "" for a computed ratio.
+	ID       string   `json:"id,omitempty"`
 	Label    string   `json:"label"`
 	Date     Day      `json:"date"`
 	Freq     string   `json:"freq"`
@@ -579,7 +661,37 @@ func keyLegend(rows []KeyMetricRow) string {
 	if monthly {
 		s += " Для месячных рядов Δ1w = `—`, а в Δ4w — значение прошлого релиза (`пред.: …`)."
 	}
+	if slices.ContainsFunc(rows, func(r KeyMetricRow) bool { return slices.Contains(r.Flags, flagNew) }) {
+		s += " Флаг `new` — значение месячного или квартального ряда вышло на этой неделе."
+	}
+	if slices.ContainsFunc(rows, func(r KeyMetricRow) bool { return slices.ContainsFunc(r.Flags, isHistoryMarker) }) {
+		s += " " + historyMarkersNote
+	}
 	return s
+}
+
+// historyMarkersNote explains the history markers of transform.Extremes
+// (batch B20), once per file.
+const historyMarkersNote = "Маркеры истории (считает Go): `max/min с ГГГГ-ММ` — значение самое высокое/низкое с этого месяца (не меньше 12 мес.; `за всю историю` — с начала ряда), у трендовых рядов — по YoY; `рост/снижение N-й мес. (кв.) подряд` — серия от 3 периодов."
+
+// isHistoryMarker reports whether a flag is one of transform.Extremes.
+func isHistoryMarker(f string) bool {
+	f = strings.TrimPrefix(f, "YoY ")
+	return strings.HasPrefix(f, "max ") || strings.HasPrefix(f, "min ") || strings.HasSuffix(f, " подряд")
+}
+
+// flagNew marks a key_metrics row of a monthly or quarterly series whose
+// latest value came out this week (audit C7); daily and weekly series get a
+// new value every week, so they never carry it.
+const flagNew = "new"
+
+// newThisWeek reports whether the series' latest value became known in the
+// period: first fetched or revised in it, not with the initial history.
+func (w *week) newThisWeek(v view) bool {
+	if v.Freq != "m" && v.Freq != "q" || v.LastInitial || v.LastSeen.IsZero() {
+		return false
+	}
+	return !v.LastSeen.Before(w.from) && v.LastSeen.Before(w.to)
 }
 
 func keyValue(r KeyMetricRow) string {
@@ -646,7 +758,7 @@ func keyChange4W(r KeyMetricRow) string {
 // instead of the level; an empty label is the series' own. v is the loaded
 // series, nil for FED_PATH.
 func (w *week) keyRow(ctx context.Context, n int, label, id, code string) (KeyMetricRow, *view, error) {
-	r := KeyMetricRow{N: n, Label: label, Flags: []string{}}
+	r := KeyMetricRow{N: n, ID: id, Label: label, Flags: []string{}}
 	if id == config.KeyRowFedPath {
 		path, err := w.fedPath(ctx)
 		if err != nil {
@@ -670,7 +782,10 @@ func (w *week) keyRow(ctx context.Context, n int, label, id, code string) (KeyMe
 	if r.Label == "" {
 		r.Label = v.Label
 	}
-	r.Date, r.Freq, r.Kind, r.Flags = Day{v.Last}, v.Freq, v.Kind, metricOf(v).Flags
+	r.Date, r.Freq, r.Kind, r.Flags = Day{v.Last}, v.Freq, v.Kind, slices.Clone(metricOf(v).Flags)
+	if w.newThisWeek(v) {
+		r.Flags = append(r.Flags, flagNew)
+	}
 	if code != "" {
 		r.Form = keyFormTransform
 		none := qty(transform.Value{}, unitPercent)
@@ -753,3 +868,58 @@ func (w *week) previous(v view, code string) transform.Value {
 
 // kalshiSource is the fetch_state key of the Kalshi markets (P(recession)).
 const kalshiSource = "kalshi"
+
+// holidayRows are the closures and early closes of the region's exchanges
+// on the days of [from, to) (B5): a closure as an all-day row, an early
+// close at its closing time.
+func holidayRows(hs []config.MarketHoliday, from, to time.Time, loc, et *time.Location) []CalendarRow {
+	var out []CalendarRow
+	for _, h := range hs {
+		day := time.Date(h.Day.Year(), h.Day.Month(), h.Day.Day(), 0, 0, 0, 0, loc)
+		if day.Before(dayStart(from, loc)) || !day.Before(to) {
+			continue
+		}
+		row := CalendarRow{Importance: "high", Highlight: true}
+		switch {
+		case h.Closed():
+			row.Local, row.ET, row.AllDay = day, day, true
+			row.Title = h.Exchange + " закрыта: " + h.Name
+		case h.Close == "":
+			row.Local, row.ET, row.AllDay = day, day, true
+			row.Title = h.Exchange + ": короткая сессия (" + h.Name + "), часы объявит биржа"
+		default:
+			at := time.Date(h.Day.Year(), h.Day.Month(), h.Day.Day(), h.CloseAt.Hour, h.CloseAt.Minute, 0, 0, h.Location)
+			row.Local, row.ET = at.In(loc), at.In(et)
+			zone, _ := at.Zone()
+			row.Title = fmt.Sprintf("%s: короткая сессия, закрытие %s %s (%s)", h.Exchange, at.Format("15:04"), zone, h.Name)
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+// dayStart is the start of t's calendar day in loc.
+func dayStart(t time.Time, loc *time.Location) time.Time {
+	l := t.In(loc)
+	return time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, loc)
+}
+
+// calendarTime is the time cell of a calendar row: "15:45 (09:45)", or
+// "весь день" for an exchange closure.
+func calendarTime(r CalendarRow) string {
+	if r.AllDay {
+		return "весь день"
+	}
+	return r.Local.Format("15:04") + " (" + r.ET.Format("15:04") + ")"
+}
+
+// historyNote is historyMarkersNote under a table whose rows carry a
+// history marker, with a line break; empty otherwise.
+func historyNote(rows any) string {
+	for _, m := range rowMetrics(rows) {
+		if slices.ContainsFunc(m.Flags, isHistoryMarker) {
+			return historyMarkersNote + "\n"
+		}
+	}
+	return ""
+}

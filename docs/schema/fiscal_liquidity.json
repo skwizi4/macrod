@@ -290,6 +290,16 @@
         "indirect_dev": {
           "$ref": "#/$defs/Quantity"
         },
+        "previous": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/PreviousAuction"
+            }
+          ]
+        },
         "reopening": {
           "type": "boolean"
         },
@@ -399,11 +409,27 @@
         "current": {
           "$ref": "#/$defs/Quantity"
         },
+        "forecast": {
+          "type": "string"
+        },
+        "forecast_post": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/PostRef"
+            }
+          ]
+        },
         "previous": {
           "$ref": "#/$defs/Quantity"
         },
         "previous_first": {
           "$ref": "#/$defs/Quantity"
+        },
+        "surprise": {
+          "type": "string"
         }
       },
       "required": [
@@ -465,6 +491,15 @@
             "null"
           ]
         },
+        "formulas": {
+          "items": {
+            "$ref": "#/$defs/FormulaNote"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "funding": {
           "items": {
             "$ref": "#/$defs/ChangesRow"
@@ -517,8 +552,25 @@
         "supply",
         "curve",
         "derived",
+        "formulas",
         "treasury",
         "missing"
+      ],
+      "type": "object"
+    },
+    "FormulaNote": {
+      "additionalProperties": false,
+      "properties": {
+        "formula": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "formula"
       ],
       "type": "object"
     },
@@ -682,6 +734,55 @@
         "from",
         "to",
         "tz"
+      ],
+      "type": "object"
+    },
+    "PostRef": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "type": "string"
+        },
+        "published_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "url",
+        "published_at"
+      ],
+      "type": "object"
+    },
+    "PreviousAuction": {
+      "additionalProperties": false,
+      "properties": {
+        "btc": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "indirect": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "tail_bp": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "date",
+        "btc",
+        "indirect",
+        "tail_bp"
       ],
       "type": "object"
     },
@@ -1018,6 +1119,30 @@
       ],
       "type": "object"
     },
+    "TreasuryLast": {
+      "additionalProperties": false,
+      "properties": {
+        "published": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "published",
+        "title",
+        "url"
+      ],
+      "type": "object"
+    },
     "TreasuryNext": {
       "additionalProperties": false,
       "properties": {
@@ -1047,6 +1172,15 @@
             "null"
           ]
         },
+        "last": {
+          "items": {
+            "$ref": "#/$defs/TreasuryLast"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "next": {
           "items": {
             "$ref": "#/$defs/TreasuryNext"
@@ -1055,11 +1189,20 @@
             "array",
             "null"
           ]
+        },
+        "next_approx": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
         "documents",
-        "next"
+        "next",
+        "last",
+        "next_approx"
       ],
       "type": "object"
     }

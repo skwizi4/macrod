@@ -1,11 +1,13 @@
 package irtranscript
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,8 +26,8 @@ func read(t *testing.T, name string) []byte {
 // Recorded 2026-10-30 (LOOKUP R1): MSFT FY27 Q1 event page, Alphabet Q3
 // 2026 event page and its IR feed for 2026.
 const (
-	msftPage  = "msft_fy-2027_q1.html"
-	googlPage = "googl_2026-Q3-Earnings-Call.html"
+	msftPage  = "msft_fy2027_q1.html"
+	googlPage = "googl_fy2026_q3.html"
 	googlFeed = "googl_feed_2026.json"
 )
 
@@ -132,5 +134,45 @@ func TestFetch(t *testing.T) {
 	}
 	if _, ok, err := c.Fetch(ctx, "", srv.URL+"/nofeed/{fy}", 2026, 3); ok || err != nil {
 		t.Errorf("404 feed = %v %v", ok, err)
+	}
+}
+
+// RecordFixtures writes the page (and the feed that links it) under the
+// names of the quarter, the same bytes as served; a quarter not in the
+// feed or a missing page is an error.
+func TestRecordFixtures(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/feed/2026":
+			w.Write([]byte(strings.ReplaceAll(string(read(t, googlFeed)), `https:\/\/abc.xyz\/investor\/events\/event-details\/2026\/2026-Q3-Earnings-Call-2026-Ujou16CTw9\/default.aspx`, srv.URL+"/q3")))
+		case "/q3":
+			w.Write(read(t, googlPage))
+		case "/fy-2027/q1":
+			w.Write(read(t, msftPage))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c := New(httpx.New(httpx.WithRetries(0, 0), httpx.WithInterval(0)), nil)
+	ctx := context.Background()
+	dir := t.TempDir()
+
+	got, err := c.RecordFixtures(ctx, dir, "GOOGL", "", srv.URL+"/feed/{fy}", 2026, 3)
+	if err != nil || !slices.Equal(got, []string{"googl_feed_2026.json", googlPage}) {
+		t.Fatalf("GOOGL = %v, %v", got, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, googlPage)); !bytes.Equal(b, read(t, googlPage)) {
+		t.Error("GOOGL page differs from the served one")
+	}
+	if got, err = c.RecordFixtures(ctx, dir, "MSFT", srv.URL+"/fy-{fy}/q{q}", "", 2027, 1); err != nil || !slices.Equal(got, []string{msftPage}) {
+		t.Errorf("MSFT = %v, %v", got, err)
+	}
+	if _, err := c.RecordFixtures(ctx, dir, "GOOGL", "", srv.URL+"/feed/{fy}", 2026, 4); err == nil || !strings.Contains(err.Error(), "no FY2026 Q4") {
+		t.Errorf("quarter not in the feed: %v", err)
+	}
+	if _, err := c.RecordFixtures(ctx, dir, "MSFT", srv.URL+"/fy-{fy}/q{q}", "", 2027, 2); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Errorf("missing page: %v", err)
 	}
 }

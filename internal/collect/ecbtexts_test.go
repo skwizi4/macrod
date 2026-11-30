@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -48,6 +49,33 @@ func TestECBDocumentRegion(t *testing.T) {
 	texts.Stamp(&d)
 	if want := cfg.RegionOfTag(cfg.ECBTexts.Agent); d.Region != want || want == "" {
 		t.Errorf("region = %q, want %q", d.Region, want)
+	}
+}
+
+// failingText is a text source that always fails.
+type failingText string
+
+func (f failingText) Name() string { return string(f) }
+
+func (f failingText) FetchDocuments(context.Context, string) ([]model.Document, string, error) {
+	return nil, "", errors.New("feed down")
+}
+
+// Each text source logs under its own source: ECB documents are not
+// signed fed (tech debt W47).
+func TestTextsLogSource(t *testing.T) {
+	var buf bytes.Buffer
+	texts := NewTexts(euPreset(t), openStore(t), slog.New(slog.NewJSONHandler(&buf, nil)))
+	for _, c := range []struct{ name, want string }{
+		{ecbtexts.Source + ":rss", `"source":"ecb_texts"`},
+		{"fed:speeches", `"source":"fed"`},
+		{"treasury:refunding", `"source":"treasury"`},
+	} {
+		buf.Reset()
+		texts.Run(context.Background(), failingText(c.name))
+		if got := buf.String(); !strings.Contains(got, c.want) || strings.Count(got, `"source":`) != 1 {
+			t.Errorf("%s logged %s, want %s", c.name, got, c.want)
+		}
 	}
 }
 

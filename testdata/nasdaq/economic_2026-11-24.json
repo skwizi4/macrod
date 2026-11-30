@@ -1,0 +1,211 @@
+{
+ "data": {
+  "asOf": "Mon, Nov 23, 2026",
+  "headers": {
+   "gmt": "Time",
+   "country": "Country",
+   "eventName": "Event",
+   "actual": "Actual",
+   "consensus": "Consensus",
+   "previous": "Previous",
+   "description": "Description"
+  },
+  "rows": [
+   {
+    "gmt": "03:15",
+    "country": "France",
+    "eventName": "HCOB France Manufacturing PMI",
+    "actual": "47.9",
+    "consensus": "49.8",
+    "previous": "49.5",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "03:15",
+    "country": "France",
+    "eventName": "HCOB France Composite PMI",
+    "actual": "46.2",
+    "consensus": "48.1",
+    "previous": "46.6",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "03:15",
+    "country": "France",
+    "eventName": "HCOB France Services PMI",
+    "actual": "46.6",
+    "consensus": "47.4",
+    "previous": "46.2",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "03:30",
+    "country": "Germany",
+    "eventName": "HCOB Germany Composite PMI",
+    "actual": "55.0",
+    "consensus": "53.3",
+    "previous": "53.4",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "03:30",
+    "country": "Germany",
+    "eventName": "HCOB Germany Manufacturing PMI",
+    "actual": "55.0",
+    "consensus": "54.1",
+    "previous": "54.2",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "03:30",
+    "country": "Germany",
+    "eventName": "HCOB Germany Services PMI",
+    "actual": "54.0",
+    "consensus": "52.4",
+    "previous": "52.5",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "04:00",
+    "country": "Euro Zone",
+    "eventName": "HCOB Eurozone Manufacturing PMI",
+    "actual": "52.9",
+    "consensus": "52.7",
+    "previous": "52.7",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "04:00",
+    "country": "Euro Zone",
+    "eventName": "HCOB Eurozone Composite PMI",
+    "actual": "51.7",
+    "consensus": "51.9",
+    "previous": "51.7",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "04:00",
+    "country": "Euro Zone",
+    "eventName": "HCOB Eurozone Services PMI",
+    "actual": "51.2",
+    "consensus": "51.8",
+    "previous": "51.4",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:30",
+    "country": "United States",
+    "eventName": "Chicago Fed National Activity",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "0.07",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:00",
+    "country": "France",
+    "eventName": "French 12-Month BTF Auction",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "3.389%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:00",
+    "country": "France",
+    "eventName": "French 3-Month BTF Auction",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "2.708%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:00",
+    "country": "France",
+    "eventName": "French 6-Month BTF Auction",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "3.158%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:45",
+    "country": "United States",
+    "eventName": "S&P Global Manufacturing PMI",
+    "actual": "&nbsp;",
+    "consensus": "54.5",
+    "previous": "54.9",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:45",
+    "country": "United States",
+    "eventName": "S&P Global Composite PMI",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "55.9",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:45",
+    "country": "United States",
+    "eventName": "S&P Global Services PMI",
+    "actual": "&nbsp;",
+    "consensus": "55.6",
+    "previous": "56.1",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "11:30",
+    "country": "United States",
+    "eventName": "3-Month Bill Auction",
+    "actual": "&nbsp;",
+    "consensus": "4.111%",
+    "previous": "4.155%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "11:30",
+    "country": "United States",
+    "eventName": "6-Month Bill Auction",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "4.310%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "13:00",
+    "country": "United States",
+    "eventName": "2-Year Note Auction",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "4.708%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "16:00",
+    "country": "United States",
+    "eventName": "FOMC Member Williams Speaks",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "19:30",
+    "country": "Japan",
+    "eventName": "Manufacturing & Services PMI",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "52.10",
+    "description": "(trimmed)"
+   }
+  ]
+ },
+ "message": null,
+ "status": {
+  "rCode": 200,
+  "bCodeMessage": null,
+  "developerMessage": null
+ }
+}

@@ -1,0 +1,274 @@
+{
+ "data": {
+  "asOf": "Mon, Nov 23, 2026",
+  "headers": {
+   "gmt": "Time",
+   "country": "Country",
+   "eventName": "Event",
+   "actual": "Actual",
+   "consensus": "Consensus",
+   "previous": "Previous",
+   "description": "Description"
+  },
+  "rows": [
+   {
+    "gmt": "05:00",
+    "country": "Germany",
+    "eventName": "German ZEW Current Conditions",
+    "actual": "-33.2",
+    "consensus": "-35.0",
+    "previous": "-35.9",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "05:00",
+    "country": "Germany",
+    "eventName": "German ZEW Economic Sentiment",
+    "actual": "35.6",
+    "consensus": "28.8",
+    "previous": "28.1",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "05:00",
+    "country": "Euro Zone",
+    "eventName": "EU Economic Forecasts",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "05:00",
+    "country": "Euro Zone",
+    "eventName": "ZEW Economic Sentiment",
+    "actual": "26.5",
+    "consensus": "19.1",
+    "previous": "18.5",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "05:40",
+    "country": "Germany",
+    "eventName": "German 2-Year Schatz Auction",
+    "actual": "3.100%",
+    "consensus": " ",
+    "previous": "3.080%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:15",
+    "country": "United States",
+    "eventName": "ADP Employment Change Weekly",
+    "actual": "23.80K",
+    "consensus": " ",
+    "previous": "19.80K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:30",
+    "country": "United States",
+    "eventName": "Core Retail Sales",
+    "actual": "0.6%",
+    "consensus": "0.4%",
+    "previous": "1.1%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:30",
+    "country": "United States",
+    "eventName": "Export Price Index",
+    "actual": "1.1%",
+    "consensus": "0.3%",
+    "previous": "2.4%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:30",
+    "country": "United States",
+    "eventName": "Import Price Index",
+    "actual": "1.1%",
+    "consensus": "0.7%",
+    "previous": "1.1%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:30",
+    "country": "United States",
+    "eventName": "Retail Control",
+    "actual": "0.6%",
+    "consensus": "0.4%",
+    "previous": "0.5%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:30",
+    "country": "United States",
+    "eventName": "Retail Sales",
+    "actual": "6.82%",
+    "consensus": " ",
+    "previous": "6.57%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:30",
+    "country": "United States",
+    "eventName": "Retail Sales",
+    "actual": "0.2%",
+    "consensus": "0.1%",
+    "previous": "0.8%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:30",
+    "country": "United States",
+    "eventName": "Retail Sales Ex Gas/Autos",
+    "actual": "0.5%",
+    "consensus": " ",
+    "previous": "0.5%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:55",
+    "country": "United States",
+    "eventName": "Redbook",
+    "actual": "9.5%",
+    "consensus": " ",
+    "previous": "10.1%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:10",
+    "country": "United States",
+    "eventName": "Fed Waller Speaks",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:15",
+    "country": "United States",
+    "eventName": "Capacity Utilization Rate",
+    "actual": "76.4%",
+    "consensus": "76.8%",
+    "previous": "76.8%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:15",
+    "country": "United States",
+    "eventName": "Industrial Production",
+    "actual": "-0.4%",
+    "consensus": "0.0%",
+    "previous": "0.7%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:15",
+    "country": "United States",
+    "eventName": "Industrial Production",
+    "actual": "2.15%",
+    "consensus": " ",
+    "previous": "2.14%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "09:15",
+    "country": "United States",
+    "eventName": "Manufacturing Production",
+    "actual": "0.3%",
+    "consensus": "0.2%",
+    "previous": "0.3%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "10:00",
+    "country": "United States",
+    "eventName": "Business Inventories",
+    "actual": "0.5%",
+    "consensus": "0.5%",
+    "previous": "0.4%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "10:00",
+    "country": "United States",
+    "eventName": "NAHB Housing Market Index",
+    "actual": "25",
+    "consensus": "29",
+    "previous": "29",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "10:00",
+    "country": "United States",
+    "eventName": "Retail Inventories Ex Auto",
+    "actual": "0.5%",
+    "consensus": "0.4%",
+    "previous": "0.1%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "11:50",
+    "country": "United States",
+    "eventName": "Atlanta Fed GDPNow",
+    "actual": "3.4%",
+    "consensus": "3.5%",
+    "previous": "3.5%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "13:30",
+    "country": "Euro Zone",
+    "eventName": "ECB's Lane Speaks",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "14:25",
+    "country": "United States",
+    "eventName": "FOMC Member Williams Speaks",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "16:30",
+    "country": "United States",
+    "eventName": "API Weekly Crude Oil Stock",
+    "actual": "5.300M",
+    "consensus": "-0.500M",
+    "previous": "9.000M",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "21:45",
+    "country": "Germany",
+    "eventName": "German Buba President Nagel Speaks",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "18:50",
+    "country": "Japan",
+    "eventName": "Adjusted Trade Balance",
+    "actual": "-0.77T",
+    "consensus": "-0.90T",
+    "previous": "-0.72T",
+    "description": "(trimmed)"
+   }
+  ]
+ },
+ "message": null,
+ "status": {
+  "rCode": 200,
+  "bCodeMessage": null,
+  "developerMessage": null
+ }
+}

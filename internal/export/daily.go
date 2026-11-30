@@ -63,7 +63,8 @@ type DailyResult struct {
 type DailyReport struct {
 	Date       string
 	Weekday    string
-	Built      string // "2026-11-23 08:00"
+	WeekCtx    DailyWeekCtx // section 0
+	Built      string       // "2026-11-23 08:00"
 	TZ         string
 	PrevDay    string // the trading day of the closes
 	Stale      []string
@@ -276,6 +277,9 @@ func (b *dailyBuild) report(ctx context.Context) (*DailyReport, error) {
 	}
 	w := b.ws[0]
 	var err error
+	if m.WeekCtx, err = b.weekContext(ctx); err != nil {
+		return nil, err
+	}
 	if m.Indices, err = b.rows(ctx, w, d.Indices, true, m); err != nil {
 		return nil, err
 	}
@@ -334,10 +338,14 @@ func (b *dailyBuild) staleCheck(m *DailyReport, label string, v view, lag int) {
 
 // sourceLag is how many business days a source is known to trail the
 // previous trading day in the morning: the Bank of England publishes a
-// day by noon of the next.
+// day by noon of the next, the Ministry of Finance Japan about two days
+// later (LOOKUP B6-JP).
 func sourceLag(source string) int {
-	if source == config.SourceBoE {
+	switch source {
+	case config.SourceBoE:
 		return 1
+	case config.SourceMoF:
+		return 2
 	}
 	return 0
 }
@@ -656,12 +664,20 @@ func curveSpread(ten, two view) (level, day, wk string) {
 // reactions are the reaction tables of yesterday's events, per region (the
 // sentiment configuration of the region names the events and symbols).
 func (b *dailyBuild) reactions(ctx context.Context) ([]DailyReaction, error) {
+	return b.reactionsBetween(ctx, b.prev, b.today)
+}
+
+// reactionsBetween are the reaction tables of the events in [from, to).
+func (b *dailyBuild) reactionsBetween(ctx context.Context, from, to time.Time) ([]DailyReaction, error) {
 	var out []DailyReaction
+	if !from.Before(to) {
+		return nil, nil
+	}
 	for _, w := range b.ws {
 		if !w.as(config.ReportSentiment) {
 			continue
 		}
-		w.from, w.to = b.prev, b.today
+		w.from, w.to = from, to
 		sec, _, err := w.sentReaction(ctx)
 		w.from, w.to = b.prev, b.now
 		if err != nil {
@@ -713,6 +729,10 @@ func (b *dailyBuild) calendar(ctx context.Context, reacted []DailyReaction) (yes
 		if err != nil {
 			return nil, nil, nil, err
 		}
+		cons, err := w.consensusAround(ctx, b.today, tomorrow)
+		if err != nil {
+			return nil, nil, nil, err
+		}
 		for _, e := range evs {
 			if e.Status == model.StatusRescheduled || dailyNoise(e) {
 				continue
@@ -734,7 +754,12 @@ func (b *dailyBuild) calendar(ctx context.Context, reacted []DailyReaction) (yes
 						ev.Previous = calendarPrevious(p)
 					}
 				}
-				ev.Expected = b.expected(w, e, forecasts)
+				// The consensus of record (D31, B10) first, else the posts.
+				if f := consensusExpected(cons, e); f != "" {
+					ev.Expected = f
+				} else {
+					ev.Expected = b.expected(w, e, forecasts)
+				}
 				today = append(today, ev)
 			case e.Importance == "high":
 				ev.When = ruWeekdays[at.Weekday()] + " " + at.Format("01-02 15:04")
@@ -794,6 +819,21 @@ func (b *dailyBuild) expected(w *week, e model.ReleaseEvent, forecasts []postSur
 		parts = append(parts, mdCell(f.label)+": "+f.expected+" (пост "+f.at.In(b.loc).Format("01-02")+")")
 	}
 	return strings.Join(parts, "; ")
+}
+
+// consensusExpected is the Forex Factory consensus of a calendar event:
+// of a feed event its own, of an event of ours the forecasts of its series.
+func consensusExpected(cons *consensusIndex, e model.ReleaseEvent) string {
+	var f string
+	if e.Source == model.SourceConsensus {
+		f, _ = cons.forEvent(e.Related.Consensus, e.ScheduledAt)
+	} else {
+		f = cons.calendarForecast(e.Related.Series, e.ScheduledAt)
+	}
+	if f == "" {
+		return ""
+	}
+	return "консенсус FF: " + mdCell(f)
 }
 
 // todayReports are today's reports of the brief's stocks that the earnings

@@ -47,7 +47,7 @@ regions:
             file: current_week.md
             title: "USA Monetary"
             tables:
-              growth: [GDPC1, GDPNOW, GDP, GDPDEF, PCE, NETEXP, PSAVERT]
+              growth: [GDPC1, GDPNOW, GDP, GDPDEF, PCE, NETEXP, PSAVERT, RSAFS, RSFSXMV]
               sentiment: [UMCSENT, MICH]
               labor: [UNRATE, PAYEMS, ICSA, CCSA, JTSJOL, JTSJOR, U_V, JTSQUR, JTSHIL, CES0500000003, ECIALLCIV, ULCNFB, OPHNFB]
               inflation: [CPIAUCSL, CPILFESL, CUSR0000SAH1, CUSR0000SASL2RS, CUSR0000SACL1E, STICKCPIM159SFRBATL, PPIFIS, PPIFES, WPSFD49116, PCEPI, PCEPILFE]
@@ -93,11 +93,14 @@ regions:
             file: markets_usa.md
             title: "USA Markets"
             tables:
-              rows: ["^NDX", "NQ=F", "^GSPC", "^VIX", "^MOVE", BAMLH0A0HYM2, BAMLC0A0CM, "DX-Y.NYB", "GC=F", "HG=F", "BTC-USD"]
+              rows: ["^NDX", "NQ=F", "^GSPC", "^DJI", "^RUT", "^VIX", "^MOVE", BAMLH0A0HYM2, BAMLC0A0CM, "IEF", "SHY", "TLT", "DX-Y.NYB", "JPY=X", "CAD=X", "CHF=X", "GC=F", "SI=F", "HG=F", CA_2Y, JGB_2Y, UST_CA_2Y, UST_JGB_2Y, BOC_RATE]
+              daily_closes: ["^NDX", "^GSPC", "NVDA", "MSFT", "AAPL", "AMZN", "GOOGL", "META", "AVGO", "TSLA"]   # Б4: дневные закрытия недели (уровни слома мастера)
+              megacaps: ["NVDA", "MSFT", "AAPL", "AMZN", "GOOGL", "META", "AVGO", "TSLA"]   # Б11: мегакапы NDX
           - report: calendar
             file: calendar_usa.md
             title: "USA Calendar"
             previous:   # релиз FRED → ряд, чьё последнее значение показать как «прошлое»
+              9:   { series: RSAFS, code: mom, name: "Retail Sales MoM" }
               10:  { series: CPIAUCSL, code: yoy, name: "CPI YoY" }
               11:  { series: ECIALLCIV, code: yoy, name: "ECI YoY" }
               20:  { series: WALCL, code: level, name: "WALCL" }
@@ -165,6 +168,10 @@ regions:
               title_en: "Yields"
               kind: line
               series: [{ ref: fred/DGS2 }, { ref: fred/DGS10 }, { ref: fred/DFII10 }, { ref: fred/THREEFYTP10 }]
+            - title: "2Y: США, Канада, Япония"   # Б16: ряды Б7 на сайте (Bank of Canada, MoF Japan PDL 1.0)
+              title_en: "2Y: US, Canada, Japan"
+              kind: line
+              series: [{ ref: fred/DGS2, label: "UST 2Y" }, { ref: boc/CA_2Y, label: "Canada 2Y" }, { ref: mof/JGB_2Y, label: "JGB 2Y" }]
             - { title: "Спред 2s10s", title_en: "2s10s spread", kind: line, series: [{ ref: derived/UST_2S10S }] }
           views: [{ view: fed_path }]
         - id: inflation-labor
@@ -251,6 +258,8 @@ dashboard:
     - derived/SOFR_IORB
     - derived/UST_2S10S
     - derived/U_V
+    - boc/CA_2Y   # Б16: условия проверены 27.11 (BoC terms, MoF PDL 1.0, Eurostat copyright notice)
+    - mof/JGB_2Y   # Б16: условия проверены 27.11 (BoC terms, MoF PDL 1.0, Eurostat copyright notice)
 
 git:
   # доставка exchange/ в приватный репо после каждого экспорта (ТЗ §12.10, D10);
@@ -312,6 +321,8 @@ fred:
     - { id: PCE,        agent: usa_monetary, label: "Personal Consumption",     transforms: [mom, yoy, a3m] }
     - { id: NETEXP,     agent: usa_monetary, label: "Net Exports",              transforms: [level, d] }
     - { id: PSAVERT,    agent: usa_monetary, label: "Personal Saving Rate",     transforms: [level, d] }
+    - { id: RSAFS,      agent: usa_monetary, label: "Retail Sales",             transforms: [mom, yoy] }  # B8: Census, release 9
+    - { id: RSFSXMV,    agent: usa_monetary, label: "Retail Sales ex Autos",    transforms: [mom, yoy] }  # B8: FF «Core Retail Sales»
     # --- USA Monetary: сентимент ---
     - { id: UMCSENT,    agent: usa_monetary, label: "UMich Sentiment",          transforms: [level, d, z] }
     - { id: MICH,       agent: usa_monetary, label: "UMich Inflation Exp 1Y",   transforms: [level, d] }
@@ -321,7 +332,7 @@ fred:
     - { id: JTSJOR,     agent: usa_monetary, label: "Job Openings Rate",        transforms: [level] }
     - { id: UNEMPLOY,   agent: usa_monetary, label: "Unemployed",               transforms: [], hidden: true }
     - { id: CES0500000003, agent: usa_monetary, label: "Avg Hourly Earnings",   transforms: [yoy, a3m] }
-    - { id: ECIALLCIV,  agent: usa_monetary, label: "Employment Cost Index",    transforms: [yoy, qoqa] }
+    - { id: ECIALLCIV,  agent: usa_monetary, label: "Employment Cost Index",    transforms: [yoy, qoq] }
     - { id: JTSHIL,     agent: usa_monetary, label: "Hires",                    transforms: [level, yoy] }
     - { id: JTSQUR,     agent: usa_monetary, label: "Quits Rate",               transforms: [level, d] }
     - { id: ULCNFB,     agent: usa_monetary, label: "Unit Labor Costs",         transforms: [yoy] }
@@ -347,7 +358,7 @@ fred:
     - { id: T5YIFR,     agent: usa_monetary, label: "5Y5Y Forward",             transforms: [level, d1w, d4w] }
     - { id: T10YIE,     agent: usa_monetary, label: "10Y Breakeven",            transforms: [level, d1w, d4w] }
     - { id: DFF,        agent: usa_monetary, label: "Fed Funds",                transforms: [level] }
-    - { id: DGS2,       agent: usa_monetary, label: "UST 2Y",                   transforms: [level, d1w, d4w] }
+    - { id: DGS2,       agent: usa_monetary, label: "UST 2Y",                   transforms: [level, d1w, d4w], fill_from: ust_curve/UST_2Y }
     - { id: M2SL,       agent: usa_monetary, label: "M2",                       transforms: [yoy, a3m] }
     - { id: DCOILWTICO, agent: usa_monetary, label: "WTI (FRED, запас)", label_en: "WTI (FRED, fallback)",        transforms: [], fallback_for: "CL=F" }
     - { id: DHHNGSP,    agent: usa_monetary, label: "Henry Hub (FRED, запас)", label_en: "Henry Hub (FRED, fallback)",  transforms: [], fallback_for: "NG=F" }
@@ -363,10 +374,10 @@ fred:
     - { id: GFDEGDQ188S, agent: usa_fiscal, label: "Debt-to-GDP",               transforms: [level, d] }
     - { id: A091RC1Q027SBEA, agent: usa_fiscal, label: "Interest Payments",     transforms: [yoy] }
     - { id: GCE,        agent: usa_fiscal, label: "Government Spending",        transforms: [yoy] }
-    - { id: DGS3MO,     agent: usa_fiscal, label: "UST 3M",                     transforms: [level, d1w] }
-    - { id: DGS10,      agent: usa_fiscal, label: "UST 10Y",                    transforms: [level, d1w, d4w, z] }
-    - { id: DGS30,      agent: usa_fiscal, label: "UST 30Y",                    transforms: [level, d1w, d4w] }
-    - { id: DFII10,     agent: usa_fiscal, label: "Real Yield 10Y",             transforms: [level, d1w, d4w] }
+    - { id: DGS3MO,     agent: usa_fiscal, label: "UST 3M",                     transforms: [level, d1w], fill_from: ust_curve/UST_3M }
+    - { id: DGS10,      agent: usa_fiscal, label: "UST 10Y",                    transforms: [level, d1w, d4w, z], fill_from: ust_curve/UST_10Y }
+    - { id: DGS30,      agent: usa_fiscal, label: "UST 30Y",                    transforms: [level, d1w, d4w], fill_from: ust_curve/UST_30Y }
+    - { id: DFII10,     agent: usa_fiscal, label: "Real Yield 10Y",             transforms: [level, d1w, d4w], fill_from: ust_curve/UST_REAL_10Y }
     - { id: THREEFYTP10, agent: usa_fiscal, label: "Term Premium 10Y",          transforms: [level, d1w, d4w] }
     # CMT для «≈tail» аукционов (high yield − CMT того же срока за день аукциона; решение 2026-10-24)
     - { id: DGS3,       agent: usa_fiscal, label: "UST 3Y (для ≈tail)", label_en: "UST 3Y (for ≈tail)",         transforms: [], hidden: true }
@@ -387,15 +398,31 @@ yahoo:
   # символы собираются по регионам: тег agent → regions[].agents[].series_tags; время опроса — regions[].yahoo_poll
   endpoint: "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
   symbols:
+    - {symbol: "NVDA", agent: usa_micro, label: "NVDA", transforms: [level, d1w, d4w, ma50, ma200, z]} # Б11: мегакапы мастера
+    - {symbol: "MSFT", agent: usa_micro, label: "MSFT", transforms: [level, d1w, d4w, ma50, ma200, z]} # Б11: мегакапы мастера
+    - {symbol: "AAPL", agent: usa_micro, label: "AAPL", transforms: [level, d1w, d4w, ma50, ma200, z]} # Б11: мегакапы мастера
+    - {symbol: "AMZN", agent: usa_micro, label: "AMZN", transforms: [level, d1w, d4w, ma50, ma200, z]} # Б11: мегакапы мастера
+    - {symbol: "GOOGL", agent: usa_micro, label: "GOOGL", transforms: [level, d1w, d4w, ma50, ma200, z]} # Б11: мегакапы мастера
+    - {symbol: "META", agent: usa_micro, label: "META", transforms: [level, d1w, d4w, ma50, ma200, z]} # Б11: мегакапы мастера
+    - {symbol: "AVGO", agent: usa_micro, label: "AVGO", transforms: [level, d1w, d4w, ma50, ma200, z]} # Б11: мегакапы мастера
+    - {symbol: "TSLA", agent: usa_micro, label: "TSLA", transforms: [level, d1w, d4w, ma50, ma200, z]} # Б11: мегакапы мастера
     - { symbol: "^NDX",     agent: usa_master,  label: "NASDAQ 100",  transforms: [level, d1w, d4w, ma50, ma200] }
     - { symbol: "NQ=F",     agent: usa_master,  label: "NASDAQ fut",  transforms: [level, d1w] }
     - { symbol: "^GSPC",    agent: usa_master,  label: "S&P 500",     transforms: [level, d1w, d4w] }
+    - { symbol: "^DJI", agent: usa_master, label: "Dow Jones", transforms: [level, d1w, d4w] }
+    - { symbol: "^RUT", agent: usa_master, label: "Russell 2000", transforms: [level, d1w, d4w, ma50, ma200] }
     - { symbol: "^VIX",     agent: usa_master,  label: "VIX",         transforms: [level, d1w, d4w, z] }
     - { symbol: "^MOVE",    agent: usa_master,  label: "MOVE",        transforms: [level, d1w, d4w, z] }
     - { symbol: "DX-Y.NYB", agent: usa_master,  label: "Dollar Index", transforms: [level, d1w, d4w] }
+    - { symbol: "JPY=X", agent: usa_master, label: "USD/JPY", transforms: [level, d1w, d4w, z], units: "Exchange Rate", exchange_tz: "Europe/London" }
+    - { symbol: "CAD=X", agent: usa_master, label: "USD/CAD", transforms: [level, d1w, d4w, z], units: "Exchange Rate", exchange_tz: "Europe/London" }
+    - { symbol: "CHF=X", agent: usa_master, label: "USD/CHF", transforms: [level, d1w, d4w, z], units: "Exchange Rate", exchange_tz: "Europe/London" }
     - { symbol: "GC=F",     agent: usa_master,  label: "Gold",        transforms: [level, d1w, d4w] }
+    - { symbol: "SI=F", agent: usa_master, label: "Silver", transforms: [level, d1w, d4w] }
     - { symbol: "HG=F",     agent: usa_master,  label: "Copper",      transforms: [level, d1w, d4w] }
-    - { symbol: "BTC-USD",  agent: usa_master,  label: "Bitcoin",     transforms: [level, d1w, d4w] }
+    - { symbol: "IEF", agent: usa_master, label: "IEF (UST 7–10 лет)", label_en: "IEF (UST 7–10Y)", transforms: [level, d1w, d4w] }
+    - { symbol: "SHY", agent: usa_master, label: "SHY (UST 1–3 года)", label_en: "SHY (UST 1–3Y)", transforms: [level, d1w, d4w] }
+    - { symbol: "TLT", agent: usa_master, label: "TLT (UST 20+ лет)", label_en: "TLT (UST 20+Y)", transforms: [level, d1w, d4w] }
     - { symbol: "CL=F",     agent: usa_monetary, label: "WTI",        transforms: [level, d1w, d4w, yoy] }
     - { symbol: "NG=F",     agent: usa_monetary, label: "Henry Hub",  transforms: [level, d1w, d4w] }
     # Sentiment (FIXES_W44 F3/F4, D16): волатильность и ширина рынка → usa/news/sentiment.md
@@ -411,6 +438,14 @@ yahoo:
     - { symbol: "XLU",      agent: usa_news,    label: "XLU (коммунальные)", label_en: "XLU (utilities)", transforms: [level, d1w, d4w] }
     - { symbol: "XLP",      agent: usa_news,    label: "XLP (потреб. товары первой необходимости)", label_en: "XLP (consumer staples)", transforms: [level, d1w, d4w] }
     - { symbol: "XLE",      agent: usa_news,    label: "XLE (энергетика)", label_en: "XLE (energy)", transforms: [level, d1w, d4w] }
+    - { symbol: "XLK", agent: usa_news, label: "XLK (технологии)", label_en: "XLK (technology)", transforms: [level, d1w, d4w] }
+    - { symbol: "XLC", agent: usa_news, label: "XLC (связь)", label_en: "XLC (communication services)", transforms: [level, d1w, d4w] }
+    - { symbol: "XLY", agent: usa_news, label: "XLY (потреб. товары не первой необходимости)", label_en: "XLY (consumer discretionary)", transforms: [level, d1w, d4w] }
+    - { symbol: "XLF", agent: usa_news, label: "XLF (финансы)", label_en: "XLF (financials)", transforms: [level, d1w, d4w] }
+    - { symbol: "XLI", agent: usa_news, label: "XLI (промышленность)", label_en: "XLI (industrials)", transforms: [level, d1w, d4w] }
+    - { symbol: "XLB", agent: usa_news, label: "XLB (материалы)", label_en: "XLB (materials)", transforms: [level, d1w, d4w] }
+    - { symbol: "XLRE", agent: usa_news, label: "XLRE (недвижимость)", label_en: "XLRE (real estate)", transforms: [level, d1w, d4w] }
+    - { symbol: "XLV", agent: usa_news, label: "XLV (здравоохранение)", label_en: "XLV (health care)", transforms: [level, d1w, d4w] }
   fed_funds_futures:
     # траектория ставки (замена FedWatch): ближайшие N месячных контрактов
     # ZQ<код месяца CME><YY>.CBT, напр. ZQX26.CBT = ноябрь 2026 (LOOKUP Y3)
@@ -433,6 +468,26 @@ treasury:
     - { name: buybacks,           agent: usa_fiscal, enabled: true }
   quarterly_refunding_url: "https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents"
 
+boc:
+  # Bank of Canada Valet API (батч Б7, LOOKUP B6-CA 2026-11-23): без ключа. Условия (bankofcanada.ca/terms):
+  # свободно, с указанием Bank of Canada как источника; не обходить лимиты частоты запросов (не опубликованы).
+  enabled: true
+  endpoint: "https://www.bankofcanada.ca/valet"
+  poll_cron: "45 23 * * 1-5" # Europe/Bratislava: день D публикуется вечером того же дня (ET)
+  series:
+    - {id: CA_2Y, key: "BD.CDN.2YR.DQ.YLD", agent: usa_master, label: "Canada 2Y (Bank of Canada)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w]}
+    - {id: CA_10Y, key: "BD.CDN.10YR.DQ.YLD", agent: usa_master, label: "Canada 10Y (Bank of Canada)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w]}
+    - {id: BOC_RATE, key: "V39079", agent: usa_master, label: "Ставка Bank of Canada (overnight target)", label_en: "Bank of Canada overnight target", frequency: d, units: "Percent per Annum", transforms: [level, d]}
+mof:
+  # Минфин Японии, кривая JGB (батч Б7, LOOKUP B6-JP 2026-11-23): CSV текущего месяца и история с 1974.
+  # Условия (mof.go.jp/english/about_mof/notice): Public Data License 1.0, с указанием источника.
+  # Выходит с задержкой ~2 рабочих дня: в понедельник последняя дата — четверг.
+  enabled: true
+  endpoint: "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate"
+  poll_cron: "30 9,17 * * 1-5" # Europe/Bratislava
+  series:
+    - {id: JGB_2Y, key: "2Y", agent: usa_master, label: "JGB 2Y (Минфин Японии)", label_en: "JGB 2Y (MoF Japan)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w]}
+    - {id: JGB_10Y, key: "10Y", agent: usa_master, label: "JGB 10Y (Минфин Японии)", label_en: "JGB 10Y (MoF Japan)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w]}
 ust_curve:
   # Treasury Daily Par Yield Curve Rates, XML (home.treasury.gov, без ключа; LOOKUP 2026-11-20).
   # Кривая дня D выходит вечером D (ET) — утром в Европе это закрытие вчера; FRED DGS* приходит
@@ -446,6 +501,9 @@ ust_curve:
     - { id: UST_5Y,  key: BC_5YEAR,  agent: usa_fiscal, label: "UST 5Y (Treasury)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
     - { id: UST_10Y, key: BC_10YEAR, agent: usa_fiscal, label: "UST 10Y (Treasury)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
     - { id: UST_30Y, key: BC_30YEAR, agent: usa_fiscal, label: "UST 30Y (Treasury)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
+    - { id: UST_3M,  key: BC_3MONTH, agent: usa_fiscal, label: "UST 3M (Treasury)",  frequency: d, units: "Percent per Annum", transforms: [level, d1w] }
+    # реальная кривая (TIPS) — отдельная лента daily_treasury_real_yield_curve, ключи TC_* (батч Б2, LOOKUP 2026-11-23)
+    - { id: UST_REAL_10Y, key: TC_10YEAR, agent: usa_fiscal, label: "Реальная доходность 10Y (Treasury)", label_en: "Real Yield 10Y (Treasury)", frequency: d, units: "Percent per Annum", transforms: [level, d1w, d4w] }
 
 # Утренняя сводка (необязательно): exchange/daily/morning.md по будням для запланированной задачи Claude.
 # Символы акций — сначала в yahoo.symbols (тег агента своего региона: usa_micro / eu_micro). README «Утренняя сводка».
@@ -514,6 +572,8 @@ derived:
   - { name: NET_LIQUIDITY, formula: "WALCL - WDTGAL - RRPONTSYD", agent: usa_fiscal, transforms: [level, d1w, d4w, z], note: "привести единицы (млн/млрд) и частоту к недельной" }
   - { name: U_V,           formula: "UNEMPLOY / JTSJOL",          agent: usa_monetary, transforms: [level, d] }
   - { name: SOFR_IORB,     formula: "SOFR - IORB",                agent: usa_fiscal, unit: bp, flag_if_gt: 0 }
+  - {name: UST_CA_2Y, label: "UST 2Y − Canada 2Y", formula: "DGS2 - CA_2Y", agent: usa_master, unit: bp, transforms: [level, d1w, d4w]}
+  - {name: UST_JGB_2Y, label: "UST 2Y − JGB 2Y", formula: "DGS2 - JGB_2Y", agent: usa_master, unit: bp, transforms: [level, d1w, d4w]}
   - { name: UST_2S10S,     formula: "DGS10 - DGS2",               agent: usa_fiscal, unit: bp, transforms: [level, d] }
   - { name: UST_3M10Y,     formula: "DGS10 - DGS3MO",             agent: usa_fiscal, unit: bp, transforms: [level, d] }
   - { name: FED_PATH,      formula: "из фьючерсов ZQ: 100 - цена → implied rate по месяцам; кол-во снижений/повышений по 25 б.п. vs DFF", agent: usa_monetary }
@@ -544,6 +604,7 @@ calendar:
   release_timezone: "America/New_York"
   default_release_time: "08:30"
   release_times:
+    9: "08:30"     # Advance Retail Sales (Census)
     10: "08:30"    # CPI (BLS)
     11: "08:30"    # Employment Cost Index (BLS)
     17: "16:15"    # H.10, понедельник (ФРС)
@@ -565,6 +626,7 @@ calendar:
     445: "08:00"   # SOFR (NY Fed)
   # важность релизов FRED для calendar_usa.md — по ★ в DATA_MAP; нет в списке — low
   release_importance:
+    9: high        # Advance Retail Sales ★
     10: high       # CPI ★
     11: medium     # Employment Cost Index ★
     20: medium     # H.4.1: WALCL, TGA, резервы ★
@@ -599,6 +661,7 @@ telegram:
 rss_feeds: []
   # name — латиница/цифры/_ (источник в БД: rss:<name>); остальные поля — как у каналов
   # формат: - { name: <имя>, url: "<лента>", region: usa, type: opinion, default_tag: "", profile: "<кто автор>" }
+  # keep_if_contains: [ECB, "FX Daily", …] — необязательно: хранить только записи, в заголовке которых есть одно из слов (целые слова, регистр не важен; Б6)
   # macro_letter убран 2026-11-06 (решение пользователя): лента пуста с 2026-07-13, ноль статей за всё время.
   # Substack иногда отвечает 403 с заглушкой Cloudflare («Just a moment…») — источник попадает в sources_failed.
 
@@ -827,6 +890,14 @@ news:
   # Новый экспорт USA News (2026-11-03): посты не обрезаются, шум убирается целиком.
   caption_max_chars: 300      # пост с фото короче (без эмодзи), со словом из drop_keywords.caption и без маркеров мнения — подпись к графику, не экспортируется
   opinions_per_channel: 6     # мнений канала целиком (по резонансу за неделю); остальные — строкой «первая фраза + ссылка» в «Ещё мнения (кратко)»; 0 — все. У канала — свой лимит opinions_full
+  market_terms: [   # Б16: пост «Политики США» без этих слов (и без слов других тем, без «факт (ожидание)») — в «Отфильтровано»
+    "ринок","ринк*","рынок","рынк*","market*","бірж*","бирж*","акці*","акци*","stock*","облігаці*","облигаци*","bond*","treasur*","дохідн*","доходност*","yield*",
+    "ставк*","rate*","інфляці*","инфляци*","inflation","ціни","цін","цены","цен","prices","ВВП","GDP","рецесі*","рецесс*","recession","економік*","экономик*","економічн*","экономическ*","econom*",
+    "бюджет*","budget*","дефіцит*","дефицит*","deficit*","борг*","долг*","debt","податк*","налог*","tax*","тариф*","tariff*","мито","мита","пошлин*","санкці*","санкци*","sanction*",
+    "шатдаун*","shutdown*","долар*","доллар*","dollar*","валют*","currenc*","нафт*","нефт*","oil","газу","газа","LNG","СПГ","золот*","gold","біткоїн*","биткоин*","bitcoin","крипт*","crypto*",
+    "ФРС","Fed","Powell","Пауелл*","Пауэлл*","Warsh","Варш*","Мінфін*","Минфин*","Bessent","Бессент*","Hassett","Хассет*","Гассет*","Huang","Хуанг*","чіп*","чип*","chip*","банк*","bank*","кредит*","credit*","інвест*","инвест*","invest*",
+    "безробітт*","безработиц*","unemployment","зарплат*","wage*","робоч* місц*","рабочих мест","jobs","прибут*","прибыл*","profit*","earnings","виручк*","выручк*","revenue*",
+    "S&P","Nasdaq","Dow","індекс*","индекс*","AI","ШІ","ИИ","Nvidia","Tesla","Apple","Microsoft","Google","Amazon","Meta","OpenAI","мільярд*","миллиард*","billion*","трлн","trillion*","вибор*","выбор*","election*","midterm*","Палат* представник*","Палат* представител*","Сенат*","Senate","House"]
   drop_keywords:              # пост с этими словами (и без строки «факт (ожидание)») не экспортируется; причина — в счётчике
     announce: ["вже за","уже через","скоро вийде","скоро выйдет","незабаром","stay tuned","coming soon","нагадуємо","напоминаем",
                "пряма трансляці*","прямая трансляци*","дивитись тут","смотреть тут","новий випуск","новый выпуск","свіжий випуск","свежий выпуск"]
@@ -878,9 +949,18 @@ sentiment:
     - { num: QQEW, den: QQQ, label: "QQEW/QQQ (равный вес / NASDAQ-100)", label_en: "QQEW/QQQ (equal weight / NASDAQ-100)" }
     - { num: IWM,  den: SPY, label: "IWM/SPY (малые / большие)", label_en: "IWM/SPY (small / large)" }
     - { num: SMH,  den: QQQ, label: "SMH/QQQ (полупроводники / NASDAQ-100)", label_en: "SMH/QQQ (semiconductors / NASDAQ-100)" }
-    - { num: XLU,  den: SPY, label: "XLU/SPY (коммунальные)", label_en: "XLU/SPY (utilities)" }
-    - { num: XLP,  den: SPY, label: "XLP/SPY (товары первой необходимости)", label_en: "XLP/SPY (consumer staples)" }
-    - { num: XLE,  den: SPY, label: "XLE/SPY (энергетика)", label_en: "XLE/SPY (energy)" }
+    - { num: XLK, den: SPY, label: "XLK/SPY (технологии)", label_en: "XLK/SPY (technology)" }
+    - { num: XLC, den: SPY, label: "XLC/SPY (связь)", label_en: "XLC/SPY (communication services)" }
+    - { num: XLY, den: SPY, label: "XLY/SPY (товары не первой необходимости)", label_en: "XLY/SPY (consumer discretionary)" }
+    - { num: XLF, den: SPY, label: "XLF/SPY (финансы)", label_en: "XLF/SPY (financials)" }
+    - { num: XLI, den: SPY, label: "XLI/SPY (промышленность)", label_en: "XLI/SPY (industrials)" }
+    - { num: XLB, den: SPY, label: "XLB/SPY (материалы)", label_en: "XLB/SPY (materials)" }
+    - { num: XLRE, den: SPY, label: "XLRE/SPY (недвижимость)", label_en: "XLRE/SPY (real estate)" }
+    - { num: XLE, den: SPY, label: "XLE/SPY (энергетика)", label_en: "XLE/SPY (energy)" }
+    - { num: XLV, den: SPY, label: "XLV/SPY (здравоохранение)", label_en: "XLV/SPY (health care)" }
+    - { num: XLP, den: SPY, label: "XLP/SPY (товары первой необходимости)", label_en: "XLP/SPY (consumer staples)" }
+    - { num: XLU, den: SPY, label: "XLU/SPY (коммунальные)", label_en: "XLU/SPY (utilities)" }
+    - { num: TLT, den: SHY, label: "TLT/SHY (длинные / короткие UST)", label_en: "TLT/SHY (long / short UST)" }
   reaction:                   # F1: реакция цен на события календаря по 1-минутным барам Yahoo (хранятся keep_days)
     symbols:
       - { symbol: "NQ=F",     label: "NDX (NQ=F)" }
@@ -905,6 +985,7 @@ sentiment:
     - { symbol: "^NDX",     label: "NDX" }
     - { symbol: "ZT=F",     label: "2Y ≈б.п. (ZT=F)", duration: 1.9 }   # как в reaction
     - { symbol: "DX-Y.NYB", label: "DXY" }
+    - { symbol: "JPY=X", label: "USD/JPY" }
     - { symbol: "CL=F",     label: "WTI" }
 
 # =====================================================================
@@ -920,3 +1001,93 @@ forecast:
   range_pct: 1.0         # range — попадание, если за неделю |Δ| < 1 %
   instruments:           # name — как в блоке; price/fallback — настроенные ряды (fallback — если у price нет закрытия; уровень не проверяется)
     - { name: NASDAQ, price: "^NDX",   fallback: NASDAQCOM }
+# =====================================================================
+# КОНСЕНСУС (батч Б0, D31; LOOKUP CN1/CN2 — PROGRESS)
+# =====================================================================
+# Прогноз (консенсус) — лента Forex Factory: только текущая неделя, без факта; опрашивается в течение
+# недели, хранится последний снимок до времени релиза. Nasdaq — запас и история, а также факт событий,
+# для которых нашего ряда нет (PMI, CB). Данные — только агентам (D21), в метрики не входят.
+# events — сопоставление события ленты (ff + currency, заголовок дословно) с нашими данными:
+#   series + transform (+ scale: прогноз × scale = единицы ряда) — прогноз к факту нашего ряда («Что вышло», «Сюрприз»);
+#   calendar: true — своя строка в календаре (нашего ряда нет), actual: nasdaq — факт из Nasdaq.
+# Событие ленты без строки здесь: High/Medium — строкой в календаре с английским названием, Low — не показывается.
+# Заголовки — из ленты W48 (testdata/ff/thisweek.json) и Nasdaq; новые события — по `macroctl consensus unmatched`.
+consensus:
+  enabled: true
+  ff_url: "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+  ff_cron: "7 */3 * * *" # каждые 3 ч (лента кэшируется на 60 с); перед экспортом — ещё и по команде экспорта
+  nasdaq_url: "https://api.nasdaq.com/api/calendar/economicevents?date={date}" # date=D — события дня D−1 (CN2)
+  nasdaq_cron: "40 6,23 * * *"
+  nasdaq_days: 3
+  holiday_importance: high
+  currencies: {USD: usa}
+  countries: {"United States": usa}
+  # Факт Nasdaq достраивает наш месячный ряд, пока у источника нет месяца релиза (Б3, D33): UMich в FRED —
+  # на месяц позже (требование университета), файл ZEW konjunktur.xls обновляется нерегулярно. Флаг «Nasdaq».
+  actuals:
+    - {nasdaq: "Michigan Consumer Sentiment",            country: "United States", series: UMCSENT}
+    - {nasdaq: "Michigan 1-Year Inflation Expectations", country: "United States", series: MICH}
+  events:
+    # США
+    - {ff: "Flash Manufacturing PMI", currency: USD, nasdaq: "S&P Global Manufacturing PMI", country: "United States", calendar: true, actual: nasdaq, name: "PMI обраб. промышленности США (флеш, S&P Global)", importance: high}
+    - {ff: "Flash Services PMI", currency: USD, nasdaq: "S&P Global Services PMI", country: "United States", calendar: true, actual: nasdaq, name: "PMI услуг США (флеш, S&P Global)", importance: high}
+    - {ff: "CB Consumer Confidence", currency: USD, nasdaq: "CB Consumer Confidence", country: "United States", calendar: true, actual: nasdaq, name: "Доверие потребителей Conference Board", importance: medium}
+    - {ff: "Core PCE Price Index m/m", currency: USD, series: PCEPILFE, transform: mom}
+    - {ff: "Personal Spending m/m", currency: USD, series: PCE, transform: mom}
+    - {ff: "Prelim GDP q/q", currency: USD, series: GDPC1, transform: qoqa}
+    - {ff: "Prelim GDP Price Index q/q", currency: USD, series: GDPDEF, transform: qoqa}
+    - {ff: "Unemployment Claims", currency: USD, series: ICSA, transform: level, scale: 1000}
+    # B8 (2026-11-24): ключевые релизы; названия — страницы календаря FF, факт сверен с рядами (PROGRESS, LOOKUP Б8)
+    - { ff: "CPI m/m", currency: USD, series: CPIAUCSL, transform: mom }
+    - { ff: "CPI y/y", currency: USD, series: CPIAUCSL, transform: yoy }
+    - { ff: "Core CPI m/m", currency: USD, series: CPILFESL, transform: mom }
+    - { ff: "Core CPI y/y", currency: USD, series: CPILFESL, transform: yoy }
+    - { ff: "Non-Farm Employment Change", currency: USD, series: PAYEMS, transform: diff }
+    - { ff: "Unemployment Rate", currency: USD, series: UNRATE, transform: level }
+    - { ff: "Average Hourly Earnings m/m", currency: USD, series: CES0500000003, transform: mom }
+    - { ff: "PPI m/m", currency: USD, series: PPIFIS, transform: mom }
+    - { ff: "Core PPI m/m", currency: USD, series: PPIFES, transform: mom }
+    - { ff: "Retail Sales m/m", currency: USD, series: RSAFS, transform: mom }
+    - { ff: "Core Retail Sales m/m", currency: USD, series: RSFSXMV, transform: mom }
+    - { ff: "JOLTS Job Openings", currency: USD, series: JTSJOL, transform: level, scale: 1000 }
+    - { ff: "Employment Cost Index q/q", currency: USD, series: ECIALLCIV, transform: qoq }
+    - { ff: "Advance GDP q/q", currency: USD, series: GDPC1, transform: qoqa }
+    - { ff: "Final GDP q/q", currency: USD, series: GDPC1, transform: qoqa }
+    - { ff: "Advance GDP Price Index q/q", currency: USD, series: GDPDEF, transform: qoqa }
+    - { ff: "Final GDP Price Index q/q", currency: USD, series: GDPDEF, transform: qoqa }
+    - { ff: "ISM Manufacturing PMI", currency: USD, nasdaq: "ISM Manufacturing PMI", country: "United States", calendar: true, actual: nasdaq, name: "ISM обрабатывающей промышленности", importance: high }
+    - { ff: "ISM Services PMI", currency: USD, nasdaq: "ISM Non-Manufacturing PMI", country: "United States", calendar: true, actual: nasdaq, name: "ISM услуг", importance: high }
+    - { ff: "Philly Fed Manufacturing Index", currency: USD, nasdaq: "Philadelphia Fed Manufacturing Index", country: "United States", calendar: true, actual: nasdaq, name: "Philly Fed (обраб. промышленность)", importance: medium }
+    - { ff: "ADP Non-Farm Employment Change", currency: USD, nasdaq: "ADP Nonfarm Employment Change", country: "United States", calendar: true, actual: nasdaq, name: "ADP: занятость в частном секторе", importance: medium }
+
+# =====================================================================
+# ПРАЗДНИКИ И КОРОТКИЕ СЕССИИ БИРЖ (батч Б5) — строки «закрыта» / «короткая сессия» в calendar_<регион>.md
+# вместо расплывчатого «Bank Holiday» ленты FF. Статичный список на год вперёд: doctor предупредит за 60 дней до конца.
+# LOOKUP 2026-11-23: NYSE — nyse.com/markets/hours-calendars (короткие сессии — закрытие 13:00 ET);
+# Xetra — cashmarket.deutsche-boerse.com/cash-en/trading/trading-calendar-and-trading-hours, 30.12.2026 — PDF
+# «Final trading session 2026» (закрывающий аукцион с 14:00 CET); часы 30.12.2027 ещё не объявлены (early: true).
+# =====================================================================
+market_holidays:
+  - {region: usa, exchange: NYSE, date: 2026-01-01, name: "Новый год"}
+  - {region: usa, exchange: NYSE, date: 2026-01-19, name: "День Мартина Лютера Кинга"}
+  - {region: usa, exchange: NYSE, date: 2026-02-16, name: "День Вашингтона"}
+  - {region: usa, exchange: NYSE, date: 2026-04-03, name: "Страстная пятница"}
+  - {region: usa, exchange: NYSE, date: 2026-05-25, name: "День памяти"}
+  - {region: usa, exchange: NYSE, date: 2026-06-19, name: "Джунтин"}
+  - {region: usa, exchange: NYSE, date: 2026-07-03, name: "День независимости (перенос)"}
+  - {region: usa, exchange: NYSE, date: 2026-09-07, name: "День труда"}
+  - {region: usa, exchange: NYSE, date: 2026-11-26, name: "День благодарения"}
+  - {region: usa, exchange: NYSE, date: 2026-12-25, name: "Рождество"}
+  - {region: usa, exchange: NYSE, date: 2027-01-01, name: "Новый год"}
+  - {region: usa, exchange: NYSE, date: 2027-01-18, name: "День Мартина Лютера Кинга"}
+  - {region: usa, exchange: NYSE, date: 2027-02-15, name: "День Вашингтона"}
+  - {region: usa, exchange: NYSE, date: 2027-03-26, name: "Страстная пятница"}
+  - {region: usa, exchange: NYSE, date: 2027-05-31, name: "День памяти"}
+  - {region: usa, exchange: NYSE, date: 2027-06-18, name: "Джунтин (перенос)"}
+  - {region: usa, exchange: NYSE, date: 2027-07-05, name: "День независимости (перенос)"}
+  - {region: usa, exchange: NYSE, date: 2027-09-06, name: "День труда"}
+  - {region: usa, exchange: NYSE, date: 2027-11-25, name: "День благодарения"}
+  - {region: usa, exchange: NYSE, date: 2027-12-24, name: "Рождество (перенос)"}
+  - {region: usa, exchange: NYSE, date: 2026-11-27, name: "после Дня благодарения", close: "13:00", tz: America/New_York}
+  - {region: usa, exchange: NYSE, date: 2026-12-24, name: "Сочельник", close: "13:00", tz: America/New_York}
+  - {region: usa, exchange: NYSE, date: 2027-11-26, name: "после Дня благодарения", close: "13:00", tz: America/New_York}

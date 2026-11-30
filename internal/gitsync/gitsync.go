@@ -185,13 +185,63 @@ func (r *Repo) ahead(ctx context.Context) (bool, error) {
 	return n > 0, nil
 }
 
+// push sends HEAD to the remote branch, first putting the local commits on
+// top of commits others made there (the masters publish their reports to
+// masters/, 2026-11-22): without it the remote would reject every push.
 func (r *Repo) push(ctx context.Context) error {
+	if _, err := r.integrate(ctx); err != nil {
+		return fmt.Errorf("git push: %w", err)
+	}
 	_, err := r.git(ctx, "push", "-q", "origin", "HEAD:refs/heads/"+r.Branch)
 	if err == nil {
 		// keep the tracking ref in step, as a push to a configured upstream would
 		_, err = r.git(ctx, "update-ref", "refs/remotes/origin/"+r.Branch, "HEAD")
 	}
 	return err
+}
+
+// integrate fetches the remote branch and, when it has commits HEAD lacks,
+// rebases the local commits onto it. Uncommitted files (another region's
+// export waiting for its own commit) are stashed and put back. A failed
+// rebase is aborted: the local commits stay as they were.
+func (r *Repo) integrate(ctx context.Context) (int, error) {
+	if _, err := r.git(ctx, "fetch", "-q", "origin"); err != nil {
+		return 0, err
+	}
+	tracking := "refs/remotes/origin/" + r.Branch
+	if _, err := r.git(ctx, "rev-parse", "--verify", "-q", tracking); err != nil {
+		return 0, nil // the remote branch does not exist yet
+	}
+	out, err := r.git(ctx, "rev-list", "--count", "HEAD.."+tracking)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := strconv.Atoi(out)
+	if n == 0 {
+		return 0, nil
+	}
+	if _, err := r.git(ctx, "-c", "user.name="+r.AuthorName, "-c", "user.email="+r.AuthorEmail,
+		"rebase", "-q", "--autostash", tracking); err != nil {
+		_, _ = r.git(ctx, "rebase", "--abort")
+		return 0, fmt.Errorf("gitsync: local commits do not apply on top of origin/%s (%d commits there): %w", r.Branch, n, err)
+	}
+	r.Log.Info("git: remote commits taken", "branch", r.Branch, "commits", n)
+	return n, nil
+}
+
+// Update takes the commits others pushed to the remote branch (the
+// masters' reports) into the working tree without pushing; n is their
+// number. A repository not created yet is left alone.
+func (r *Repo) Update(ctx context.Context) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, err := os.Stat(filepath.Join(r.Dir, ".git")); err != nil {
+		return 0, nil
+	}
+	if _, err := r.git(ctx, "rev-parse", "--verify", "-q", "HEAD"); err != nil {
+		return 0, nil
+	}
+	return r.integrate(ctx)
 }
 
 func (r *Repo) pushRetry(ctx context.Context) error {

@@ -22,8 +22,17 @@ func TestParsePrompt(t *testing.T) {
 		t.Errorf("body = %q", p.Body)
 	}
 	want := "---\nprompt: usa/master\nprompt_version: \"" + p.Version + "\"\n---\n\n" + p.Body
-	if got := p.Render(); got != want {
+	if got := p.Render("o/r"); got != want {
 		t.Errorf("render = %q", got)
+	}
+
+	// The exchange repository goes in place of the placeholder.
+	r, _ := ParsePrompt([]byte("---\nversion: 1\n---\nrepo {{exchange_repo}}, again {{exchange_repo}}\n"), "usa/news")
+	if got := r.Render("skwizi4/x"); !strings.HasSuffix(got, "repo skwizi4/x, again skwizi4/x\n") {
+		t.Errorf("render with repo = %q", got)
+	}
+	if got := r.Render(""); !strings.Contains(got, "repo the exchange repository (owner/name: ask the user),") {
+		t.Errorf("render without repo = %q", got)
 	}
 
 	// CRLF, a BOM and a string version.

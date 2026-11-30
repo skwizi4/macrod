@@ -7,7 +7,7 @@ generated_at: 2026-10-25T16:00:04+01:00
 kind: weekly
 sources_ok: [telegram]
 sources_failed: []
-stats: { posts_total: 19, junk_dropped: 1, duplicates_merged: 3, image_only_dropped: 2, calendar_dropped: 1, announce_dropped: 0, caption_dropped: 0, product_dropped: 0, eu_only: 0, global_dropped: 0, size_dropped: 0, uncategorized: 0, opinions: 3, opinions_brief: 0, news: 8 }
+stats: { posts_total: 19, junk_dropped: 1, duplicates_merged: 3, image_only_dropped: 2, calendar_dropped: 1, announce_dropped: 0, caption_dropped: 0, product_dropped: 0, non_market_dropped: 0, eu_only: 0, global_dropped: 0, size_dropped: 0, uncategorized: 0, opinions: 3, opinions_brief: 0, news: 8 }
 ---
 
 # USA News — 2026-W43
@@ -44,6 +44,8 @@ stats: { posts_total: 19, junk_dropped: 1, duplicates_merged: 3, image_only_drop
 | @macro_views | 1 | 9% | рус. макро-аналитика, авторские выводы о ставках, ликвидности и AI-капексе |
 | Example Author | 1 | 9% | — |
 
+«—» в столбцах: «Профиль» — для этого ряда не считается или наблюдений для расчёта не хватает.
+
 ⚠ @marketnews_ua — 82% постов недели: картина недели — в основном взгляд одного канала.
 
 ## 1. Сюрпризы недели
@@ -68,12 +70,14 @@ Fed переписал reaction function.
 #### 2026-10-24 09:14 — Example Author
 **The Maradona Theory of Interest Rates**
 
-Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. […]
+Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are.
 https://example.substack.com/p/warsh
 
 #### 2026-10-24 11:00 — @marketnews_ua
 Я думаю, ФРС знизить ставку в грудні: ринок праці слабшає швидше, ніж очікувалось.
 https://t.me/marketnews_ua/115
+
+Без постов за неделю: Фискал и госдолг, Политика США, Энергия и геополитика, AI и техсектор, Корпоративные отчёты, Рынок и позиционирование, Европа и ЕЦБ, Глобально.
 
 ## 3. Новости
 
@@ -127,6 +131,8 @@ https://t.me/marketnews_ua/105
 #### 2026-10-23 15:00 — @marketnews_ua
 🛢 Brent +4% до $86: Іран погрожує перекрити Ормузьку протоку після удару Ізраїлю.
 https://t.me/marketnews_ua/114
+
+Без постов за неделю: AI и техсектор, Корпоративные отчёты, Рынок и позиционирование.
 
 ## 4. Отфильтровано
 

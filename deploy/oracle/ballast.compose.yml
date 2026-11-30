@@ -1,6 +1,7 @@
 # Memory ballast, separate from macrod (decision of the owner, 2026-11-08).
-# On the server:  docker compose -f deploy/oracle/ballast.compose.yml up -d --build
-# Size: change --vm-bytes below; memswap_limit = mem_limit keeps it out of swap.
+# On the server:  docker compose -f deploy/oracle/ballast.compose.yml -p ballast up -d --build
+# Size: change --vm-bytes below and keep the memlock ulimit above it; the pages are
+# mlocked (--vm-locked in the Dockerfile), so they stay in RAM and out of swap.
 services:
   ballast:
     build: ./ballast
@@ -8,7 +9,9 @@ services:
     command: ["--vm-bytes", "400M"]
     restart: unless-stopped
     mem_limit: 480m
-    memswap_limit: 480m
+    memswap_limit: 480m # recorded by Docker, not applied to the cgroup here: the pages are mlocked instead
+    ulimits:
+      memlock: { soft: 471859200, hard: 471859200 } # 450 MiB ≥ --vm-bytes: stress-ng --vm-locked
     cpus: 0.1
     logging:
       driver: json-file

@@ -60,6 +60,100 @@
       ],
       "type": "object"
     },
+    "DailyCloseRow": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/Quantity"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "closes": {
+          "items": {
+            "$ref": "#/$defs/Quantity"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "high": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "kind": {
+          "enum": [
+            "index",
+            "rate",
+            "pct",
+            "bn",
+            "thous",
+            "count",
+            "usd",
+            "ratio",
+            "bp",
+            "px",
+            "usd0",
+            "bn_eur",
+            "eur",
+            "fx",
+            "fx2",
+            "index3"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "low": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "label",
+        "kind",
+        "closes",
+        "changes",
+        "high",
+        "low"
+      ],
+      "type": "object"
+    },
+    "DailyClosesSection": {
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "items": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/DailyCloseRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "days",
+        "rows"
+      ],
+      "type": "object"
+    },
     "Header": {
       "additionalProperties": false,
       "properties": {
@@ -275,8 +369,28 @@
             "null"
           ]
         },
+        "daily_closes": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/DailyClosesSection"
+            }
+          ]
+        },
         "header": {
           "$ref": "#/$defs/Header"
+        },
+        "megacaps": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/MegacapsSection"
+            }
+          ]
         },
         "missing": {
           "$ref": "#/$defs/MissingSection"
@@ -295,6 +409,32 @@
         "header",
         "rows",
         "missing"
+      ],
+      "type": "object"
+    },
+    "MegacapsSection": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/MarketRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "worst": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows",
+        "best",
+        "worst"
       ],
       "type": "object"
     },

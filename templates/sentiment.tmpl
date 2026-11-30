@@ -12,11 +12,11 @@
 {{template "sent_volatility" .Volatility -}}
 ## 5. Ширина и ротация
 
-Отношение цен закрытия ETF; Δ1w / Δ4w — изменение отношения в %. Рост RSP/SPY и QQEW/QQQ — рынок расширяется (растут не только крупнейшие); рост XLU/XLP к SPY — уход в защиту; SMH/QQQ — лидерство полупроводников.
+Отношение цен закрытия ETF; Δ1w / Δ4w — изменение отношения в %. Рост RSP/SPY и QQEW/QQQ — рынок расширяется (растут не только крупнейшие); секторы к SPY: рост циклических (XLK, XLC, XLY, XLF, XLI, XLB, XLRE) — аппетит к риску, рост защитных (XLV, XLP, XLU) — уход в защиту; SMH/QQQ — лидерство полупроводников; рост TLT/SHY — спрос на дюрацию (длинные UST дорожают быстрее коротких).
 
 {{if .Breadth}}| Отношение | Дата | Уровень | Δ1w | Δ4w |
 |---|---|---|---|---|
-{{range .Breadth}}| {{.Label}} | {{obsDate .Date "d"}} | {{val3 .Level}} | {{signedPct1 .Change1W}} | {{signedPct1 .Change4W}} |
+{{range .Breadth}}| {{idLabel .}} | {{obsDate .Date "d"}} | {{val3 .Level}} | {{signedPct1 .Change1W}} | {{signedPct1 .Change4W}} |
 {{end}}{{gapNotes .Breadth}}
 {{else}}Отношения не настроены (sentiment.ratios).
 
@@ -46,7 +46,7 @@
 
 {{if .Days}}{{$days := .Days}}| Инструмент{{range .Days}} | {{moveDay .}}{{end}} | Крупнейшее |
 |---{{range .Days}}|---{{end}}|---|
-{{range .Rows}}| {{.Label}}{{dailyCells . $days}} | {{dailyTop .}} |
+{{range .Rows}}| {{idLabel .}}{{dailyCells . $days}} | {{dailyTop .}} |
 {{end}}{{gapNotes .Rows}}
 {{end}}{{else}}Инструменты не настроены (sentiment.daily_moves).
 
@@ -70,14 +70,14 @@ VIX — ожидаемая волатильность S&P 500 на 30 дней, 
 
 | Показатель | Дата | Уровень | Δ1w | Δ4w | z | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Rows}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{marketChange .Kind .Change1W}} | {{marketChange .Kind .Change4W}} | {{z .Z}} | {{flags .Flags}} |
+{{range .Rows}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{marketChange .Kind .Change1W}} | {{marketChange .Kind .Change4W}} | {{z .Z}} | {{flags .Flags}} |
 {{end}}| {{.Ratio.Label}} | {{obsDate .Ratio.Date "d"}} | {{val2 .Ratio.Level}} | {{signed2 .Ratio.Change1W}} | {{signed2 .Ratio.Change4W}} | — | {{flags .Ratio.Flags}} |
-{{gapNotes .Rows}}
+{{gapNotes .Rows}}{{historyNote .Rows}}
 {{if isSet .PutCall}}Put/call Cboe — объём путов к коллам за день; рост — покупают защиту. Среднее за 5 торговых дней сглаживает экспирации; `z` — дневного значения за 52 нед.
 
 | Показатель | Дата | За день | Среднее 5д | Среднее 5д неделю назад | z | Флаги |
 |---|---|---|---|---|---|---|
-{{range .PutCall}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{val2 .Avg5}} | {{val2 .Avg5WeekAgo}} | {{z .Z}} | {{flags .Flags}} |
+{{range .PutCall}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{val2 .Avg5}} | {{val2 .Avg5WeekAgo}} | {{z .Z}} | {{flags .Flags}} |
 {{end}}{{gapNotes .PutCall}}
 {{end}}{{end}}
 
@@ -95,7 +95,7 @@ CFTC COT, TFF — Futures Only: данные на вторник, публика
 
 | Показатель | Дата | Уровень | Δ1w | Δ4w | Флаги |
 |---|---|---|---|---|---|
-| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W true}} | {{change .Kind .Change4W true}} | {{flags .Flags}} |
+| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W true}} | {{change .Kind .Change4W true}} | {{flags .Flags}} |
 {{end}}
 {{end}}
 
@@ -131,7 +131,7 @@ CFTC COT, TFF — Futures Only: данные на вторник, публика
 
 {{if .Moves.Days}}{{$days := .Moves.Days}}| Инструмент{{range .Moves.Days}} | {{moveDay .}}{{end}} | Крупнейшее |
 |---{{range .Moves.Days}}|---{{end}}|---|
-{{range .Moves.Rows}}| {{.Label}}{{dailyCells . $days}} | {{dailyTop .}} |
+{{range .Moves.Rows}}| {{idLabel .}}{{dailyCells . $days}} | {{dailyTop .}} |
 {{end}}{{gapNotes .Moves.Rows}}
 {{end}}{{else}}Инструменты не настроены (sentiment.daily_moves).
 
@@ -150,9 +150,9 @@ VDAX-NEW — ожидаемая волатильность DAX на 30 дней,
 
 | Показатель | Дата | Уровень | Δ1w | Δ4w | z | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Volatility.Rows}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{marketChange .Kind .Change1W}} | {{marketChange .Kind .Change4W}} | {{z .Z}} | {{flags .Flags}} |
+{{range .Volatility.Rows}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{marketChange .Kind .Change1W}} | {{marketChange .Kind .Change4W}} | {{z .Z}} | {{flags .Flags}} |
 {{end}}| {{.Volatility.Ratio.Label}} | {{obsDate .Volatility.Ratio.Date "d"}} | {{val2 .Volatility.Ratio.Level}} | {{signed2 .Volatility.Ratio.Change1W}} | {{signed2 .Volatility.Ratio.Change4W}} | — | {{flags .Volatility.Ratio.Flags}} |
-{{gapNotes .Volatility.Rows}}
+{{gapNotes .Volatility.Rows}}{{historyNote .Volatility.Rows}}
 ## 5. Пропущенные / устаревшие данные
 {{template "missing" .Missing}}{{end}}
 

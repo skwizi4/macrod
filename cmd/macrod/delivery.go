@@ -10,8 +10,10 @@ import (
 	"macro-collector/internal/delivery"
 	"macro-collector/internal/export"
 	"macro-collector/internal/logging"
+	"macro-collector/internal/masters"
 	"macro-collector/internal/scheduler"
 	"macro-collector/internal/store"
+	"macro-collector/internal/verify"
 )
 
 // deliverySetup is what the daemon does with an export and its database
@@ -29,6 +31,38 @@ func deliverySetup(ctx context.Context, cfg *config.Config, root *slog.Logger, s
 	if chain != nil {
 		sink = chain
 	}
+	mlog := logging.For(root, "masters")
+	vlog := logging.For(root, "verify")
+	// takeMasters brings the masters' published reports (masters/ in the
+	// exchange repository) into reports/ and the forecast log.
+	takeMasters := func(ctx context.Context) {
+		if repo != nil {
+			if n, err := repo.Update(ctx); err != nil {
+				mlog.Warn("git update failed", "err", err)
+			} else if n > 0 {
+				mlog.Info("remote commits taken", "commits", n)
+			}
+		}
+		reps, err := masters.Import(ctx, cfg, st, time.Now())
+		if err != nil {
+			mlog.Error("masters import failed", "err", err)
+		}
+		for _, rep := range reps {
+			mlog.Info("master report taken", "region", rep.Region, "iso_week", rep.Week, "path", rep.Path, "forecast_err", rep.ForecastErr)
+			if rep.VerifyErr != nil {
+				vlog.Warn("report not verified", "region", rep.Region, "agent", rep.Agent, "iso_week", rep.Week, "err", rep.VerifyErr)
+			} else if rep.Verify != nil {
+				vlog.Info("report verified", "region", rep.Region, "agent", rep.Agent, "iso_week", rep.Week,
+					"verified", rep.Verify.Count(verify.Verified), "mismatch", rep.Verify.Count(verify.Mismatch),
+					"unknown_id", rep.Verify.Count(verify.UnknownID), "not_found", rep.Verify.Count(verify.NotFound))
+			}
+			if tg != nil {
+				if err := tg.Send(ctx, masters.Message(cfg, rep)); err != nil {
+					mlog.Warn("telegram message not sent", "err", err)
+				}
+			}
+		}
+	}
 	var daily *delivery.Chain
 	if cfg.Daily.Enabled {
 		daily = delivery.NewDaily(ctx, cfg, repo, root)
@@ -38,6 +72,7 @@ func deliverySetup(ctx context.Context, cfg *config.Config, root *slog.Logger, s
 			x.Sink = daily
 		}
 		jobs = append(jobs, scheduler.Job{Name: "daily brief", Spec: cfg.Daily.Cron, Run: func(ctx context.Context) {
+			takeMasters(ctx) // a report published since the last hour
 			if _, err := x.Run(ctx, false); err != nil {
 				dlog.Error("daily brief failed", "err", err)
 			}
@@ -77,6 +112,7 @@ func deliverySetup(ctx context.Context, cfg *config.Config, root *slog.Logger, s
 	}})
 	if repo != nil {
 		glog := logging.For(root, "git")
+		jobs = append(jobs, scheduler.Job{Name: "masters", Spec: "@hourly", Run: takeMasters})
 		jobs = append(jobs, scheduler.Job{Name: "git push pending", Spec: "@hourly", Run: func(ctx context.Context) {
 			pushed, err := repo.PushPending(ctx)
 			if err != nil {

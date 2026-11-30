@@ -392,3 +392,17 @@ func TestGapReasons(t *testing.T) {
 		t.Errorf("avg3 across the hole = %+v %+v", v, v.Why)
 	}
 }
+
+// A sum since the start of the year: January is its own month, a later
+// month the change on the previous one; a missing previous month has no
+// value, with the reason.
+func TestYTDFlow(t *testing.T) {
+	ytd := monthsFrom("2025-11-01", 400, 430, 40, 95)
+	want(t, compute(t, Input{Freq: "m", Obs: ytd}, YTDFlow), YTDFlow, 55, eps)
+	want(t, compute(t, Input{Freq: "m", Obs: ytd[:3]}, YTDFlow), YTDFlow, 40, eps)
+	gap := []model.Observation{ytd[2], {Date: day("2026-03-01"), Value: 130}}
+	r := compute(t, Input{Freq: "m", Obs: gap}, YTDFlow)
+	if v := r.Values[YTDFlow]; v.OK || v.Why == nil || v.Why.Code != GapNoBase {
+		t.Errorf("gap: %+v", v)
+	}
+}

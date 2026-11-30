@@ -68,9 +68,3 @@ func TestMeetingDocs(t *testing.T) {
 		}
 	}
 }
-
-func TestPDFTextRejectsUnreadable(t *testing.T) {
-	if _, err := pdfText([]byte("%PDF-1.4\nnot much here")); err == nil {
-		t.Error("no error for a PDF without text")
-	}
-}

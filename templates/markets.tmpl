@@ -2,12 +2,29 @@
 {{template "header" .Header -}}
 ## 1. Рынки
 
-Формат: цены закрытия на дату; Δ1w / Δ4w — в % для цен и индексов, в пунктах для VIX и MOVE, в б.п. для спредов; `от MA50` / `от MA200` — расстояние цены до 50/200-дневной средней, %, в скобках — уровень средней; `z` — z-score за 52 нед. Даты: последний торговый день, Bitcoin — последний календарный; HY/IG (FRED) — на день раньше, FRED публикует их со сдвигом. Флаги: `FRED fallback` — Yahoo недоступен, взят запасной ряд FRED; `нет close MM-DD` — закрытия этого дня ещё нет.
+Формат: цены закрытия на дату; Δ1w / Δ4w — в % для цен и индексов, в пунктах для VIX и MOVE, в б.п. для спредов; `от MA50` / `от MA200` — расстояние цены до 50/200-дневной средней, %, в скобках — уровень средней; `z` — z-score за 52 нед. Даты: последний торговый день; HY/IG (FRED) — на день раньше, FRED публикует их со сдвигом. Флаги: `FRED fallback` — Yahoo недоступен, взят запасной ряд FRED; `нет close MM-DD` — закрытия этого дня ещё нет. Маркеры истории (считает Go): `max/min с ГГГГ-ММ` — значение самое высокое/низкое с этого месяца (не меньше 12 мес.; `за всю историю` — с начала ряда), у трендовых рядов (индексы цен, суммы, долг, занятость) — по YoY; `рост/снижение N-й мес. (кв.) подряд` — серия от 3 периодов.
 
 | Показатель | Дата | Уровень | Δ1w | Δ4w | от MA50 | от MA200 | z | Флаги |
 |---|---|---|---|---|---|---|---|---|
-{{range .Rows}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{marketChange .Kind .Change1W}} | {{marketChange .Kind .Change4W}} | {{maCell .Kind .FromMA50 .MA50}} | {{maCell .Kind .FromMA200 .MA200}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Rows}}
+{{range .Rows}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{marketChange .Kind .Change1W}} | {{marketChange .Kind .Change4W}} | {{maCell .Kind .FromMA50 .MA50}} | {{maCell .Kind .FromMA200 .MA200}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Rows}}{{with .Megacaps}}
+### Мегакапы индекса
+
+Крупнейшие бумаги индекса — те же колонки, что выше. Весов в индексе в данных нет: вклад бумаги в движение индекса оценивается по её размеру, не считается.{{if .Best}} Лучшая за неделю — {{.Best}}, худшая — {{.Worst}}.{{end}}
+
+| Бумага | Дата | Уровень | Δ1w | Δ4w | от MA50 | от MA200 | z | Флаги |
+|---|---|---|---|---|---|---|---|---|
+{{range .Rows}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{marketChange .Kind .Change1W}} | {{marketChange .Kind .Change4W}} | {{maCell .Kind .FromMA50 .MA50}} | {{maCell .Kind .FromMA200 .MA200}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Rows}}{{end}}
+{{with .DailyCloses}}
+### Дневные закрытия недели
+
+Цена закрытия дня и в скобках изменение к предыдущему закрытию; `—` — торгов не было или закрытия ещё нет. «Макс / мин» — по закрытиям недели (внутридневных максимумов нет). По этим уровням ставятся и проверяются уровни слома.
+
+| Инструмент |{{range .Days}} {{moveDay .}} |{{end}} Макс / мин недели |
+|---|{{range .Days}}---|{{end}}---|
+{{range $r := .Rows}}| {{$r.Label}} |{{range $i, $c := $r.Closes}} {{closeCell $r.Kind $c (index $r.Changes $i)}} |{{end}} {{level $r.Kind $r.High}} / {{level $r.Kind $r.Low}} |
+{{end}}{{end}}
 {{if .COT}}## 2. Позиционирование (CFTC COT)
 
 TFF — Futures Only: данные на вторник, публикация в пятницу 15:30 ET (в праздничные недели CFTC переносит выход — тогда у даты `ждём COT MM-DD`; `stale` — день выхода прошёл, а отчёта нет). Нетто = long − short, в контрактах; `z` — z-score нетто за 52 нед. Leveraged Funds — хедж-фонды и CTA, Asset Managers — институционалы.

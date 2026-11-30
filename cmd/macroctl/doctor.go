@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"macro-collector/internal/sources/bdf"
 	"net/http"
 	"os"
 	"os/signal"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"macro-collector/internal/app"
+	"macro-collector/internal/collect"
 	"macro-collector/internal/config"
 	"macro-collector/internal/delivery"
 	"macro-collector/internal/doctor"
@@ -49,6 +51,7 @@ func doctorCmd(env *app.Env, args []string) error {
 		}},
 		doctor.DBWritable(cfg.DBPath),
 		doctor.DiskFree(cfg.DataDir, uint64(*minFreeGB*(1<<30))),
+		doctor.MarketHolidays(cfg.LastMarketHolidays(), time.Now),
 	}
 	if keys := requiredKeys(cfg); len(keys) > 0 {
 		checks = append(checks, doctor.EnvSet(keys...))
@@ -96,6 +99,9 @@ func requiredKeys(cfg *config.Config) []string {
 	}
 	if cfg.Notify.TelegramBot {
 		keys = append(keys, config.EnvTGBotToken, config.EnvTGChatID)
+	}
+	if cfg.BdF.Enabled {
+		keys = append(keys, bdf.EnvAPIKey)
 	}
 	if cfg.Webhook.Enabled {
 		keys = append(keys, config.EnvWebhookURL) // WEBHOOK_SECRET is optional
@@ -145,6 +151,16 @@ func sourceChecks(env *app.Env) []doctor.Check {
 		checks = append(checks, doctor.Check{Name: "fed", Run: func(ctx context.Context) (string, error) {
 			_, err := fedtexts.New(httpx.WithLogger(logging.For(env.Root, "fed"))).Get(ctx, cfg.FedTexts.BaseURL)
 			return cfg.FedTexts.BaseURL, err
+		}})
+	}
+	if cc := collect.NewConsensusClients(cfg, env.Root); cc != nil {
+		checks = append(checks, doctor.Check{Name: "consensus ff", Run: func(ctx context.Context) (string, error) {
+			evs, err := cc.FF.Week(ctx, cfg.Consensus.CurrencyList())
+			return fmt.Sprintf("%d events this week", len(evs)), err
+		}}, doctor.Check{Name: "consensus nasdaq", Run: func(ctx context.Context) (string, error) {
+			_, day := collect.NasdaqWindow(cfg, time.Now())
+			evs, err := cc.Nasdaq.EconomicDay(ctx, cfg.Consensus.NasdaqURL, day.AddDate(0, 0, -1), cfg.Consensus.CountryList())
+			return fmt.Sprintf("%d events yesterday", len(evs)), err
 		}})
 	}
 	if cfg.CFTC.Enabled {

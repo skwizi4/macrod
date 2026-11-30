@@ -69,13 +69,20 @@ type Config struct {
 	Eurostat      NumericSource     `yaml:"eurostat"`
 	STOXX         NumericSource     `yaml:"stoxx"`
 	ZEW           NumericSource     `yaml:"zew"`
-	USTCurve      NumericSource     `yaml:"ust_curve"` // Treasury par yield curve: the morning brief
-	BoE           NumericSource     `yaml:"boe"`       // Bank of England gilt spot curve: the morning brief
-	Daily         Daily             `yaml:"daily"`     // the morning brief (daily/morning.md)
+	USTCurve      NumericSource     `yaml:"ust_curve"`          // Treasury par yield curve: the morning brief
+	BoE           NumericSource     `yaml:"boe"`                // Bank of England gilt spot curve: the morning brief
+	BoC           NumericSource     `yaml:"boc"`                // Bank of Canada Valet (batch B7)
+	MoF           NumericSource     `yaml:"mof"`                // Ministry of Finance Japan, JGB curve (batch B7)
+	DebtDE        NumericSource     `yaml:"finanzagentur_debt"` // Federal debt statistics (batch B18)
+	BdF           NumericSource     `yaml:"bdf"`                // Banque de France Webstat, TEC yields (batch B18)
+	Daily         Daily             `yaml:"daily"`              // the morning brief (daily/morning.md)
 	Manual        Manual            `yaml:"manual"`
 	Finanzagentur Finanzagentur     `yaml:"finanzagentur"`
 	Issuers       Issuers           `yaml:"issuers"`
 	Forecast      Forecast          `yaml:"forecast"`
+	Consensus     Consensus         `yaml:"consensus"` // batch B0, D31
+	// MarketHolidays: exchange closures and early closes (batch B5).
+	MarketHolidays []MarketHoliday `yaml:"market_holidays"`
 	// ReleaseCalendars are the calendars of publishers known as dates
 	// (Eurostat, ECB statistics, ZEW, EC survey; phase 11).
 	ReleaseCalendars []ReleaseCalendar `yaml:"release_calendars"`
@@ -114,8 +121,12 @@ type Series struct {
 	Transforms  []string `yaml:"transforms"`
 	Hidden      bool     `yaml:"hidden"`
 	FallbackFor string   `yaml:"fallback_for"`
-	FlagIfGt    *float64 `yaml:"flag_if_gt"`
-	Quality     string   `yaml:"quality"` // official (default), proxy, manual
+	// FillFrom is a series of another source with the same data published
+	// sooner (ust_curve/UST_10Y for DGS10, D32): its days after this
+	// series' last one complete it in the reports and derived series.
+	FillFrom string   `yaml:"fill_from"`
+	FlagIfGt *float64 `yaml:"flag_if_gt"`
+	Quality  string   `yaml:"quality"` // official (default), proxy, manual
 }
 
 // Derived is a series computed by Go from other series.
@@ -276,6 +287,7 @@ type Yahoo struct {
 	Endpoint        string          `yaml:"endpoint"` // chart URL with {symbol}
 	Symbols         []YahooSymbol   `yaml:"symbols"`
 	FedFundsFutures FedFundsFutures `yaml:"fed_funds_futures"`
+	EstrFutures     EstrFutures     `yaml:"estr_futures"` // batch B7
 
 	TagRegion map[string]string `yaml:"-"` // series tag → region id, filled by Load
 }
@@ -381,6 +393,78 @@ func (f FedFundsFutures) Symbol(month time.Time) string {
 		"{month}", string(monthCodes[month.Month()-1]),
 		"{yy}", fmt.Sprintf("%02d", month.Year()%100),
 	).Replace(f.SymbolFormat)
+}
+
+// EstrFutures configures the CME three-month €STR futures (batch B7, LOOKUP
+// B4): Yahoo keeps no history of them, so the daily bars stored from the
+// first poll on are the history.
+type EstrFutures struct {
+	SymbolFormat  string `yaml:"symbol_format"` // with {month} and {yy}: "ESR{month}{yy}.CME"
+	QuartersAhead int    `yaml:"quarters_ahead"`
+	Agent         string `yaml:"agent"`
+}
+
+// EstrContract is one quarterly contract and its reference period: €STR
+// compounded from the third Wednesday of the contract month (Start, in)
+// to the third Wednesday three months later (End, out). ESRZ26 is
+// 16.12.2026 – 17.03.2027.
+type EstrContract struct {
+	Symbol     string
+	Month      time.Time // first day of the contract month
+	Start, End time.Time
+}
+
+// ThirdWednesday is the IMM date of month's calendar month.
+func ThirdWednesday(month time.Time) time.Time {
+	d := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
+	for d.Weekday() != time.Wednesday {
+		d = d.AddDate(0, 0, 1)
+	}
+	return d.AddDate(0, 0, 14)
+}
+
+// Contracts are the quarters_ahead quarterly contracts from the first whose
+// period has not ended on asOf: a contract stays while it prices the
+// current quarter, until the IMM date that ends its period.
+func (f EstrFutures) Contracts(asOf time.Time) []EstrContract {
+	day := time.Date(asOf.Year(), asOf.Month(), asOf.Day(), 0, 0, 0, 0, time.UTC)
+	m := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
+	for m.Month()%3 != 0 { // March, June, September, December
+		m = m.AddDate(0, 1, 0)
+	}
+	m = m.AddDate(0, -3, 0) // the previous quarter's contract may still run
+	var out []EstrContract
+	for len(out) < f.QuartersAhead {
+		c := EstrContract{Month: m, Start: ThirdWednesday(m), End: ThirdWednesday(m.AddDate(0, 3, 0))}
+		if day.Before(c.End) {
+			c.Symbol = strings.NewReplacer("{month}", string(monthCodes[m.Month()-1]), "{yy}", fmt.Sprintf("%02d", m.Year()%100)).Replace(f.SymbolFormat)
+			out = append(out, c)
+		}
+		m = m.AddDate(0, 3, 0)
+	}
+	return out
+}
+
+// IsEstrContract reports whether symbol is one of the €STR futures (any
+// month), e.g. ESRZ26.CME for "ESR{month}{yy}.CME".
+func (y *Yahoo) IsEstrContract(symbol string) bool {
+	f := y.EstrFutures.SymbolFormat
+	i, j := strings.Index(f, "{month}"), strings.Index(f, "{yy}")
+	if f == "" || i < 0 || j != i+len("{month}") {
+		return false
+	}
+	prefix, suffix := f[:i], f[j+len("{yy}"):]
+	if len(symbol) != len(prefix)+3+len(suffix) || !strings.HasPrefix(symbol, prefix) || !strings.HasSuffix(symbol, suffix) {
+		return false
+	}
+	code := symbol[len(prefix)]
+	yy := symbol[len(prefix)+1 : len(prefix)+3]
+	return strings.IndexByte("HMUZ", code) >= 0 && yy[0] >= '0' && yy[0] <= '9' && yy[1] >= '0' && yy[1] <= '9'
+}
+
+// EstrFuturesIn reports whether the €STR futures belong to region.
+func (y *Yahoo) EstrFuturesIn(region string) bool {
+	return y.EstrFutures.SymbolFormat != "" && y.TagRegion[y.EstrFutures.Agent] == region
 }
 
 // Treasury configures Treasury Fiscal Data and TreasuryDirect.
@@ -543,7 +627,7 @@ func load(path, dir, dataDir string) (*Config, error) {
 		c.TemplatesDir = filepath.Join(dir, c.TemplatesDir)
 	}
 	regionsErr := c.resolveRegions()
-	if err := errors.Join(regionsErr, c.validate(), c.validatePosts(dir), c.validateSentiment(), c.validateDelivery(), c.validateSite(), c.validateRegions(), c.validateDashboard(), c.validateForecast(), c.validateDaily()); err != nil {
+	if err := errors.Join(regionsErr, c.validate(), c.validatePosts(dir), c.validateSentiment(), c.validateDelivery(), c.validateSite(), c.validateRegions(), c.validateDashboard(), c.validateForecast(), c.validateDaily(), c.validateConsensus(), c.validateMarketHolidays()); err != nil {
 		return nil, fmt.Errorf("config validate %s: %w", path, err)
 	}
 	day, hour, minute, _ := WeekBoundary(c.Export.WeeklyCron) // checked by validate
@@ -685,6 +769,15 @@ func (y *Yahoo) validate(cfg *Config) error {
 		}
 		seen[s.Symbol] = true
 		errs = append(errs, cfg.checkAgent(where, s.Agent), checkTransforms(where, s.Transforms))
+	}
+	if e := y.EstrFutures; e != (EstrFutures{}) {
+		if !strings.Contains(e.SymbolFormat, "{month}") || !strings.Contains(e.SymbolFormat, "{yy}") {
+			errs = append(errs, fmt.Errorf("yahoo.estr_futures.symbol_format %q: must contain {month} and {yy}", e.SymbolFormat))
+		}
+		if e.QuartersAhead <= 0 || e.QuartersAhead > 12 {
+			errs = append(errs, errors.New("yahoo.estr_futures.quarters_ahead: want 1..12"))
+		}
+		errs = append(errs, cfg.checkAgent("yahoo.estr_futures", e.Agent))
 	}
 	f := y.FedFundsFutures
 	if f == (FedFundsFutures{}) {

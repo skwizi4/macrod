@@ -47,7 +47,7 @@ func TestDeliverySetup(t *testing.T) {
 	if sink == nil {
 		t.Error("delivery on: no sink")
 	}
-	if got := jobNames(jobs); !slices.Equal(got, []string{"db backup", "git push pending", "source alerts"}) {
+	if got := jobNames(jobs); !slices.Equal(got, []string{"db backup", "masters", "git push pending", "source alerts"}) {
 		t.Errorf("delivery on: jobs = %v", got)
 	}
 	if after != nil {
@@ -60,7 +60,7 @@ func TestDeliverySetup(t *testing.T) {
 	if after == nil {
 		t.Error("site on: no afterWeekly")
 	}
-	if got := jobNames(jobs); !slices.Equal(got, []string{"site push pending", "db backup", "git push pending", "source alerts"}) {
+	if got := jobNames(jobs); !slices.Equal(got, []string{"site push pending", "db backup", "masters", "git push pending", "source alerts"}) {
 		t.Errorf("site on: jobs = %v", got)
 	}
 	_ = sink

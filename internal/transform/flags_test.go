@@ -92,3 +92,23 @@ func TestStaleByRelease(t *testing.T) {
 		t.Errorf("flags with a missed release = %v, want [stale]", fs)
 	}
 }
+
+// B10: the JGB curve of the Ministry of Finance Japan trails by about two
+// business days. On the Sunday of the weekly export a Thursday or even a
+// Tuesday value is not stale; the export of a week ahead (asOf a week
+// later, as in the B7 demo) is where the flag came from.
+func TestStaleJGBLag(t *testing.T) {
+	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
+	for _, tt := range []struct {
+		last, asOf string
+		want       bool
+	}{
+		{"2026-11-26", "2026-11-29", false}, // Thu → Sun
+		{"2026-11-24", "2026-11-29", false}, // Tue → Sun: 4 business days
+		{"2026-11-19", "2026-11-29", true},  // the week-ahead demo: 6 business days
+	} {
+		if got := Stale("d", day(tt.last), day(tt.asOf)); got != tt.want {
+			t.Errorf("Stale(d, %s, %s) = %v, want %v", tt.last, tt.asOf, got, tt.want)
+		}
+	}
+}

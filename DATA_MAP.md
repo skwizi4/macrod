@@ -40,6 +40,7 @@ EU News                 ─┘
 - News gets only Telegram, Substack and headlines: narrative and consensus.
 - Markets, positioning and the calendar are not analysed by a separate agent — Go puts them straight into the master's folder.
 - Europe runs after the US and receives the USA Master report.
+- A weekly file holds what was known when the week ended. A past week exported again later is close to it, not a copy: history loaded later, documents revised later and current consensus show through (README «Экспорт прошлой недели»); the re-export overwrites `exchange/archive/<iso_week>/`, the original stays in the git history of `macro_exchange`.
 
 **Weekly run order**
 1. USA Monetary → USA Fiscal & Liquidity → USA Micro → USA News (any order)
@@ -71,16 +72,22 @@ EU News                 ─┘
 | 5 | ★ Personal consumption expenditures | `PCE` | FRED | mo. | MoM, YoY, 3mA |
 | 6 | Net Exports | `NETEXP` | FRED | q. | level, Δ |
 | 7 | Personal Saving Rate | `PSAVERT` | FRED | mo. | level, Δ |
+| 7a | ★ Retail sales (Census, advance) — the consumer month by month, ahead of PCE | `RSAFS` | FRED | mo. | MoM, YoY |
+| 7b | Retail sales ex autos (Forex Factory «Core Retail Sales») | `RSFSXMV` | FRED | mo. | MoM, YoY |
 
 ### PMI and sentiment
+Monetary §1a shows two pairs, sources never mixed: «Прогноз FF · Пред. FF» (for a flash PMI the previous flash) and «Факт Nasdaq · Пред. Nasdaq» (last month's final); surprise = Nasdaq actual − forecast (B16).
+
 | # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
-| 8 | ★ PMI Manufacturing | — | ⚠ news/TG or S&P Global flash | mo. | level, Δ |
-| 9 | ★ PMI Services | — | ⚠ same | mo. | level, Δ |
+| 8 | ★ PMI Manufacturing (S&P Global flash) | — | Nasdaq economic calendar (actual), Forex Factory (consensus) — Monetary §1a, D31 | mo. | — (not stored as a series) |
+| 9 | ★ PMI Services (S&P Global flash) | — | same | mo. | — |
 | 10 | ★ UMich Sentiment | `UMCSENT` | FRED | mo. | level, Δ, z |
 | 11 | UMich 1Y inflation expectations | `MICH` | FRED | mo. | level, Δ |
 | 12 | ~~Consumer Confidence (OECD)~~ | ~~`CSCICP03USM665S`~~ | — | — | removed: the series is frozen at 2024-01 |
-| 13 | Conference Board Consumer Confidence | — | ⚠ news/TG | mo. | level, Δ |
+| 13 | Conference Board Consumer Confidence | — | Nasdaq (actual), Forex Factory (consensus) — Monetary §1a | mo. | — |
+
+**Consensus (batch B0, D31).** Section 1 «Что вышло» of Monetary has «Прогноз» (the Forex Factory consensus, last snapshot before the release; «(Nasdaq)» when only Nasdaq has one) and «Сюрприз» (actual − consensus, in the forecast's units; percentages in p.p.). The market trades the surprise, not the level: an agent judges a release by it. The aliases that tie a calendar event to a series and transform are `consensus.events` in the config. Consensus numbers are not observations: no metrics, no z. Where neither Forex Factory nor Nasdaq has a forecast, «Прогноз» may be a post's expectation marked «(пост)» (batch B17, D11): from the week's posts matched by `news.surprise_facts`, not checked, the channel and link in the note under the table; FF/Nasdaq always win. US only (the `surprise_facts` series are FRED's).
 
 ### Labour market
 | # | Metric | ID | Source | Freq. | Go computes |
@@ -91,7 +98,7 @@ EU News                 ─┘
 | 17 | Unemployed (for U/V) | `UNEMPLOY` | FRED | mo. | — |
 | 18 | ★ U/V = UNEMPLOY / JTSJOL | derived | Go | mo. | level, Δ |
 | 19 | ★ Average Hourly Earnings | `CES0500000003` | FRED | mo. | YoY, 3mA |
-| 20 | ★ Employment Cost Index | `ECIALLCIV` | FRED | q. | YoY, QoQa |
+| 20 | ★ Employment Cost Index | `ECIALLCIV` | FRED | q. | YoY, q/q (as BLS writes it) |
 | 21 | Hires | `JTSHIL` | FRED | mo. | level, YoY |
 | 22 | ★ Quits Rate | `JTSQUR` | FRED | mo. | level, Δ |
 | 23 | Unit Labor Costs | `ULCNFB` | FRED | q. | YoY |
@@ -177,7 +184,7 @@ EU News                 ─┘
 ### Auctions and debt supply
 | # | Metric | Source | Freq. | Go computes |
 |---|---|---|---|---|
-| 60 | ★ Auctions: size, high yield, **tail**, bid-to-cover, indirect/direct/dealer shares | Treasury Fiscal Data / TreasuryDirect | per event | tail (bp), deviation from the average of the last 6 auctions of the same tenor |
+| 60 | ★ Auctions: size, high yield, **tail**, bid-to-cover, indirect/direct/dealer shares | Treasury Fiscal Data / TreasuryDirect | per event | tail (bp), deviation from the average of the last 6 auctions of the same tenor; the previous auction of the same tenor from the history — BTC, Indirect, ≈tail |
 | 61 | ★ Quarterly Refunding: sizes, bills vs coupons share; **net issuance** (issues − redemptions of marketable bills and coupons, DTS Public Debt Transactions, cash basis) | Treasury | daily → week, quarter | for the week, quarter to date, previous quarter |
 | 62 | Treasury buybacks | Treasury | per event | size |
 
@@ -190,6 +197,12 @@ EU News                 ─┘
 | 66 | ★ 2s10s | Go (`DGS10 − DGS2`) | — | daily | level, Δ |
 | 67 | 3m10y | Go (`DGS10 − DGS3MO`) | — | daily | level, Δ |
 | 68 | ★ Real Yield 10Y | `DFII10` | FRED | daily | Δ1w, Δ4w |
+
+> UMich (`UMCSENT`, `MICH`) and ZEW (`ZEW_SENTIMENT`, `ZEW_SITUATION`): a month FRED or the ZEW file does not have yet is completed by Nasdaq's calendar actual (`consensus.actuals`), flagged `Nasdaq`.
+
+> Batch B8 (2026-11-24): the Forex Factory forecast (`consensus.events`) is tied to the key releases — CPI/core CPI (m/m, y/y), payrolls, unemployment, AHE, PPI/core PPI (`PPIFES`), retail sales (`RSAFS`, `RSFSXMV`), JOLTS, ECI (q/q), GDP (advance/final); HICP and core (flash and final), euro-area and German GDP, unemployment, industrial production, retail sales, euro-area PPI, German factory orders and production, German CPI (`DE_CPI`). The actual is our series, Go computes the surprise. ISM, Philly Fed and ADP are calendar rows with Nasdaq's actual. Fed/ECB rates are not matched (FF gives the upper bound and the MRO).
+
+> DGS3MO, DGS2, DGS10, DGS30 and DFII10 are completed after FRED's last day by the U.S. Treasury Par Yield Curve (`ust_curve`: UST_3M…UST_30Y, UST_REAL_10Y — the same curve, published the evening of the same day). Such a row carries the flag `Treasury`, so the Sunday export has Friday. HY/IG come only from FRED, a day later.
 | 69 | ★ Term Premium 10Y | `THREEFYTP10` | FRED | daily | Δ1w, Δ4w |
 | 70 | Term Premium ACM (cross-check) | — | NY Fed | daily | Δ |
 
@@ -208,6 +221,8 @@ EU News                 ─┘
 4. How does the market react to the reports?
 
 **Companies:** NVDA, MSFT, AAPL, AMZN, META, GOOGL, AVGO, TSLA
+
+A week with no 8-K and no 10-Q/10-K filed is marked under the header («Что изменилось», B16). §6 is folded to «Без изменений с Wxx» in any week without a new 10-Q/10-K — an 8-K alone does not change the filed figures — when the agent gets its previous_report.md (B17; the JSON keeps it whole).
 
 | # | Metric | Source | Go computes |
 |---|---|---|---|
@@ -277,7 +292,11 @@ EU News                 ─┘
 
 The file is grouped by topic (monetary / fiscal / micro / other), and within a topic by author and date. For each post: author, date, type (news / opinion), link.
 
+Opinions over a channel's limit are only counted in the file (whole in `archive/<week>/news_filtered.md`); a «Политика США» post with no word of `news.market_terms` and of the other topics is left out as «Без рыночных терминов» (B16).
+
 **Rule:** News does not analyse data; it describes the landscape of opinions. Comparing opinions with facts is USA Master's job.
+
+**sentiment.md — breadth and rotation (Yahoo, ratios of closes, Δ1w / Δ4w in %):** RSP/SPY, QQEW/QQQ, IWM/SPY, SMH/QQQ; all 11 sector ETFs against SPY as one block — cyclicals and growth (XLK, XLC, XLY, XLF, XLI, XLB, XLRE), then commodities and defensives (XLE, XLV, XLP, XLU); TLT/SHY — long against short UST (rising: demand for duration). Daily moves of the week: NDX, 2Y (ZT=F), DXY, USD/JPY, WTI.
 
 ---
 
@@ -301,25 +320,37 @@ The file is grouped by topic (monetary / fiscal / micro / other), and within a t
 |---|---|---|---|---|---|
 | 81 | ★ NASDAQ 100 | `^NDX` / `NQ=F` | Yahoo | daily | Δ1w, Δ4w, distance to the 50/200 MA |
 | 82 | S&P 500 | `^GSPC` | Yahoo | daily | Δ1w, Δ4w |
+| 82a | Dow Jones | `^DJI` | Yahoo | daily | Δ1w, Δ4w |
+| 82b | Russell 2000 — small caps, sensitive to rates and credit (risk appetite) | `^RUT` | Yahoo | daily | Δ1w, Δ4w, distance to 50/200 MA |
 | 83 | ★ VIX | `^VIX` | Yahoo | daily | level, Δ1w, z |
 | 84 | ★ **MOVE** | `^MOVE` | Yahoo | daily | level, Δ1w, z |
 | 85 | ★ HY spread | `BAMLH0A0HYM2` | FRED | daily | Δ1w, Δ4w, z |
 | 86 | IG spread | `BAMLC0A0CM` | FRED | daily | Δ1w, Δ4w |
+| 86a | Bond ETFs: UST 1–3 / 7–10 / 20+ years — who buys duration (price up = yield down) | `SHY`, `IEF`, `TLT` | Yahoo | daily | Δ1w, Δ4w |
 | 87 | ★ Dollar index | `DX-Y.NYB` (fallback `DTWEXBGS`) | Yahoo / FRED | daily | Δ1w, Δ4w |
+| 87a | ★ USD/JPY, USD/CAD, USD/CHF — directly, not via EUR crosses | `JPY=X`, `CAD=X`, `CHF=X` | Yahoo | daily | Δ1w, Δ4w, z |
+| 87b | 2Y rates: Canada (Bank of Canada), Japan (Ministry of Finance — about two business days late); the Bank of Canada rate (batch B7) | `CA_2Y`, `JGB_2Y`, `BOC_RATE` (+ `CA_10Y`, `JGB_10Y` in the morning brief) | Bank of Canada Valet, MoF Japan CSV | daily | Δ1w, Δ4w |
+| 87c | 2Y spreads of the US — the rate gap behind USD/CAD, USD/JPY, GBP | `UST_CA_2Y`, `UST_JGB_2Y`, `UST_GILT_2Y` | Go (DGS2 − leg, b.p.; dates common to both legs) | daily | level, Δ1w, Δ4w |
+| 87d | ★ Megacaps of NDX — which stocks carry the index; checks single-stock moves quoted by News/Micro (batch B11) | `NVDA`, `MSFT`, `AAPL`, `AMZN`, `GOOGL`, `META`, `AVGO`, `TSLA` (table `megacaps`, also in the daily closes) | Yahoo | daily | Δ1w, Δ4w, from MA50/MA200, z; best/worst of the week |
 | 88 | Gold | `GC=F` | Yahoo | daily | Δ1w, Δ4w |
+| 88a | Silver — metal and industrial demand; gold/silver ratio | `SI=F` | Yahoo | daily | Δ1w, Δ4w |
 | 89 | Copper | `HG=F` | Yahoo | daily | Δ1w, Δ4w |
-| 90 | Bitcoin | `BTC-USD` | Yahoo | daily | Δ1w, Δ4w |
 | 91 | CFTC COT: Nasdaq-100 E-mini, 10Y Note | cftc.gov | wk. | speculators' net position, z |
+| 91a | Daily closes of the week, NASDAQ 100 and S&P 500 — the master's break levels | `^NDX`, `^GSPC` | Yahoo | daily | close by day, % to the previous close, week's high/low close |
 
 ### calendar_usa.md
+- ★ Exchange holidays and early closes — the static `market_holidays` list from the NYSE and Deutsche Börse calendars: "closed all day" / "early close at HH:MM"
 - ★ FOMC, Fed speakers
-- ★ CPI, PCE, NFP, claims, GDP, PMI, UMich, JOLTS
+- ★ CPI, PCE, NFP, claims, GDP, PMI, UMich, JOLTS — with the consensus forecast («Прогноз», Forex Factory) where the feed has it
+- Events without a series of ours (flash PMI, Conference Board, Ifo) and market holidays — from the Forex Factory calendar (aliased events and unaliased High/Medium ones). Since batch B10 they are events of the common calendar (`releases`, source `consensus`): the morning brief and the dashboard show them too, with «консенсус FF» as the expectation
 - ★ Auctions (especially 10Y, 20Y, 30Y), Quarterly Refunding
 - ★ Earnings of the U3 companies
 - Expirations (3rd Friday)
 
 ### key_metrics_usa.md (15 rows)
 Net Liquidity · Fed Funds · rate path (number of cuts) · 2Y · 10Y · Real 10Y · Term Premium · Core PCE 3mA · Core CPI 3mA · Unemployment · Initial Claims · HY spread · VIX · MOVE · NASDAQ 100
+
+Flag `new` (B9, both regions): the value of a monthly or quarterly series came out this week.
 
 ---
 
@@ -339,20 +370,22 @@ Net Liquidity · Fed Funds · rate path (number of cuts) · 2Y · 10Y · Real 10
 | 92 | ★ Deposit Facility Rate | ⚠ key | ECB Data Portal | per event | level |
 | 93 | €STR | ⚠ key | ECB Data Portal | daily | level |
 | 94 | ECB balance sheet | ⚠ key | ECB Data Portal | wk. | Δ1w, Δ4w |
+| 94a | ECB AAA curve instantaneous forwards 3M / 6M / 1Y — expected one-day rate at t+3M…, a proxy of the expected rate (government curve, term premium; not OIS); and 3M, 1Y over DFR (batch B7) | `ECB_AAA_FWD_3M`, `_6M`, `_1Y`; `ECB_FWD_3M_DFR`, `ECB_FWD_1Y_DFR` | ECB Data Portal (YC, IF_*) | daily | level, Δ1w, Δ4w; spreads in b.p. |
+| 94b | ★ ECB rate path from CME three-month €STR futures — per contract: period (third Wednesday to third Wednesday), meetings in it, implied €STR = 100 − price, implied DFR = implied €STR − (€STR − DFR), Δ to DFR in b.p., steps of 25 b.p. | `ESR{month}{yy}.CME`, 4 quarterly contracts | Yahoo (no history — kept from the first poll; CME is thin, the market is Eurex) | daily | `derived.ComputeEstrPath`, export only |
 
 ### Inflation
 | # | Metric | Source | Freq. | Go computes |
 |---|---|---|---|---|
 | 95 | ★ HICP headline | ECB / Eurostat | mo. | YoY, MoM |
 | 96 | ★ HICP core | ECB / Eurostat | mo. | YoY, 3mA |
-| 97 | German flash CPI | Destatis / news | mo. | YoY |
+| 97 | German CPI (national VPI) | Bundesbank `BBDP1` (Destatis data), `DE_CPI` | mo. | MoM, YoY |
 
 ### Activity and sentiment
 | # | Metric | Source | Freq. | Go computes |
 |---|---|---|---|---|
 | 98 | ★ **Ifo** Business Climate + Expectations | ⚠ ifo.de / news | mo. | level, Δ |
 | 99 | ★ **ZEW** Economic Sentiment | ⚠ zew.de / news | mo. | level, Δ |
-| 100 | ★ Germany / euro-area PMI | ⚠ news/TG | mo. | level, Δ |
+| 100 | ★ Germany / euro-area PMI (HCOB flash) | Nasdaq economic calendar (actual), Forex Factory (consensus) — E1 §1a, D31 | mo. | — (not a series) |
 | 101 | German industrial production | Destatis | mo. | YoY, MoM |
 | 102 | German factory orders | Destatis | mo. | YoY, MoM |
 | 103 | Euro-area / German GDP | Eurostat / Destatis | q. | QoQ, YoY |
@@ -404,6 +437,8 @@ Net Liquidity · Fed Funds · rate path (number of cuts) · 2Y · 10Y · Real 10
 | 116 | 2s10s Bund | Go | daily | level, Δ |
 | 117 | Bund auctions (size, bid-to-cover) | ⚠ Finanzagentur | per event | deviation from the average |
 | 118 | German and Italian deficit / debt | Eurostat | q./yr. | level |
+| 119 | ★ Bund supply (B18): the quarter's auction plan vs auctions held; Federal gross borrowing, redemptions, net borrowing, interest since the start of the year; Federal debt by maturity, instrument and special fund (Bundeswehr, infrastructure) | Finanzagentur: issuance outlook xlsx + schuldenbericht_en.xlsx (monthly since 1995) | quarter / mo. | plan · held · left; YTD sum, month's flow (`ytd_flow`), YoY; debt Δ m/m, YoY. Answers question 3 of E2 (how German fiscal policy changes debt supply). Future redemptions by quarter are only in the annual PDF — not read |
+| 120 | OAT TEC 2/5/10/30Y, OAT-Bund on TEC 10 (B18) | Banque de France Webstat API (needs `WEBSTAT_API_KEY`; source of the quotes — Euronext: agents only) | daily, a working day late | official counterpart of the MTS OAT 10Y; off until the key exists |
 | 11f | Bund 5Y; Spain 10Y (ECB, monthly); debt FR/ES/IT/EA, budget balance FR/ES/EA, EA interest expenditure; TARGET balances of Italy and Germany | Bundesbank, ECB, Eurostat | daily/mo./q. | the full curve; fiscal data for all large countries; TARGET — an indicator of capital flight from the periphery |
 
 ### Texts
@@ -437,6 +472,8 @@ Same logic as U4.
 | 127 | News headlines | [[FILL: RSS]] |
 
 > Decision 2026-11-10: the channels are the same as for the US; the news file is shared by both regions (`eu_*` posts go into it); Europe has only its own `sentiment.md` — VDAX-NEW, VSTOXX, VDAX/VIX, and the reaction of GER40, Bund 10Y and EUR/USD to events.
+>
+> Decision 2026-11-20 (batch B9): the same stream of posts, but EU News takes only the posts tagged `eu_*` and the global ones (`energy_geopolitics`, a weak `eu_*`); a post with only `usa_*` tags goes to "Filtered out" as "Только США (в USA News)".
 
 ---
 
@@ -458,15 +495,20 @@ Same logic as U4.
 | # | Metric | ID | Source | Freq. | Go computes |
 |---|---|---|---|---|---|
 | 128 | ★ GER40 | `^GDAXI` | Yahoo | daily | Δ1w, Δ4w, distance to the 50/200 MA |
+| 128a | Large GER40 stocks — which carry the index (batch B11) | `SAP.DE`, `SIE.DE`, `ALV.DE`, `DTE.DE`, `AIR.DE`, `MUV2.DE`, `IFX.DE`, `RHM.DE` (table `megacaps`, also in the daily closes) | Yahoo | daily | Δ1w, Δ4w, from MA50/MA200, z; best/worst of the week |
 | 129 | Euro Stoxx 50 | `^STOXX50E` | Yahoo | daily | Δ1w, Δ4w |
+| 129a | CAC 40 | `^FCHI` | Yahoo | daily | Δ1w, Δ4w |
+| 129b | FTSE 100 — UK, in GBP, outside the euro area | `^FTSE` | Yahoo | daily | Δ1w, Δ4w |
 | 130 | ★ VDAX-NEW | ⚠ | — | daily | level, Δ1w, z |
 | 131 | ★ EUR/USD | `EURUSD=X` | Yahoo | daily | Δ1w, Δ4w |
 | 132 | ★ GER40 / NASDAQ 100 (relative strength) | Go | — | daily | Δ1w, Δ4w |
 | 133 | CFTC COT: Euro FX | cftc.gov | wk. | net position, z |
+| 133a | Daily closes of the week, GER40 and Euro Stoxx 50 | `^GDAXI`, `^STOXX50E` | Yahoo | daily | close by day, % to the previous close, week's high/low close |
 
 ### calendar_eu.md
+- ★ Exchange holidays and early closes — the static `market_holidays` list from the NYSE and Deutsche Börse calendars: "closed all day" / "early close at HH:MM"
 - ★ ECB meetings, Lagarde's speeches
-- ★ HICP, German flash CPI, Ifo, ZEW, PMI, GDP
+- ★ HICP, German flash CPI, Ifo, ZEW, PMI, GDP — with the consensus forecast («Прогноз», Forex Factory, D31); HCOB flash PMI, Ifo, GfK and bank holidays come from the Forex Factory calendar
 - Bund auctions
 - ★ Earnings of the E3 companies
 - Expirations (3rd Friday)
@@ -484,7 +526,7 @@ Source URLs and series keys are in the config and [docs/data-sources.md](docs/da
 |---|---|---|---|
 | 92–94 | DFR, €STR, balance sheet | ECB Data Portal | keys found |
 | 95–96 | HICP headline / core | ECB Data Portal, `HICP` dataflow | the old `ICP` dataflow stops at 2025-12; m/m and 3mA from the SA series |
-| 97 | German flash CPI | German HICP from the ECB dataflow (with the flash) | released together with the euro-area flash, 1–2 days after the national Destatis flash; the national VPI is text only |
+| 97 | German CPI | national VPI — Bundesbank `BBDP1/M.DE.N.VPI.C.A00000.I20.A` (`DE_CPI`, not seasonally adjusted, 2020=100); German HICP — ECB dataflow (`HICP_DE`, with the flash) | Bundesbank's VPI matches Destatis, corrections included (Oct 2026: −0.1% m/m, 2.8% y/y) |
 | 98 | Ifo | manual input (`macroctl input`) | the site is closed to programs. In `key_metrics` it is replaced by **DE industrial confidence (EC)**, with Germany's ESI next to it in the report (Eurostat `ei_bssi_m_r2`): the European Commission's official survey, released at month end, tracks Ifo closely |
 | 99 | ZEW | official zew.de file | expectations and current situation, Germany, since 1991; the gap between them is a signal for the agent |
 | 101–102 | German industrial production and orders | Bundesbank | SA, 2021=100 |
@@ -509,7 +551,7 @@ A file in an agent's folder is everything the agent knows about the week: from i
 
 - **C1. Sufficiency** — there is data for each of the agent's key questions; if there is none, this is stated explicitly (C7).
 - **C2. Ready-made transforms** — the way a metric is usually read (inflation MoM/YoY/3mA, GDP QoQa, payrolls Δ thousands, rates level + Δ1w/Δ4w, fiscal 12m/SAAR); derived series (Net Liquidity, spreads, U/V, ZQ) are computed in Go.
-- **C3. Context of a value** — a key metric has its previous value, change and reference point (z / percentile / year range / expectation); surprise = actual − expectation, where an expectation exists.
+- **C3. Context of a value** — a key metric has its previous value, change and reference point (z / percentile / year range / expectation); surprise = actual − expectation, where an expectation exists. How unusual a value is comes from Go as a history marker in the flags (`max с 2007-07`, `рост 4-й мес. подряд`; B20, D34), not from the agent.
 - **C4. Units and dates** — unambiguous units per spec §17; `obs_date` on a series, release date on a release; differing price dates within a file are labelled.
 - **C5. What changed** — a separate block for what is new this week, revisions after rounding, flags; unchanged data is not repeated.
 - **C6. Fact separated from opinion** — source figures, Go calculations, quotes and opinions are separate blocks; quotes and opinions carry author and date; Go adds no interpretations, only flags by config rules.
@@ -518,7 +560,7 @@ A file in an agent's folder is everything the agent knows about the week: from i
 - **C9. Density** — no duplicates within an agent or between an agent and the master (except key metrics); tables for numbers; >20% noise or repetition is a violation; size in tokens is measured.
 - **C10. Stable structure** — headings, section order and columns as in `examples/`; an empty section stays, with a note.
 - **C11. Self-description** — header: region, agent, week (§17.1), `generated_at`, export type, format version; non-obvious metrics get a footnote once.
-- **C12. Verifiability** — every block has a source (FRED ID, Treasury, EDGAR accession, channel + link).
+- **C12. Verifiability** — every block has a source (FRED ID, Treasury, EDGAR accession, channel + link). Every metric row starts with its ID (`[CPILFESL] Core CPI`); agents cite it next to a figure and `verify-report` checks the figure against the row (B20, D34).
 
 ---
 
@@ -612,7 +654,7 @@ forecast:
 | PPI Headline = `PPIACO` | `PPIFIS` | PPIACO is commodities; the market watches Final Demand |
 | Core PPI = `WPSFD49116` | + `PPIFES` | 49116 also excludes trade services; `WPSFD4111` turned out to be "Finished Consumer Foods" (checked 2026-10-24) |
 | U/V without an ID | `UNEMPLOY / JTSJOL` (Go) | no ready-made series |
-| PMI from Trading Economics | ⚠ news/TG or S&P flash | TE's API is paid |
+| PMI from Trading Economics | Nasdaq economic calendar (actual) + Forex Factory (consensus), D31 | TE's API is paid |
 | FedWatch | `ZQ=F` futures → Go | CME has no free API |
 | Transforms from FRED | levels + calculation in Go | 3mA is needed for momentum |
 | Start 2023-01-01 | 2000-01-01 | too little history for z-scores |

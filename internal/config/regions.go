@@ -58,6 +58,8 @@ var reportTables = map[string][]string{
 // configs stay valid.
 var optionalTables = map[string][]string{
 	ReportMonetary: {"credit", "fed_compare"},
+	ReportMarkets:  {"daily_closes", "megacaps"}, // B5: the closes by day of the week; B11: the largest stocks of the index
+	ReportBonds:    {"bund_flows", "bund_debt"},  // B18: the Finance Agency's borrowing and debt statistics
 }
 
 // Text sources an agent may read.

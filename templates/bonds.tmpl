@@ -14,32 +14,33 @@ auctions of the week and the next. */ -}}
 {{end -}}
 ## 2. Метрики по блокам
 
-Формат: доходности — в %, их изменения и спреды — в б.п.; `z` — z-score (52 нед. для дневных/недельных, 5 лет для месячных/квартальных). Флаги: `stale` — последний релиз по календарю прошёл без новых данных (у рядов без календаря — данные старше ожидаемой частоты), `прокси` — показатель-заменитель, `запасная нога` — спред посчитан по запасному ряду, `z: копим историю` — у ряда ещё мало наблюдений для z.
+Формат: доходности — в %, их изменения и спреды — в б.п.; `z` — z-score (52 нед. для дневных/недельных, 5 лет для месячных/квартальных). Флаги: `stale` — последний релиз по календарю прошёл без новых данных (у рядов без календаря — данные старше ожидаемой частоты), `прокси` — показатель-заменитель, `запасная нога` — спред посчитан по запасному ряду, `z: копим историю` — у ряда ещё мало наблюдений для z. Маркеры истории (считает Go): `max/min с ГГГГ-ММ` — значение самое высокое/низкое с этого месяца (не меньше 12 мес.; `за всю историю` — с начала ряда), у трендовых рядов (индексы цен, суммы, долг, занятость) — по YoY; `рост/снижение N-й мес. (кв.) подряд` — серия от 3 периодов.
 
-### 2.1 Кривая доходностей
+{{formulaLine .Formulas}}### 2.1 Кривая доходностей
 | Показатель | Дата | Уровень | Δ1w (б.п.) | Δ4w (б.п.) | z | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Curve}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Curve}}
+{{range .Curve}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Curve}}{{sourceLine .Curve}}
 ### 2.2 Спреды и доходности стран
 | Показатель | Дата | Уровень | Δ1w (б.п.) | Δ4w (б.п.) | z | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Spreads}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Spreads}}
+{{range .Spreads}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Spreads}}{{sourceLine .Spreads}}
 Опорный Bund 10Y — Бундесбанк (таблица 2.1, UST-Bund и 2s10s считаются по нему); Bund 10Y MTS — только нога спредов BTP-Bund и OAT-Bund; кривые ЕЦБ (AAA, все эмитенты) и месячные 10Y ЕЦБ — для сверки.
 
 ### 2.3 Месячные доходности 10Y (ЕЦБ)
 | Показатель | Месяц | Уровень | Флаги |
 |---|---|---|---|
-{{range .Monthly}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Monthly}}
+{{range .Monthly}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Monthly}}{{sourceLine .Monthly}}
 Средние за месяц из статистики ЕЦБ — отдельный ряд, со спредами по дневным доходностям не склеиваются.
 
 ### 2.4 Долг, бюджет и TARGET
 | Показатель | Дата | Уровень | Флаги |
 |---|---|---|---|
-{{range .Debt}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Debt}}Баланс бюджета < 0 — дефицит. TARGET — требования (+) и обязательства (−) национального ЦБ в платёжной системе Евросистемы: рост расхождения Италия–Германия — признак оттока капитала с периферии.
+{{range .Debt}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Debt}}{{with sourceLine .Debt}}{{.}}
+{{end}}Баланс бюджета < 0 — дефицит. TARGET — требования (+) и обязательства (−) национального ЦБ в платёжной системе Евросистемы: рост расхождения Италия–Германия — признак оттока капитала с периферии.
 
 ### 2.5 Аукционы недели
 {{if .Auctions}}| Дата | Бумага | ISIN | Размещение | Купон | План | Заявки | Размещено | Удержано | Ср. доходность | Δ доходн.¹ | BTC | Δ BTC¹ |
@@ -50,7 +51,23 @@ auctions of the week and the next. */ -}}
 {{else}}Аукционов за неделю не было.
 {{end}}
 {{if .Next}}Аукционы следующей недели: {{range $i, $n := .Next}}{{if $i}}; {{end}}{{dateOf $n.At}} {{clock $n.At}} {{$n.Name}}{{if $n.ISIN}} ({{$n.ISIN}}){{end}}{{end}}.
-{{end}}
+{{end}}{{with .Supply}}
+### 2.6 Предложение Bund (Finanzagentur)
+{{if .Quarter}}**План аукционов {{.Quarter}}** (Issuance outlook) — рынок капитала (Schatz, Bobl, Bund): {{eurBn .Plan}}, проведено по {{date .HeldThrough}} — {{eurBn .Held}}, осталось — {{eurBn .Left}}; Bubill: {{eurBn .PlanBubill}}, проведено — {{eurBn .HeldBubill}}, осталось — {{eurBn .LeftBubill}}. Объём аукциона — как в плане, вместе с удержанной частью; зелёные бумаги и синдикаты в плане без объёма — не входят.
+{{else}}Плана аукционов текущего квартала в базе нет.
+{{end}}{{if .Flows}}
+| С начала года | Месяц данных | Сумма | За месяц | Δ к тому же периоду прошлого года |
+|---|---|---|---|---|
+{{range .Flows}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .YTD}} | {{change .Kind .Month true}} | {{pct1 .YoY}} |
+{{end}}{{gapNotes .Flows}}
+Погашения и процентные платежи — со знаком минус, как публикует Finanzagentur; чистые заимствования = валовые + погашения. Будущих погашений по кварталам в открытых таблицах нет (только в годовом PDF).
+{{end}}{{if .Debt}}
+| Долг федерации | Месяц | Остаток | Δ м/м | YoY |
+|---|---|---|---|---|
+{{range .Debt}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Diff true}} | {{pct1 .YoY}} |
+{{end}}{{gapNotes .Debt}}
+Источник: Bundesrepublik Deutschland – Finanzagentur GmbH, schuldenbericht_en.xlsx (статистика долга: бюджет и спецфонды, в т.ч. фонды бундесвера и инфраструктуры); остаток на конец месяца.
+{{end}}{{end}}
 ## 3. Пропущенные / устаревшие данные
 {{template "missing" .Missing}}
 {{template "footer"}}{{end}}

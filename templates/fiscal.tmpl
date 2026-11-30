@@ -5,33 +5,34 @@
 
 ## 2. Метрики по блокам
 
-Формат: суммы — в млрд $; изменения ставок и доходностей — в б.п.; `z` — z-score (52 нед. для дневных/недельных, 5 лет для месячных/квартальных). Флаги: `stale` — последний релиз по календарю прошёл без новых данных (у рядов без календаря — данные старше ожидаемой частоты), `rev` — значение пересмотрено за неделю, `gt` — значение выше порога из конфига.
+Формат: суммы — в млрд $; изменения ставок и доходностей — в б.п.; `z` — z-score (52 нед. для дневных/недельных, 5 лет для месячных/квартальных). Флаги: `stale` — последний релиз по календарю прошёл без новых данных (у рядов без календаря — данные старше ожидаемой частоты), `rev` — значение пересмотрено за неделю, `gt` — значение выше порога из конфига. Маркеры истории (считает Go): `max/min с ГГГГ-ММ` — значение самое высокое/низкое с этого месяца (не меньше 12 мес.; `за всю историю` — с начала ряда), у трендовых рядов (индексы цен, суммы, долг, занятость) — по YoY; `рост/снижение N-й мес. (кв.) подряд` — серия от 3 периодов.
 
-### 2.1 Ликвидность
+{{formulaLine .Formulas}}### 2.1 Ликвидность
 | Показатель | Дата | Уровень | Δ1w | Δ4w | z | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Liquidity}}| {{if eq .ID "NET_LIQUIDITY"}}**{{.Label}}**{{else}}{{.Label}}{{end}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Liquidity}}
+{{range .Liquidity}}| {{if eq .ID "NET_LIQUIDITY"}}**{{idLabel .}}**{{else}}{{idLabel .}}{{end}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Liquidity}}{{sourceLine .Liquidity}}
 ### 2.2 Фондирование
 | Показатель | Дата | Уровень | Δ1w (б.п.) | Флаги |
 |---|---|---|---|---|
-{{range .Funding}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Funding}}
+{{range .Funding}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Funding}}{{sourceLine .Funding}}
 ### 2.3 Бюджет и долг
 | Показатель | Дата | Уровень | Изменение | Скольз. 12m | YoY¹ | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Budget}}| {{.Label}} | {{obsDate .Date .Freq}} | {{levelCell .Kind .SAAR .Level}} | {{change .Kind .Change true}} | {{billions .Sum12M}} | {{pct1 .YoY}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Budget}}
+{{range .Budget}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{levelCell .Kind .SAAR .Level}} | {{change .Kind .Change true}} | {{billions .Sum12M}} | {{pct1 .YoY}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Budget}}{{sourceLine .Budget}}
 ¹ Для MTS и дефицита — скользящая 12-месячная сумма к такой же сумме годом раньше (YoY отдельного месяца искажают календарные сдвиги платежей); у дефицита плюс — дефицит вырос. Для квартальных рядов — к тому же кварталу год назад. SAAR — годовой темп с поправкой на сезонность (квартальный поток × 4).
 
 ### 2.4 Аукционы недели
 **Купоны**
-{{if .Coupons}}| Дата (ET) | Бумага | Объём | High yield | ≈tail (б.п.)¹ | BTC | Δ BTC² | Indirect | Δ² | Direct | Δ² | Dealers | Δ² |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-{{range .Coupons}}| {{couponWhen .}} | {{couponName .}} | {{billions .Amount}} | {{yield3 .HighYield}} | {{couponTail .}} | {{num2 .BTC}} | {{signed2 .BTCDev}} | {{pct1 .Indirect}} | {{ppUnit .IndirectDev}} | {{pct1 .Direct}} | {{ppUnit .DirectDev}} | {{pct1 .Dealers}} | {{ppUnit .DealersDev}} |
+{{if .Coupons}}| Дата (ET) | Бумага | Объём | High yield | ≈tail (б.п.)¹ | BTC | Δ BTC² | Indirect | Δ² | Direct | Δ² | Dealers | Δ² | Прошлое размещение³ |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+{{range .Coupons}}| {{couponWhen .}} | {{couponName .}} | {{billions .Amount}} | {{yield3 .HighYield}} | {{couponTail .}} | {{num2 .BTC}} | {{signed2 .BTCDev}} | {{pct1 .Indirect}} | {{ppUnit .IndirectDev}} | {{pct1 .Direct}} | {{ppUnit .DirectDev}} | {{pct1 .Dealers}} | {{ppUnit .DealersDev}} | {{previousAuction .}} |
 {{end}}{{gapNotes .Coupons}}
 ¹ Приближение: high yield минус CMT того же срока на закрытие дня аукциона (FRED). Настоящий tail считается к when-issued в 13:00, а WI-доходность бесплатно не публикуется. Для TIPS и FRN — `—`.
 ² Отклонение от среднего {{.AuctionWindow}} предыдущих аукционов того же срока.
+³ Последний аукцион того же срока и вида до этого — из истории аукционов, не из прошлой выгрузки (у 20Y и 10Y бывает месяц назад): дата, BTC, доля Indirect, ≈tail.
 {{else}}Аукционов купонных бумаг за неделю не было.
 {{end}}
 **Bills**
@@ -45,13 +46,18 @@
 ### 2.6 Кривая доходностей
 | Показатель | Дата | Уровень | Δ1w (б.п.) | Δ4w (б.п.) | z |
 |---|---|---|---|---|---|
-{{range .Curve}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} |
-{{end}}{{gapNotes .Curve}}
+{{range .Curve}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}} | {{z .Z}} |
+{{end}}{{gapNotes .Curve}}{{sourceLine .Curve}}
 ## 3. Производные
-| Показатель | Значение | Δ1w | Δ4w | z |
+{{$rest := notInTables .Derived .Liquidity .Funding .Curve}}{{$where := derivedWhere .Derived "2.1" .Liquidity "2.2" .Funding "2.6" .Curve}}
+{{- if $rest}}| Показатель | Значение | Δ1w | Δ4w | z |
 |---|---|---|---|---|
-{{range .Derived}}| {{.Label}} | {{level .Kind .Level}} | {{change .Kind .Change1W true}} | {{change .Kind .Change4W true}} | {{z .Z}} |
-{{end}}{{gapNotes .Derived}}
+{{range $rest}}| {{idLabel .}} | {{level .Kind .Level}} | {{change .Kind .Change1W true}} | {{change .Kind .Change4W true}} | {{z .Z}} |
+{{end}}{{gapNotes $rest}}{{if $where}}
+Уже в таблицах §2: {{$where}}.
+{{end}}{{else if $where}}Все производные — в таблицах §2: {{$where}}.
+{{else}}Производных показателей нет.
+{{end}}
 ## 4. Официальные тексты Treasury
 
 ### Quarterly Refunding
@@ -82,6 +88,6 @@
 {{if .Documents}}
 {{range .Documents}}#### {{template "document" .}}{{end}}{{with treasuryNextLine .Next}}{{.}}
 
-{{end}}{{else}}Документов за неделю не было.{{with treasuryNextLine .Next}} {{.}}{{end}}
+{{end}}{{else}}Документов за неделю не было.{{with treasuryLastLine .}} {{.}}{{end}}{{with treasuryNextLine .Next}} {{.}}{{end}}
 
 {{end}}{{end}}

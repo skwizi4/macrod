@@ -57,6 +57,41 @@ type RSSFeed struct {
 	DefaultTag  string `yaml:"default_tag"`
 	HistoryDays int    `yaml:"history_days"` // 0 = posts.history_days
 	Profile     string `yaml:"profile"`      // who the author is, shown to the News agent
+	// KeepIfContains: only items whose title has one of these words or
+	// phrases (whole words, any case) are stored (batch B6): a broad feed
+	// (ING THINK, Silver Bulletin) narrowed to markets and politics. The
+	// title only — a newsletter footer in the body would pass every item.
+	KeepIfContains []string `yaml:"keep_if_contains"`
+
+	keep *regexp.Regexp // compiled KeepIfContains; nil: keep all
+}
+
+// Keeps reports whether an item with this title is stored.
+func (f RSSFeed) Keeps(title string) bool { return f.keep == nil || f.keep.MatchString(title) }
+
+// CompileKeep compiles KeepIfContains (Load does it; tests building a
+// feed by hand call it).
+func (f *RSSFeed) CompileKeep() error {
+	keep, err := compileKeep(f.KeepIfContains)
+	f.keep = keep
+	return err
+}
+
+// compileKeep is the whole-word, case-insensitive matcher of words; an
+// empty word would match every title, so it is an error.
+func compileKeep(words []string) (*regexp.Regexp, error) {
+	if len(words) == 0 {
+		return nil, nil
+	}
+	alts := make([]string, len(words))
+	for i, w := range words {
+		w = strings.TrimSpace(w)
+		if w == "" {
+			return nil, fmt.Errorf("keep_if_contains[%d] is empty", i)
+		}
+		alts[i] = regexp.QuoteMeta(w)
+	}
+	return regexp.MustCompile(`(?i)\b(?:` + strings.Join(alts, "|") + `)\b`), nil
 }
 
 // News configures the cleanup of posts in USA/EU News (FIXES_W44 batch E).
@@ -78,6 +113,10 @@ type News struct {
 	MentionTopics      []MentionTopic `yaml:"mention_topics"`       // "Темы недели в каналах" of the overview
 	MentionTopicsTop   int            `yaml:"mention_topics_top"`   // rising topics named
 	SurpriseFacts      []SurpriseFact `yaml:"surprise_facts"`       // "Сюрпризы недели": the actual value from our series
+	// MarketTerms: a post of "Политика США" with none of these words (and
+	// none of the other topics' words, no surprise line) is left out as
+	// not about markets (audit B4). Empty: no such filter.
+	MarketTerms []string `yaml:"market_terms"`
 }
 
 // NewsDrop are the words of posts dropped whole, by reason.
@@ -204,6 +243,9 @@ func (c *Config) validatePosts(configDir string) error {
 		errs = append(errs, checkURL(where+" url", f.URL), c.checkSourceTags(where, f.Region, f.Type, f.DefaultTag, f.HistoryDays))
 		if f.HistoryDays == 0 {
 			f.HistoryDays = c.Posts.HistoryDays
+		}
+		if err := f.CompileKeep(); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", where, err))
 		}
 	}
 

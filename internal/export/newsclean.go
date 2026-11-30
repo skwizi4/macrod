@@ -24,6 +24,7 @@ type newsCleaner struct {
 	announce   []classify.Phrase
 	product    []classify.Phrase
 	caption    []classify.Phrase
+	market     []classify.Phrase          // news.market_terms
 	words      [][]classify.Phrase        // by topic: the words that vote for it
 	signatures map[string]map[string]bool // source → signature lines
 	// tagTopics are the topics the classifier tags name; their keywords in
@@ -55,7 +56,7 @@ func newNewsCleaner(cfg config.News, rep *config.Report, rules map[string][]stri
 	}
 	c := &newsCleaner{cfg: cfg, tagTopics: tagTopics, ownPrefixes: rep.OwnPrefixes(), otherPrefix: rep.OtherTagPrefix, promo: compile(cfg.PromoWords), opinion: compile(cfg.OpinionMarkers),
 		calendar: compile(cfg.CalendarPosts), announce: compile(cfg.DropKeywords.Announce), product: compile(cfg.DropKeywords.Product),
-		caption: compile(cfg.DropKeywords.Caption), words: make([][]classify.Phrase, len(newsTopics)),
+		caption: compile(cfg.DropKeywords.Caption), market: compile(cfg.MarketTerms), words: make([][]classify.Phrase, len(newsTopics)),
 		signatures: signatures(posts, cfg.SignatureShare, cfg.SignatureMinPosts)}
 	for _, tag := range slices.Sorted(maps.Keys(c.tagTopics)) { // several tags may share a topic
 		c.words[c.tagTopics[tag]] = append(c.words[c.tagTopics[tag]], compile(rules[tag])...)
@@ -138,9 +139,10 @@ func (c *newsCleaner) isCalendar(body string) bool {
 // drop is the reason a cleaned post is not exported, by content: a calendar
 // announcement, an image without text, a chart caption (a short photo post
 // with a caption word: most posts of a news channel have a photo, so a
-// photo and no digits alone is a headline, not a caption), an announcement
-// or a product launch. A post with a surprise line is never an
-// announcement or product news.
+// photo and no digits alone is a headline, not a caption), an announcement,
+// a product launch or a "Политика США" post with no market term and no word
+// of another topic (polls, culture: audit B4). A post with a surprise line
+// is never an announcement, product news or off-market.
 func (c *newsCleaner) drop(p store.WeekPost, body string, topic int) (dropReason, bool) {
 	ws := classify.Normalize(p.Title + "\n" + body)
 	facts := len(extractSurprises(body)) > 0
@@ -156,8 +158,22 @@ func (c *newsCleaner) drop(p store.WeekPost, body string, topic int) (dropReason
 	case !facts && !strings.Contains(body, "%") && anyPhrase(c.product, ws) &&
 		(topic == topicAI || topic == topicEarnings || topic == topicNone):
 		return dropProduct, true
+	case !facts && topic == topicPolitics && len(c.market) > 0 && !anyPhrase(c.market, ws) && !c.otherTopicWord(ws):
+		return dropNonMarket, true
 	}
 	return 0, false
+}
+
+// otherTopicWord reports whether a post has a word of a topic other than
+// US politics and "Глобально" (Fed, fiscal, energy, AI, earnings, market,
+// Europe): such a post is about markets even without a market term.
+func (c *newsCleaner) otherTopicWord(ws []string) bool {
+	for t, words := range c.words {
+		if t != topicPolitics && t != topicGlobal && anyPhrase(words, ws) {
+			return true
+		}
+	}
+	return false
 }
 
 // Topic voting (review of W44, 2026-11-03): the classifier's tag is a

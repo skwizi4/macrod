@@ -22,6 +22,13 @@ type FactValue struct {
 	Current       Quantity `json:"current"`
 	Previous      Quantity `json:"previous"`
 	PreviousFirst Quantity `json:"previous_first"`
+	// Forecast and Surprise: the consensus and actual − consensus (batch
+	// B0, D31); "" when there is no forecast.
+	Forecast string `json:"forecast,omitempty"`
+	Surprise string `json:"surprise,omitempty"`
+	// ForecastPost is the post of a forecast "… (пост)" (batch B17): no
+	// consensus, the expectation of a Telegram post, not checked.
+	ForecastPost *PostRef `json:"forecast_post,omitempty"`
 }
 
 // ReleaseRow is one release of section 1. At is in ET; Timed: it is the
@@ -219,6 +226,41 @@ func factChangeCell(r ReleaseRow) string {
 		parts = append(parts, s)
 	}
 	return strings.Join(parts, " · ")
+}
+
+// factForecastCell and factSurpriseCell are the consensus columns of
+// section 1: "MoM 0.3%", "MoM +0.1 п.п.", dash without a forecast.
+func factForecastCell(r ReleaseRow) string {
+	return factConsensusCell(r, func(f FactValue) string { return f.Forecast })
+}
+
+func factSurpriseCell(r ReleaseRow) string {
+	return factConsensusCell(r, func(f FactValue) string { return f.Surprise })
+}
+
+func factConsensusCell(r ReleaseRow, pick func(FactValue) string) string {
+	var parts []string
+	for _, f := range r.Fact {
+		s := pick(f)
+		if s == "" {
+			continue
+		}
+		if n := factNames[f.Code]; n != "" && len(r.Fact) > 1 {
+			s = n + " " + s
+		}
+		parts = append(parts, s)
+	}
+	if len(parts) == 0 {
+		return dash
+	}
+	return strings.Join(parts, " · ")
+}
+
+// anyForecast says a row of section 1 has a consensus forecast.
+func anyForecast(rows []ReleaseRow) bool {
+	return slices.ContainsFunc(rows, func(r ReleaseRow) bool {
+		return slices.ContainsFunc(r.Fact, func(f FactValue) bool { return f.Forecast != "" })
+	})
 }
 
 // releaseWhen is the date column of section 1.

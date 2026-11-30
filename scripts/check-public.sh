@@ -30,7 +30,7 @@ search() {
 	local pattern=$1
 	shift
 	local out
-	if [ -d "$dir/.git" ] && [ "$dir" = "." ]; then
+	if [ "$dir" = "." ] && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 		out=$(git grep -I -n -i -E -e "$pattern" -- . "$@" ${skip[@]+"${skip[@]}"} || true)
 	else
 		local ex=()
@@ -44,7 +44,8 @@ search() {
 }
 
 # 1. absolute home paths (ТЗ §21.1)
-search '/(Users|home)/[a-z0-9._-]+/' ':!testdata'
+# (not a path segment of a URL: …/en/home/investor-relations/ — the Omterra calendar, B18)
+search '(^|[^A-Za-z0-9._/-])/(Users|home)/[a-z0-9._-]+/' ':!testdata'
 # 2. private keys and well-known token shapes
 search '-----BEGIN [A-Z ]*PRIVATE KEY-----'
 search '\b(ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|\bAKIA[0-9A-Z]{16}\b|\bxox[abp]-[A-Za-z0-9-]{10,}|\bAIza[0-9A-Za-z_-]{35}\b|\b[0-9]{8,10}:AA[0-9A-Za-z_-]{33}\b'

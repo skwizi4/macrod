@@ -51,6 +51,7 @@ type Client struct {
 	backoff    time.Duration
 	sleep      func(context.Context, time.Duration) error
 	log        *slog.Logger
+	header     http.Header // sent with every request; never logged
 
 	mu   sync.Mutex
 	next time.Time
@@ -76,6 +77,17 @@ func WithRetries(n int, backoff time.Duration) Option {
 // WithSleep replaces the backoff sleep (tests).
 func WithSleep(f func(context.Context, time.Duration) error) Option {
 	return func(c *Client) { c.sleep = f }
+}
+
+// WithHeader sends a header with every request (an API key: kept out of
+// the URL, so out of the logs).
+func WithHeader(key, value string) Option {
+	return func(c *Client) {
+		if c.header == nil {
+			c.header = http.Header{}
+		}
+		c.header.Set(key, value)
+	}
 }
 
 // WithLogger sets the logger; it should already carry the source field.
@@ -135,6 +147,9 @@ func (c *Client) get(ctx context.Context, url string) ([]byte, time.Time, error)
 	}
 	req.Header.Set("User-Agent", c.userAgent)
 	req.Header.Set("Accept", "application/json, text/html;q=0.9, */*;q=0.8")
+	for k, v := range c.header {
+		req.Header[k] = v
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, time.Time{}, fmt.Errorf("GET %s: %w", url, err)
@@ -163,18 +178,23 @@ func (c *Client) wait(ctx context.Context) error {
 	if c.interval <= 0 {
 		return ctx.Err()
 	}
+	if d := c.reserve(time.Now()); d > 0 {
+		return SleepCtx(ctx, d)
+	}
+	return ctx.Err()
+}
+
+// reserve takes the next request slot at or after now and returns how long
+// to wait for it; slots are interval apart.
+func (c *Client) reserve(now time.Time) time.Duration {
 	c.mu.Lock()
-	now := time.Now()
+	defer c.mu.Unlock()
 	slot := c.next
 	if now.After(slot) {
 		slot = now
 	}
 	c.next = slot.Add(c.interval)
-	c.mu.Unlock()
-	if d := slot.Sub(now); d > 0 {
-		return SleepCtx(ctx, d)
-	}
-	return ctx.Err()
+	return slot.Sub(now)
 }
 
 // backoffFor returns base·2^attempt plus up to base of jitter, capped at 1 min.

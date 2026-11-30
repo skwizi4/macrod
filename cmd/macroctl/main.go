@@ -2,22 +2,17 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"macro-collector/internal/app"
 	"macro-collector/internal/classify"
 	"macro-collector/internal/collect"
 	"macro-collector/internal/config"
 	"macro-collector/internal/logging"
-	"macro-collector/internal/sources/ecbtexts"
-	"macro-collector/internal/sources/fred"
 
 	// Embedded zone database: the Docker image has no /usr/share/zoneinfo.
 	_ "time/tzdata"
@@ -30,11 +25,11 @@ type command struct {
 
 var commands = map[string]command{
 	"backfill": {
-		usage: "backfill --source fred|treasury|yahoo|cftc|cboe|prediction|telegram|rss|finanzagentur|ecb|bundesbank|eurostat|stoxx|zew|ust_curve|boe [--since 2000-01-01]   (telegram|rss: reload history_days)",
+		usage: "backfill --source " + sourceList(backfillers) + " [--since 2000-01-01]   (telegram|rss: reload history_days)",
 		run:   backfill,
 	},
 	"fetch": {
-		usage: "fetch --source fred|fed|ecb_texts|treasury|yahoo|cftc|cboe|prediction|intraday|telegram|rss|posts|views|finanzagentur|ecb|bundesbank|eurostat|stoxx|zew|ust_curve|boe|all   (views: Telegram views of the last 8 days)",
+		usage: "fetch --source " + sourceList(fetchers) + "   (views: Telegram views of the last 8 days)",
 		run:   fetch,
 	},
 	"calendar": {
@@ -73,6 +68,10 @@ var commands = map[string]command{
 		usage: forecastUsage,
 		run:   forecastCmd,
 	},
+	"consensus": {
+		usage: consensusUsage,
+		run:   consensusCmd,
+	},
 	"guidance": {
 		usage: guidanceUsage,
 		run:   guidanceCmd,
@@ -89,85 +88,44 @@ var commands = map[string]command{
 		usage: inputUsage,
 		run:   inputCmd,
 	},
+	"lint-export": {
+		usage: lintUsage,
+		run:   lintCmd,
+	},
+	"verify-report": {
+		usage: verifyUsage,
+		run:   verifyCmd,
+	},
 	"record-fixtures": {
-		usage: "record-fixtures [--source fred|treasury|yahoo|cftc|gemini|edgar|edgar-instances|finanzagentur|ecb|bundesbank|eurostat|stoxx|zew|ust_curve|boe] [--dir testdata/<source>]   (overwrites fixtures with live responses; gemini: answers on testdata/classify/labeled.json)",
+		usage: "record-fixtures [--source " + sourceList(recorders) + "] [--dir testdata/<source>] [--ticker T --fy N --q N]   (overwrites fixtures with live responses; gemini: answers on testdata/classify/labeled.json)",
 		run:   recordFixtures,
 	},
 }
 
 func recordFixtures(env *app.Env, args []string) error {
 	fs := flag.NewFlagSet("record-fixtures", flag.ExitOnError)
-	source := fs.String("source", "fred", "source: fred | treasury | ecb_texts | yahoo | cftc | gemini | edgar | edgar-instances | finanzagentur | ecb | bundesbank | eurostat | stoxx | zew | ust_curve | boe")
-	dir := fs.String("dir", "", "output directory (default testdata/<source>)")
+	source := fs.String("source", "fred", "source: "+sourceList(recorders))
+	var f recordFlags
+	fs.StringVar(&f.dir, "dir", "", "output directory (default testdata/<source>)")
+	fs.StringVar(&f.ticker, "ticker", "", "transcript: company of edgar.transcripts.companies")
+	fs.IntVar(&f.fy, "fy", 0, "transcript: fiscal year")
+	fs.IntVar(&f.q, "q", 0, "transcript: fiscal quarter 1–4")
 	_ = fs.Parse(args)
-	if *dir == "" {
-		*dir = filepath.Join("testdata", *source)
-		if *source == "gemini" {
-			*dir = filepath.Join("testdata", "classify")
-		}
+	if f.dir == "" {
+		f.dir = fixtureDir(*source)
 	}
-
 	if isNumericSource(env.Config, *source) {
 		src, ok := collect.NewNumericSource(env.Config, *source, env.Root)
 		if !ok {
 			return fmt.Errorf("source %s is not enabled in the config", *source)
 		}
-		rec, ok := src.(interface {
-			RecordFixtures(ctx context.Context, dir string) error
-		})
-		if !ok {
-			return fmt.Errorf("source %s records no fixtures", *source)
-		}
-		return rec.RecordFixtures(context.Background(), *dir)
+		return recordNumeric(env, *source, src, f.dir)
 	}
-	switch *source {
-	case "finanzagentur":
-		return recordBundAuctions(env, *dir)
-	case "ecb_texts":
-		e := &env.Config.ECBTexts
-		if !e.Enabled {
-			return fmt.Errorf("ecb_texts is not enabled in the config")
-		}
-		site := collect.ECBSite(env.Config, collect.NewECBClient(env.Config, env.Root), env.Root)
-		return site.RecordFixtures(context.Background(), *dir, e.RSS, e.MeetingCalendar, map[string]string{
-			ecbtexts.DocDecision: e.Lists.Decisions, ecbtexts.DocStatement: e.Lists.Statements, ecbtexts.DocAccounts: e.Lists.Accounts,
-		}, time.Now().In(e.Location).Year())
-	case "fred":
-		client, err := fred.New(os.Getenv(fred.EnvAPIKey), fred.WithLogger(logging.For(env.Root, "fred")))
-		if err != nil {
-			return err
-		}
-		return client.RecordFixtures(context.Background(), *dir)
-	case "treasury":
-		return newTreasuryClient(env).RecordFixtures(context.Background(), *dir)
-	case "yahoo":
-		return newYahooClient(env).RecordFixtures(context.Background(), *dir)
-	case "cftc":
-		return newCFTCClient(env).RecordFixtures(context.Background(), *dir)
-	case "gemini":
-		g, err := newGemini(env)
-		if err != nil {
-			return err
-		}
-		return g.RecordFixtures(context.Background(), *dir)
-	case "edgar":
-		c, err := newEDGARClient(env)
-		if err != nil {
-			return err
-		}
-		return c.RecordFixtures(context.Background(), *dir)
-	case "edgar-instances": // phase 5d: trimmed XBRL instances next to the edgar fixtures
-		c, err := newEDGARClient(env)
-		if err != nil {
-			return err
-		}
-		if *dir == filepath.Join("testdata", "edgar-instances") {
-			*dir = filepath.Join("testdata", "edgar")
-		}
-		return c.RecordInstanceFixtures(context.Background(), *dir, collect.InstanceSelects(env.Config))
+	run, ok := recorders[*source]
+	if !ok {
+		return unknownSource(recorders, *source)
 	}
-	return fmt.Errorf("--source must be fred, treasury, yahoo, cftc, gemini, edgar, edgar-instances or %s, got %q",
-		strings.Join(numericSourceNames(env.Config), ", "), *source)
+	return run(env, f)
 }
 
 // newGemini is the Gemini classifier of the config; it needs GEMINI_API_KEY.

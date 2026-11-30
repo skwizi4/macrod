@@ -40,10 +40,14 @@
         },
         "reason": {
           "type": "string"
+        },
+        "title": {
+          "type": "string"
         }
       },
       "required": [
         "reason",
+        "title",
         "count"
       ],
       "type": "object"
@@ -394,6 +398,9 @@
         "news": {
           "type": "integer"
         },
+        "non_market_dropped": {
+          "type": "integer"
+        },
         "opinions": {
           "type": "integer"
         },
@@ -422,6 +429,7 @@
         "announce_dropped",
         "caption_dropped",
         "product_dropped",
+        "non_market_dropped",
         "eu_only",
         "global_dropped",
         "size_dropped",
@@ -618,6 +626,9 @@
     "TopicGroup": {
       "additionalProperties": false,
       "properties": {
+        "brief": {
+          "type": "integer"
+        },
         "posts": {
           "items": {
             "$ref": "#/$defs/NewsPost"
@@ -633,6 +644,7 @@
       },
       "required": [
         "title",
+        "brief",
         "posts"
       ],
       "type": "object"

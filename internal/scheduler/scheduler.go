@@ -35,21 +35,22 @@ type Deps struct {
 	Guidance    *guidance.Service // nil: no capex guidance candidates (phase 14b)
 	FRED        FREDClient
 	Fed         *fedtexts.Client
-	ECB         *ecbtexts.Client         // nil: no ECB texts, meetings or decision day (ecb_texts disabled)
-	Treasury    *treasury.Client         // nil: no Treasury calendar, events or jobs
-	Earnings    collect.EarningsClient   // nil: no earnings calendar
-	EDGAR       collect.EDGARClient      // nil: no earnings polling or EDGAR job
-	Transcripts collect.TranscriptClient // nil: no call transcripts
-	Yahoo       ingest.YahooClient       // nil: no Yahoo job
-	CFTC        ingest.CFTCClient        // nil: no CFTC job
-	Cboe        ingest.CboeClient        // nil: no put/call job
-	Kalshi      ingest.KalshiClient      // nil with Polymarket: no prediction markets job
-	Polymarket  ingest.PolymarketClient  // see Kalshi
-	Intraday    ingest.IntradayClient    // nil: no event reaction bars
-	Posts       *collect.Posts           // nil: no Telegram/RSS job
-	Numeric     []collect.NumericRunner  // numeric sources of the config sections (ecb, bundesbank, …): a job each
-	Bund        *finanzagentur.Client    // nil: no Bund auctions job, calendar or events
-	Issuers     *collect.IssuerClients   // nil: no EU Micro issuers job
+	ECB         *ecbtexts.Client          // nil: no ECB texts, meetings or decision day (ecb_texts disabled)
+	Treasury    *treasury.Client          // nil: no Treasury calendar, events or jobs
+	Earnings    collect.EarningsClient    // nil: no earnings calendar
+	EDGAR       collect.EDGARClient       // nil: no earnings polling or EDGAR job
+	Transcripts collect.TranscriptClient  // nil: no call transcripts
+	Yahoo       ingest.YahooClient        // nil: no Yahoo job
+	CFTC        ingest.CFTCClient         // nil: no CFTC job
+	Cboe        ingest.CboeClient         // nil: no put/call job
+	Kalshi      ingest.KalshiClient       // nil with Polymarket: no prediction markets job
+	Polymarket  ingest.PolymarketClient   // see Kalshi
+	Intraday    ingest.IntradayClient     // nil: no event reaction bars
+	Posts       *collect.Posts            // nil: no Telegram/RSS job
+	Numeric     []collect.NumericRunner   // numeric sources of the config sections (ecb, bundesbank, …): a job each
+	Bund        *finanzagentur.Client     // nil: no Bund auctions job, calendar or events
+	Issuers     *collect.IssuerClients    // nil: no EU Micro issuers job
+	Consensus   *collect.ConsensusClients // nil: no consensus jobs (batch B0, D31)
 	Root        *slog.Logger
 	FetchCron   string           // safety fetch of all FRED series (§8.3: 06:00)
 	Clock       Clock            // nil: real time (tests: virtual)
@@ -172,6 +173,9 @@ func New(d Deps) *Scheduler {
 		routes = append(routes, Route{Source: nasdaq.Source, Handler: &Earnings{EDGAR: edgarRun}})
 	}
 
+	if cfg.Consensus.Enabled {
+		routes = append(routes, Route{Source: collect.ConsensusSource, Handler: ConsensusEvent{}})
+	}
 	if len(cfg.ReleaseCalendars) > 0 {
 		series := &SeriesRelease{Config: cfg, Store: d.Store, Numeric: d.Numeric, Root: d.Root}
 		for _, c := range cfg.ReleaseCalendars {
@@ -248,11 +252,29 @@ func New(d Deps) *Scheduler {
 	s.Jobs = append(s.Jobs, Job{Name: "timeout recheck", Spec: RecheckCron, Run: func(ctx context.Context) {
 		s.Events.Recheck(ctx, recheckWindow)
 	}})
+	clockNow := func() time.Time {
+		if d.Clock != nil {
+			return d.Clock.Now()
+		}
+		return time.Now()
+	}
+	if d.Consensus != nil {
+		s.Jobs = append(s.Jobs, Job{Name: "consensus ff", Spec: cfg.Consensus.FFCron, Run: func(ctx context.Context) {
+			rep, err := collect.RunConsensusFF(ctx, cfg, d.Store, d.Consensus, clockNow())
+			logResult(jobLog, "consensus ff", err, "events", rep.Events, "inserted", rep.Inserted, "updated", rep.Updated, "frozen", rep.Frozen, "pruned", rep.Pruned)
+		}}, Job{Name: "consensus nasdaq", Spec: cfg.Consensus.NasdaqCron, Run: func(ctx context.Context) {
+			now := clockNow()
+			from, to := collect.NasdaqWindow(cfg, now)
+			rep, err := collect.RunConsensusNasdaq(ctx, cfg, d.Store, d.Consensus, from, to, now)
+			logResult(jobLog, "consensus nasdaq", err, "events", rep.Events, "inserted", rep.Inserted, "updated", rep.Updated, "actuals", rep.Actuals)
+		}})
+	}
 	s.Jobs = append(s.Jobs, Job{Name: "weekly export", Spec: cfg.Export.WeeklyCron, Run: func(ctx context.Context) {
 		// Fired at the period end (export.weekly_cron is the week boundary): the period that just closed.
-		now := time.Now()
-		if d.Clock != nil {
-			now = d.Clock.Now()
+		now := clockNow()
+		if d.Consensus != nil { // the latest forecasts of the week ahead
+			rep, err := collect.RunConsensusFF(ctx, cfg, d.Store, d.Consensus, now)
+			logResult(jobLog, "consensus ff", err, "events", rep.Events, "inserted", rep.Inserted, "updated", rep.Updated, "frozen", rep.Frozen)
 		}
 		end := export.LastPeriodEnd(now, cfg.Location)
 		s.Events.Recheck(ctx, recheckWindow) // no false timeouts in section 5

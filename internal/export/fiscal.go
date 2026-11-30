@@ -78,6 +78,17 @@ type CouponAuction struct {
 	DirectDev   Quantity `json:"direct_dev"`
 	Dealers     Quantity `json:"dealers"`
 	DealersDev  Quantity `json:"dealers_dev"`
+	// Previous is the last earlier auction of the same tenor and kind with
+	// results, from the history (B7): rare tenors (20Y) included.
+	Previous *PreviousAuction `json:"previous,omitempty"`
+}
+
+// PreviousAuction is the metrics of the previous auction of a tenor.
+type PreviousAuction struct {
+	Date     Day      `json:"date"`
+	BTC      Quantity `json:"btc"`
+	Indirect Quantity `json:"indirect"`
+	TailBP   Quantity `json:"tail_bp"`
 }
 
 // BillAuctions is the bills of one tenor in the period, rate and BTC of the
@@ -131,7 +142,26 @@ type TreasuryNext struct {
 type TreasuryTexts struct {
 	Documents []DocumentItem `json:"documents"`
 	Next      []TreasuryNext `json:"next"`
+	// Last are the documents of the latest refunding release before the
+	// period, for a week without documents (audit A6); NextApprox is the
+	// month of the next one when the calendar has no date for it.
+	Last       []TreasuryLast `json:"last"`
+	NextApprox Day            `json:"next_approx"`
 }
+
+// TreasuryLast is a document of the latest refunding release.
+type TreasuryLast struct {
+	Published Day    `json:"published"`
+	Title     string `json:"title"`
+	URL       string `json:"url"`
+}
+
+// refundingMonths are the months of the quarterly refunding.
+var refundingMonths = []time.Month{time.February, time.May, time.August, time.November}
+
+// lastRefundingLookback bounds the search for the latest release: two
+// quarters.
+const lastRefundingLookback = 7 // months
 
 // FiscalReport is usa/fiscal_liquidity/current_week.md.
 type FiscalReport struct {
@@ -146,6 +176,7 @@ type FiscalReport struct {
 	Supply        Supply          `json:"supply"`
 	Curve         []ChangesRow    `json:"curve"`
 	Derived       []ChangesRow    `json:"derived"`
+	Formulas      []FormulaNote   `json:"formulas"`
 	Treasury      TreasuryTexts   `json:"treasury"`
 	Missing       MissingSection  `json:"missing"`
 }
@@ -196,7 +227,7 @@ func (w *week) fiscal(ctx context.Context) (string, error) {
 	all := concat(liq, funding, budget, curve)
 	sources := w.sourcesWithTexts("fred")
 	m := FiscalReport{Header: w.newHeader("", w.title(), sources, staleIDs(all), w.from, w.to),
-		Liquidity: changesRows(liq), Funding: changesRows(funding), Curve: changesRows(curve), Derived: changesRows(der), AuctionWindow: transform.AuctionWindow}
+		Liquidity: changesRows(liq), Funding: changesRows(funding), Curve: changesRows(curve), Derived: changesRows(der), Formulas: w.formulaNotes(liq, funding, budget, curve, der), AuctionWindow: transform.AuctionWindow}
 	for _, v := range budget {
 		m.Budget = append(m.Budget, budgetRow(v))
 	}
@@ -267,12 +298,8 @@ func (w *week) auctions(ctx context.Context) ([]CouponAuction, []BillAuctions, e
 		}
 		cmt, waitCMT := transform.Value{}, false
 		if id := transform.CMTFor(a); id != "" {
-			obs, err := w.observations(ctx, "fred", id, a.AuctionDate)
-			if err != nil {
+			if cmt, err = w.cmtOn(ctx, id, a.AuctionDate); err != nil {
 				return nil, nil, err
-			}
-			if len(obs) > 0 && obs[0].Date.Equal(a.AuctionDate) {
-				cmt = some(obs[0].Value)
 			}
 			// The data is read as of the period end; a mid-week export
 			// runs earlier still.
@@ -306,6 +333,21 @@ func (w *week) auctions(ctx context.Context) ([]CouponAuction, []BillAuctions, e
 			Indirect: numQty(a.IndirectPct, unitPercent), IndirectDev: qty(m.IndirectDev, unitPP),
 			Direct: numQty(a.DirectPct, unitPercent), DirectDev: qty(m.DirectDev, unitPP),
 			Dealers: numQty(a.DealerPct, unitPercent), DealersDev: qty(m.DealerDev, unitPP)})
+		if len(prev) > 0 {
+			p := prev[0]
+			tail := transform.Value{}
+			if id := transform.CMTFor(p); id != "" && p.HighYield.OK {
+				pc, err := w.cmtOn(ctx, id, p.AuctionDate)
+				if err != nil {
+					return nil, nil, err
+				}
+				if pc.OK {
+					tail = some((p.HighYield.V - pc.V) * 100)
+				}
+			}
+			coupons[len(coupons)-1].Previous = &PreviousAuction{Date: Day{p.AuctionDate}, BTC: numQty(p.BidToCover, unitRatio),
+				Indirect: numQty(p.IndirectPct, unitPercent), TailBP: qty(tail, unitBP)}
+		}
 	}
 	aggs := make([]*billAgg, 0, len(bills))
 	for _, g := range bills {
@@ -347,6 +389,35 @@ func couponWhen(a CouponAuction) string {
 }
 
 // couponTail is the tail column of a coupon auction.
+// cmtOn is the CMT yield id (DGS10…) on day, as known at the period end;
+// not OK when FRED has no value for that day (yet).
+func (w *week) cmtOn(ctx context.Context, id string, day time.Time) (transform.Value, error) {
+	obs, err := w.observations(ctx, "fred", id, day)
+	if err != nil {
+		return transform.Value{}, err
+	}
+	if len(obs) > 0 && obs[0].Date.Equal(day) {
+		return some(obs[0].Value), nil
+	}
+	return transform.Value{}, nil
+}
+
+// previousAuctionCell is "2026-09-16: BTC 2.65 · Ind 68.5% · tail +1".
+func previousAuctionCell(a CouponAuction) string {
+	p := a.Previous
+	if p == nil {
+		return dash
+	}
+	s := p.Date.Format(time.DateOnly) + ": BTC " + num(p.BTC.val().V, 2, false)
+	if v := p.Indirect.val(); v.OK {
+		s += " · Ind " + num(v.V, 1, false) + "%"
+	}
+	if v := p.TailBP.val(); v.OK {
+		s += " · tail " + bp(v)
+	}
+	return s
+}
+
 func couponTail(a CouponAuction) string {
 	if a.WaitCMT {
 		return "ждём CMT " + a.Date.Format("01-02")
@@ -502,9 +573,14 @@ func (w *week) treasuryTexts(ctx context.Context) (TreasuryTexts, error) {
 	if err != nil {
 		return TreasuryTexts{}, err
 	}
-	out := TreasuryTexts{Documents: []DocumentItem{}, Next: []TreasuryNext{}}
+	out := TreasuryTexts{Documents: []DocumentItem{}, Next: []TreasuryNext{}, Last: []TreasuryLast{}}
 	for _, d := range docs {
 		out.Documents = append(out.Documents, w.documentItem(d))
+	}
+	if len(docs) == 0 {
+		if out.Last, err = w.lastRefunding(ctx); err != nil {
+			return TreasuryTexts{}, err
+		}
 	}
 	for _, e := range evs {
 		if e.Source != treasury.Source || e.Status == model.StatusRescheduled {
@@ -516,7 +592,59 @@ func (w *week) treasuryTexts(ctx context.Context) (TreasuryTexts, error) {
 			}
 		}
 	}
+	if len(out.Documents) == 0 && len(out.Next) == 0 && len(out.Last) > 0 {
+		out.NextApprox = Day{nextRefundingMonth(out.Last[0].Published.Time)}
+	}
 	return out, nil
+}
+
+// lastRefunding are the documents published on the day of the latest
+// refunding document before the period.
+func (w *week) lastRefunding(ctx context.Context) ([]TreasuryLast, error) {
+	docs, err := w.st.DocumentsBetween(ctx, treasury.Source, w.from.AddDate(0, -lastRefundingLookback, 0), w.from)
+	if err != nil {
+		return nil, err
+	}
+	out := []TreasuryLast{}
+	if len(docs) == 0 {
+		return out, nil
+	}
+	day := model.DayIn(docs[len(docs)-1].PublishedAt, w.et)
+	for _, d := range docs {
+		if model.DayIn(d.PublishedAt, w.et).Equal(day) {
+			out = append(out, TreasuryLast{Published: Day{day}, Title: d.Title, URL: d.URL})
+		}
+	}
+	return out, nil
+}
+
+// nextRefundingMonth is the first refunding month at least two months after
+// last: the Financing Estimates of a release may come out late in the
+// month before it.
+func nextRefundingMonth(last time.Time) time.Time {
+	t := time.Date(last.Year(), last.Month()+2, 1, 0, 0, 0, 0, time.UTC)
+	for !slices.Contains(refundingMonths, t.Month()) {
+		t = t.AddDate(0, 1, 0)
+	}
+	return t
+}
+
+// treasuryLastLine is "Последний Refunding — 2026-11-04: <title> — <url>; …
+// Следующий — ~февр. 2027 (…)." for a week without documents, empty
+// without an earlier one.
+func treasuryLastLine(t TreasuryTexts) string {
+	if len(t.Last) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(t.Last))
+	for _, d := range t.Last {
+		parts = append(parts, d.Title+" — "+d.URL)
+	}
+	s := "Последний Refunding — " + t.Last[0].Published.Format("2006-01-02") + ": " + strings.Join(parts, "; ") + "."
+	if !t.NextApprox.IsZero() {
+		s += " Следующий — ~" + byMonth(t.NextApprox.Time) + " (по квартальному графику Treasury: февраль, май, август, ноябрь; даты в календаре пока нет)."
+	}
+	return s
 }
 
 // treasuryNextLine is "Следующие: … (см. calendar_usa.md у мастера).", empty

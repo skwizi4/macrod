@@ -485,17 +485,43 @@ func TestCommittedConfigsLoad(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if n := len(c.FRED.Series); n != 66 {
-				t.Errorf("fred series = %d, want 66", n)
+			if n := len(c.FRED.Series); n != 68 {
+				t.Errorf("fred series = %d, want 68 (B8: + RSAFS, RSFSXMV)", n)
 			}
-			if n := len(c.Calendar.Times); n != 19 {
-				t.Errorf("calendar release times = %d, want 19", n)
+			if n := len(c.Calendar.Times); n != 20 {
+				t.Errorf("calendar release times = %d, want 20", n)
 			}
-			if n := len(c.Calendar.ReleaseImportance); n != 12 {
-				t.Errorf("calendar release importance = %d, want 12", n)
+			if n := len(c.Calendar.ReleaseImportance); n != 13 {
+				t.Errorf("calendar release importance = %d, want 13", n)
 			}
-			if n := len(c.Yahoo.SymbolsFor("usa")); n != 23 {
-				t.Errorf("usa yahoo symbols = %d, want 23", n)
+			// B1: + USD/JPY, USD/CAD, USD/CHF, Dow, Russell 2000, 8 sector
+			// ETFs, IEF/SHY/TLT, silver; − BTC-USD. The personal config
+			// adds its own stocks, so the count holds for the preset only.
+			if n := len(c.Yahoo.SymbolsFor("usa")); name == "config.example.yaml" && n != 47 {
+				t.Errorf("usa yahoo symbols = %d, want 47 (39 + 8 megacaps, B11)", n)
+			}
+			if _, ok := c.Yahoo.Symbol("BTC-USD"); ok {
+				t.Error("BTC-USD is configured: crypto is not analysed (B8)")
+			}
+			// B2 (D32): Treasury completes the FRED curve after its last day.
+			for fred, ust := range map[string]string{"DGS3MO": "UST_3M", "DGS2": "UST_2Y", "DGS10": "UST_10Y", "DGS30": "UST_30Y", "DFII10": "UST_REAL_10Y"} {
+				if f, ok := c.FillOf(SourceFRED, fred); !ok || f.Source != SourceUSTCurve || f.ID != ust {
+					t.Errorf("fill of %s = %+v, %v", fred, f, ok)
+				}
+			}
+			// B3 (D33): Nasdaq's actual completes UMich, a month late on FRED.
+			for _, id := range []string{"UMCSENT", "MICH"} {
+				if f, ok := c.FillOf(SourceFRED, id); !ok || f.Source != SourceNasdaq {
+					t.Errorf("fill of %s = %+v, %v", id, f, ok)
+				}
+			}
+			if _, ok := c.FillOf(SourceFRED, "BAMLH0A0HYM2"); ok {
+				t.Error("HY OAS has no Treasury fill")
+			}
+			for _, fx := range []string{"JPY=X", "CAD=X", "CHF=X"} {
+				if s, ok := c.Yahoo.Symbol(fx); !ok || s.Units != UnitsFX || s.ExchangeTZ != "Europe/London" {
+					t.Errorf("%s = %+v, %v", fx, s, ok)
+				}
 			}
 			nov, _ := time.Parse(time.DateOnly, "2026-11-01")
 			if s := c.Yahoo.FedFundsFutures.Symbol(nov); s != "ZQX26.CBT" {
@@ -560,10 +586,49 @@ func TestCommittedConfigsLoad(t *testing.T) {
 	}
 }
 
+// fill_from must name a configured series of another source.
+func TestFillFromValidation(t *testing.T) {
+	for _, tt := range []struct{ fill, want string }{
+		{"ust_curve/NOPE", `fill_from "ust_curve/NOPE" is not a configured series`},
+		{"DGS2", `want a series of another source`},
+	} {
+		y := strings.Replace(minimal, "agent: usa_fiscal, label: \"UST 10Y\"", "agent: usa_fiscal, fill_from: "+tt.fill+", label: \"UST 10Y\"", 1)
+		if y == minimal {
+			t.Fatal("fixture changed")
+		}
+		if _, err := Load(writeConfig(t, y)); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: err = %v, want %q", tt.fill, err, tt.want)
+		}
+	}
+}
+
+// TestEUPresetYahoo: the Europe preset with CAC 40 and FTSE 100 (B1) in
+// their exchanges' time zones.
+func TestEUPresetYahoo(t *testing.T) {
+	t.Setenv(EnvDataDir, "")
+	c, err := LoadAt(filepath.Join("..", "..", "presets", "eu-equities.yaml"), filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(c.Yahoo.SymbolsFor("eu")); n != 23 {
+		t.Errorf("eu yahoo symbols = %d, want 23 (13 + CAC 40, FTSE 100 + 8 GER40 stocks, B11)", n)
+	}
+	for _, id := range []string{"ZEW_SENTIMENT", "ZEW_SITUATION"} {
+		if f, ok := c.FillOf(SourceZEW, id); !ok || f.Source != SourceNasdaq || f.ID != id {
+			t.Errorf("fill of %s = %+v, %v", id, f, ok)
+		}
+	}
+	for sym, tz := range map[string]string{"^FCHI": "Europe/Paris", "^FTSE": "Europe/London"} {
+		if s, ok := c.Yahoo.Symbol(sym); !ok || s.Agent != "eu_master" || s.ExchangeTZ != tz {
+			t.Errorf("%s = %+v, %v", sym, s, ok)
+		}
+	}
+}
+
 func TestRegionsValidation(t *testing.T) {
 	report := `{ report: markets, file: markets.md, title: "USA Markets", tables: { rows: [DGS10] } }`
 	for _, tt := range []struct{ name, old, new, want string }{
-		{"misspelt table", `tables: { rows: [DGS10] }`, `tables: { rows: [DGS10], infaltion: [DGS10] }`, `unknown table "infaltion" (want one of rows)`},
+		{"misspelt table", `tables: { rows: [DGS10] }`, `tables: { rows: [DGS10], infaltion: [DGS10] }`, `unknown table "infaltion" (want one of rows, daily_closes, megacaps)`},
 		{"missing table", `tables: { rows: [DGS10] }`, `tables: {}`, `table "rows" is missing`},
 		{"misspelt field", `tables: { rows: [DGS10] }`, `tabels: { rows: [DGS10] }`, "field tabels not found"},
 		{"unknown series", `rows: [DGS10]`, `rows: [NOPE]`, `"NOPE" is not a configured series`},
@@ -646,6 +711,116 @@ func TestWeekBoundary(t *testing.T) {
 	for _, spec := range []string{"0 8 * * *", "0 8 1 * 0", "*/5 8 * * 0", "0 8-9 * * 0", "0 8 * * MON"} {
 		if _, _, _, err := WeekBoundary(spec); err == nil {
 			t.Errorf("%q: no error", spec)
+		}
+	}
+}
+
+// B5: daily_closes is an optional table of the markets report.
+func TestMarketsDailyCloses(t *testing.T) {
+	t.Setenv(EnvDataDir, "")
+	y := strings.Replace(minimal, "tables: { rows: [DGS10] }", "tables: { rows: [DGS10], daily_closes: [DGS10] }", 1)
+	if y == minimal {
+		t.Fatal("fixture changed")
+	}
+	c, err := Load(writeConfig(t, y))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Regions[0].Agents[0].Reports[0].Tables["daily_closes"]; len(got) != 1 {
+		t.Errorf("daily_closes = %v", got)
+	}
+	bad := strings.Replace(y, "daily_closes: [DGS10]", "daily_closes: [NOPE]", 1)
+	if _, err := Load(writeConfig(t, bad)); err == nil || !strings.Contains(err.Error(), `"NOPE" is not a configured series`) {
+		t.Errorf("unknown series in daily_closes: err = %v", err)
+	}
+}
+
+// B5: market_holidays entries are checked.
+func TestMarketHolidaysValidation(t *testing.T) {
+	t.Setenv(EnvDataDir, "")
+	ok := "\nmarket_holidays:\n  - {region: usa, exchange: NYSE, date: 2026-11-26, name: \"День благодарения\"}\n  - {region: usa, exchange: NYSE, date: 2026-11-27, name: \"после Дня благодарения\", close: \"13:00\", tz: America/New_York}\n"
+	c, err := Load(writeConfig(t, minimal+ok))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hs := c.MarketHolidaysOf("usa"); len(hs) != 2 || !hs[0].Closed() || hs[1].Closed() || hs[1].CloseAt != (ClockTime{13, 0}) {
+		t.Errorf("holidays = %+v", hs)
+	}
+	for _, tt := range []struct{ old, new, want string }{
+		{"region: usa, exchange: NYSE, date: 2026-11-26", "region: mars, exchange: NYSE, date: 2026-11-26", `unknown region "mars"`},
+		{"date: 2026-11-26", "date: 26.11.2026", "want YYYY-MM-DD"},
+		{`close: "13:00"`, `close: "1pm"`, "want HH:MM"},
+		{"tz: America/New_York", "tz: Mars/Base", "want the exchange's time zone"},
+		{"date: 2026-11-27", "date: 2026-11-26", "listed twice"},
+	} {
+		if _, err := Load(writeConfig(t, minimal+strings.Replace(ok, tt.old, tt.new, 1))); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: err = %v, want %q", tt.new, err, tt.want)
+		}
+	}
+}
+
+// Batch B7: the €STR contracts roll at the end of their reference period
+// (the IMM date three months after the contract month), so the contract
+// of the current quarter stays listed.
+func TestEstrContracts(t *testing.T) {
+	f := EstrFutures{SymbolFormat: "ESR{month}{yy}.CME", QuartersAhead: 4}
+	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
+	for _, tt := range []struct {
+		asOf  string
+		first string // symbol
+		start string
+	}{
+		{"2026-11-23", "ESRU26.CME", "2026-09-16"}, // U26 runs to 16.12.26
+		{"2026-12-15", "ESRU26.CME", "2026-09-16"},
+		{"2026-12-16", "ESRZ26.CME", "2026-12-16"}, // U26 ended
+		{"2027-03-16", "ESRZ26.CME", "2026-12-16"}, // Z26 runs to 17.03.27
+		{"2027-03-17", "ESRH27.CME", "2027-03-17"},
+	} {
+		cs := f.Contracts(day(tt.asOf))
+		if len(cs) != 4 || cs[0].Symbol != tt.first || !cs[0].Start.Equal(day(tt.start)) {
+			t.Errorf("%s: %+v", tt.asOf, cs)
+		}
+		for i := 1; i < len(cs); i++ {
+			if !cs[i].Start.Equal(cs[i-1].End) {
+				t.Errorf("%s: %s does not start where %s ends", tt.asOf, cs[i].Symbol, cs[i-1].Symbol)
+			}
+		}
+	}
+	z := f.Contracts(day("2026-12-16"))[0]
+	if !z.End.Equal(day("2027-03-17")) {
+		t.Errorf("Z26 ends %v", z.End)
+	}
+}
+
+func TestIsEstrContract(t *testing.T) {
+	y := Yahoo{EstrFutures: EstrFutures{SymbolFormat: "ESR{month}{yy}.CME", QuartersAhead: 4}}
+	for sym, want := range map[string]bool{"ESRZ26.CME": true, "ESRH27.CME": true, "ESRX26.CME": false, "ESR=F": false, "ZQZ26.CBT": false, "ESRZ2X.CME": false, "ESRZ26.CBT": false} {
+		if got := y.IsEstrContract(sym); got != want {
+			t.Errorf("%s = %v, want %v", sym, got, want)
+		}
+	}
+	if (&Yahoo{}).IsEstrContract("ESRZ26.CME") {
+		t.Error("no format: a contract")
+	}
+}
+
+// Every preset reads the refunding documents page, as config.example.yaml:
+// its parent page has no timed release sections ("no section with a
+// release time" at the rates-only and EU presets, tech debt W47).
+func TestPresetsRefundingURL(t *testing.T) {
+	t.Setenv(EnvDataDir, "")
+	root := filepath.Join("..", "..")
+	want, err := LoadAt(filepath.Join(root, "config.example.yaml"), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"rates-only", "us-equities", "eu-equities"} {
+		c, err := LoadAt(filepath.Join(root, "presets", p+".yaml"), root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Treasury.QuarterlyRefundingURL; got != want.Treasury.QuarterlyRefundingURL {
+			t.Errorf("%s: quarterly_refunding_url = %s, want %s", p, got, want.Treasury.QuarterlyRefundingURL)
 		}
 	}
 }

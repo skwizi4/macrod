@@ -2,9 +2,11 @@ package collect
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"macro-collector/internal/calendar"
@@ -163,7 +165,7 @@ func RefreshReleaseCalendars(ctx context.Context, cfg *config.Config, st *store.
 	}
 	if bund != nil && cfg.Finanzagentur.Enabled {
 		src := &calendar.Source{
-			Source:  bundCalendar{client: bund, cfg: cfg},
+			Source:  bundCalendar{client: bund, cfg: cfg, st: st},
 			Dynamic: []string{finanzagentur.SourceAuction}, Region: cfg.RegionOfTag(cfg.Finanzagentur.Agent),
 			Store: st, Calendar: &cfg.Calendar, Log: log,
 		}
@@ -185,6 +187,7 @@ func NewCalendarGetter(root *slog.Logger) Getter {
 type bundCalendar struct {
 	client *finanzagentur.Client
 	cfg    *config.Config
+	st     *store.Store // the plan's volumes by quarter (batch B18); nil: not kept
 }
 
 func (bundCalendar) Name() string { return finanzagentur.SourceAuction }
@@ -193,6 +196,11 @@ func (b bundCalendar) Upcoming(ctx context.Context, from, to time.Time) ([]model
 	ps, err := b.client.Outlook(ctx, b.cfg.Finanzagentur.CalendarPage)
 	if err != nil {
 		return nil, err
+	}
+	if b.st != nil {
+		if err := StoreAuctionPlan(ctx, b.st, b.cfg, ps, time.Now()); err != nil {
+			return nil, err
+		}
 	}
 	return BundAuctionEvents(b.cfg, ps, from, to), nil
 }
@@ -218,4 +226,55 @@ func BundAuctionEvents(cfg *config.Config, ps []finanzagentur.Planned, from, to 
 		})
 	}
 	return out
+}
+
+// AuctionPlanByQuarter sums the planned volumes of ps by quarter.
+func AuctionPlanByQuarter(ps []finanzagentur.Planned) (capital, bubill map[time.Time]float64) {
+	capital, bubill = map[time.Time]float64{}, map[time.Time]float64{}
+	for _, p := range ps {
+		if p.Volume <= 0 {
+			continue
+		}
+		q := time.Date(p.Day.Year(), time.Month((int(p.Day.Month())-1)/3*3+1), 1, 0, 0, 0, 0, time.UTC)
+		switch p.Security {
+		case "Bubill":
+			bubill[q] += p.Volume / 1e6
+		case "Green issue":
+		default:
+			capital[q] += p.Volume / 1e6
+		}
+	}
+	return capital, bubill
+}
+
+// StoreAuctionPlan keeps the plan's quarterly volumes as observations of
+// the Finance Agency: the export reads them without the network.
+func StoreAuctionPlan(ctx context.Context, st *store.Store, cfg *config.Config, ps []finanzagentur.Planned, now time.Time) error {
+	capital, bubill := AuctionPlanByQuarter(ps)
+	agent := cfg.Finanzagentur.Agent
+	return st.Write(ctx, func(tx *sql.Tx) error {
+		for _, s := range []struct {
+			id, label string
+			by        map[time.Time]float64
+		}{
+			{finanzagentur.SeriesAuctionPlanQ, "План аукционов квартала: рынок капитала", capital},
+			{finanzagentur.SeriesAuctionPlanQBubill, "План аукционов квартала: Bubill", bubill},
+		} {
+			if len(s.by) == 0 {
+				continue
+			}
+			var obs []model.Observation
+			for q, v := range s.by {
+				obs = append(obs, model.Observation{Date: q, Value: v})
+			}
+			slices.SortFunc(obs, func(a, b model.Observation) int { return a.Date.Compare(b.Date) })
+			if err := store.UpsertSeriesMeta(tx, store.SeriesMeta{Source: finanzagentur.Source, SeriesID: s.id, Label: s.label, Agent: agent, Frequency: "q", Units: config.UnitsMillionsEUR}); err != nil {
+				return err
+			}
+			if _, err := store.UpsertObservations(tx, finanzagentur.Source, s.id, obs, now); err != nil {
+				return fmt.Errorf("auction plan %s: %w", s.id, err)
+			}
+		}
+		return nil
+	})
 }

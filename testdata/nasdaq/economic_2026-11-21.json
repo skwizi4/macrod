@@ -1,0 +1,274 @@
+{
+ "data": {
+  "asOf": "Mon, Nov 23, 2026",
+  "headers": {
+   "gmt": "Time",
+   "country": "Country",
+   "eventName": "Event",
+   "actual": "Actual",
+   "consensus": "Consensus",
+   "previous": "Previous",
+   "description": "Description"
+  },
+  "rows": [
+   {
+    "gmt": "02:00",
+    "country": "Germany",
+    "eventName": "German PPI",
+    "actual": "1.4%",
+    "consensus": "0.9%",
+    "previous": "1.9%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "02:00",
+    "country": "Germany",
+    "eventName": "German PPI",
+    "actual": "8.1%",
+    "consensus": "7.2%",
+    "previous": "6.7%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "02:45",
+    "country": "France",
+    "eventName": "French Business Survey",
+    "actual": "104",
+    "consensus": "102",
+    "previous": "105",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "03:15",
+    "country": "Euro Zone",
+    "eventName": "ECB President Lagarde Speaks",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:00",
+    "country": "Germany",
+    "eventName": "German Buba President Nagel Speaks",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "08:25",
+    "country": "United States",
+    "eventName": "Fed Waller Speaks",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "10:00",
+    "country": "United States",
+    "eventName": "Michigan 1-Year Inflation Expectations",
+    "actual": "3.7%",
+    "consensus": "4.3%",
+    "previous": "4.7%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "10:00",
+    "country": "United States",
+    "eventName": "Michigan 5-Year Inflation Expectations",
+    "actual": "3.3%",
+    "consensus": "3.4%",
+    "previous": "3.5%",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "10:00",
+    "country": "United States",
+    "eventName": "Michigan Consumer Expectations",
+    "actual": "52.9",
+    "consensus": "50.9",
+    "previous": "48.8",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "10:00",
+    "country": "United States",
+    "eventName": "Michigan Consumer Sentiment",
+    "actual": "51.5",
+    "consensus": "51.0",
+    "previous": "48.0",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "10:00",
+    "country": "United States",
+    "eventName": "Michigan Current Conditions",
+    "actual": "49.4",
+    "consensus": "51.0",
+    "previous": "46.7",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "10:00",
+    "country": "Euro Zone",
+    "eventName": "Consumer Confidence",
+    "actual": "-16.9",
+    "consensus": "-18.0",
+    "previous": "-17.9",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "12:15",
+    "country": "United States",
+    "eventName": "Fed Governor Cook Speaks",
+    "actual": "&nbsp;",
+    "consensus": " ",
+    "previous": "&nbsp;",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "13:00",
+    "country": "United States",
+    "eventName": "U.S. Baker Hughes Oil Rig Count",
+    "actual": "469",
+    "consensus": " ",
+    "previous": "463",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "13:00",
+    "country": "United States",
+    "eventName": "U.S. Baker Hughes Total Rig Count",
+    "actual": "607",
+    "consensus": " ",
+    "previous": "601",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Aluminium speculative net positions",
+    "actual": "-1.8K",
+    "consensus": " ",
+    "previous": "-1.8K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Copper speculative net positions",
+    "actual": "17.8K",
+    "consensus": " ",
+    "previous": "28.9K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Corn speculative net positions",
+    "actual": "79.8K",
+    "consensus": " ",
+    "previous": "109.1K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Crude Oil speculative net positions",
+    "actual": "63.1K",
+    "consensus": " ",
+    "previous": "74.0K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Gold speculative net positions",
+    "actual": "166.1K",
+    "consensus": " ",
+    "previous": "190.1K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Nasdaq 100 speculative net positions",
+    "actual": "4.3K",
+    "consensus": " ",
+    "previous": "29.1K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Natural Gas speculative net positions",
+    "actual": "-263.0K",
+    "consensus": " ",
+    "previous": "-270.0K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC S&P 500 speculative net positions",
+    "actual": "-94.0K",
+    "consensus": " ",
+    "previous": "-138.6K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Silver speculative net positions",
+    "actual": "18.3K",
+    "consensus": " ",
+    "previous": "19.4K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Soybeans speculative net positions",
+    "actual": "145.8K",
+    "consensus": " ",
+    "previous": "146.6K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "United States",
+    "eventName": "CFTC Wheat speculative net positions",
+    "actual": "-59.5K",
+    "consensus": " ",
+    "previous": "-60.0K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "Euro Zone",
+    "eventName": "CFTC EUR speculative net positions",
+    "actual": "-142.7K",
+    "consensus": " ",
+    "previous": "-136.4K",
+    "description": "(trimmed)"
+   },
+   {
+    "gmt": "15:30",
+    "country": "Japan",
+    "eventName": "CFTC JPY speculative net positions",
+    "actual": "116.3K",
+    "consensus": " ",
+    "previous": "123.1K",
+    "description": "(trimmed)"
+   }
+  ]
+ },
+ "message": null,
+ "status": {
+  "rCode": 200,
+  "bCodeMessage": null,
+  "developerMessage": null
+ }
+}

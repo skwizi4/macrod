@@ -20,6 +20,7 @@
   "groups": [
     {
       "reason": "junk",
+      "title": "Мусор (классификатор)",
       "count": 1,
       "duplicates": [],
       "posts": [
@@ -39,6 +40,7 @@
     },
     {
       "reason": "duplicate",
+      "title": "Дубли и репосты",
       "count": 3,
       "duplicates": [
         {
@@ -61,6 +63,7 @@
     },
     {
       "reason": "image_only",
+      "title": "Картинка без текста",
       "count": 2,
       "duplicates": [],
       "posts": [
@@ -92,6 +95,7 @@
     },
     {
       "reason": "calendar",
+      "title": "Анонсы календаря",
       "count": 1,
       "duplicates": [],
       "posts": [

@@ -3,6 +3,7 @@ package collect
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"time"
 
 	"macro-collector/internal/config"
@@ -53,7 +54,11 @@ func pastFOMCDecisions(ctx context.Context, st *store.Store, since time.Time) ([
 // NewTexts is the document loader for official texts: a document takes the
 // region of the agent its source is configured for.
 func NewTexts(cfg *config.Config, st *store.Store, root *slog.Logger) *ingest.Texts {
-	return &ingest.Texts{Store: st, Log: logging.For(root, "fed"), WarnRevised: []string{ecbtexts.DocStatement}, RegionOf: func(d model.Document) string {
+	return &ingest.Texts{Store: st, Log: logging.For(root, "fed"), LogOf: func(name string) *slog.Logger {
+		// Source names are "<source>:<feed>": fed:speeches, ecb_texts:rss, treasury:refunding.
+		src, _, _ := strings.Cut(name, ":")
+		return logging.For(root, src)
+	}, WarnRevised: []string{ecbtexts.DocStatement}, RegionOf: func(d model.Document) string {
 		switch d.Source {
 		case treasury.Source:
 			return cfg.TreasuryRegion()

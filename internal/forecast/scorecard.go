@@ -114,13 +114,18 @@ func Render(c Card) string {
 	}
 	b.WriteString("## Итог\n\n")
 	b.WriteString("| | Оценено | hit | miss | invalidated | Hit rate |\n|---|---:|---:|---:|---:|---:|\n")
+	unrated := false // a "—" hit rate: C7 of lint-export wants it explained
 	line := func(name string, t tally) {
 		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d | %s |\n", name, t.total(), t.hit, t.miss, t.inv, t.rate())
+		unrated = unrated || t.total() == 0
 	}
 	line("Все прогнозы", all)
 	line(fmt.Sprintf("Последние %d недель", recentWeeks), last)
 	for _, d := range []string{Up, Down, Range} {
 		line(directionRU[d], *by[d])
+	}
+	if unrated {
+		b.WriteString("\n«—» в «Hit rate» — оценённых прогнозов этого вида нет.\n")
 	}
 	if pending > 0 {
 		fmt.Fprintf(&b, "\nОжидают оценки: %d", pending)
@@ -159,6 +164,9 @@ func Render(c Card) string {
 			}
 			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n",
 				r.ISOWeek, next(r.ISOWeek), r.Instrument, r.Direction, num(r.Invalidation), refCell, resCell, chg, result)
+		}
+		if pending > 0 {
+			b.WriteString("\n«—» в «Опорная», «Итог», «Δ» — прогноз ещё не оценён.\n")
 		}
 	}
 	if len(notes) > 0 {

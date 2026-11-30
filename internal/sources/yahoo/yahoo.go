@@ -54,6 +54,9 @@ type Series struct {
 }
 
 // Anomaly is a bar left out.
+// reasonWeekend drops a weekend bar of a symbol that does not trade then.
+const reasonWeekend = "weekend bar"
+
 type Anomaly struct {
 	Date   time.Time
 	Close  float64
@@ -86,6 +89,7 @@ type Client struct {
 	endpoint string // with {symbol}
 	log      *slog.Logger
 	hourly   map[string]bool
+	snapshot func(string) bool // see SetSnapshot
 }
 
 // HourlyHistory is how far back Yahoo serves hourly bars: "the requested
@@ -103,6 +107,13 @@ func (c *Client) SetHourly(symbols []string) {
 		c.hourly[s] = true
 	}
 }
+
+// SetSnapshot names the symbols whose bar of the session in progress is
+// kept: Yahoo serves the CME €STR futures with no history, only the bar of
+// the current session (LOOKUP B4, batch B7), so a closed-session rule would
+// store nothing. The day's value is revised by each poll; the last one of
+// the day stands. Call it before the client is used.
+func (c *Client) SetSnapshot(f func(symbol string) bool) { c.snapshot = f }
 
 // New returns a client; endpoint contains {symbol}.
 func New(endpoint string, h *httpx.Client, log *slog.Logger) *Client {
@@ -151,11 +162,19 @@ func (c *Client) Fetch(ctx context.Context, symbol string, since, now time.Time)
 		}
 		return Series{}, fmt.Errorf("yahoo %s: %w", symbol, err)
 	}
-	s, err := Parse(body, now)
+	at := now
+	if c.snapshot != nil && c.snapshot(symbol) {
+		at = time.Time{} // keep the session in progress
+	}
+	s, err := Parse(body, at)
 	if err != nil {
 		return Series{}, fmt.Errorf("yahoo %s: %w", symbol, err)
 	}
 	for _, a := range s.Dropped {
+		if a.Reason == reasonWeekend { // Yahoo repeats them on every fetch: expected
+			c.log.Debug("bar dropped", "symbol", symbol, "date", a.Date.Format(time.DateOnly), "reason", a.Reason)
+			continue
+		}
 		c.log.Warn("bar dropped", "symbol", symbol, "date", a.Date.Format(time.DateOnly), "close", a.Close, "reason", a.Reason)
 	}
 	return s, nil
@@ -238,17 +257,25 @@ func Parse(body []byte, now time.Time) (Series, error) {
 	// The session in progress: its bar is not final until the close.
 	reg := m.CurrentTradingPeriod.Regular
 	openDay := time.Time{}
-	if reg.Start > 0 && now.Unix() < reg.End {
+	if reg.Start > 0 && !now.IsZero() && now.Unix() < reg.End { // zero now: keep the open session
 		openDay = model.DayIn(time.Unix(reg.Start, 0), loc)
 	}
 
 	byDate := make(map[time.Time]Bar)
+	var weekend []Anomaly
+	allWeek := AllWeek(m.Symbol)
 	for i, ts := range res.Timestamp {
 		if q.Close[i] == nil || math.IsNaN(*q.Close[i]) {
 			continue
 		}
 		d := model.DayIn(time.Unix(ts, 0), loc)
 		if !openDay.IsZero() && !d.Before(openDay) {
+			continue
+		}
+		// Only crypto trades on weekends: a Saturday or Sunday bar of
+		// another symbol (CNY=X has some) is not a trading day.
+		if wd := d.Weekday(); !allWeek && (wd == time.Saturday || wd == time.Sunday) {
+			weekend = append(weekend, Anomaly{d, float32Value(*q.Close[i]), reasonWeekend})
 			continue
 		}
 		b := Bar{Date: d, Close: float32Value(*q.Close[i])}
@@ -263,6 +290,7 @@ func Parse(body []byte, now time.Time) (Series, error) {
 	}
 	sort.Slice(bars, func(i, j int) bool { return bars[i].Date.Before(bars[j].Date) })
 	s.Bars, s.Dropped = clean(bars)
+	s.Dropped = append(weekend, s.Dropped...)
 	return s, nil
 }
 

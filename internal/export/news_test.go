@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"macro-collector/internal/classify"
 	"macro-collector/internal/config"
 	"macro-collector/internal/model"
 	"macro-collector/internal/store"
@@ -256,7 +257,7 @@ func TestNewsCleanup(t *testing.T) {
 		{"image-only dropped", !strings.Contains(news, "BTC = $78900")},
 		{"promo-only post dropped", !strings.Contains(news, "Трансляція")},
 		{"Market News Bureau link line cut", !strings.Contains(news, "Market News Bureau") && strings.Contains(news, "TGA відновлюється.\n")},
-		{"stats", strings.Contains(news, "image_only_dropped: 2, calendar_dropped: 0, announce_dropped: 1, caption_dropped: 2, product_dropped: 1, eu_only: 0, global_dropped: 1, size_dropped: 0, uncategorized: 0, opinions: 6, opinions_brief: 0, news: 8 }")},
+		{"stats", strings.Contains(news, "image_only_dropped: 2, calendar_dropped: 0, announce_dropped: 1, caption_dropped: 2, product_dropped: 1, non_market_dropped: 0, eu_only: 0, global_dropped: 1, size_dropped: 0, uncategorized: 0, opinions: 6, opinions_brief: 0, news: 8 }")},
 		{"IMO is an opinion", strings.Contains(topic(opinions, "ФРС и ставки"), "IMO the Fed")},
 		{"для меня is an opinion", strings.Contains(topic(opinions, "Фискал и госдолг"), "Для меня")},
 		{"no marker is news", strings.Contains(topic(newsPart, "Фискал и госдолг"), "Мінфін США")},
@@ -330,7 +331,7 @@ func TestNewsResonance(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.useReport(config.ReportNews)
-	news, _, _, err := w.news(context.Background())
+	news, filtered, _, err := w.news(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,9 +345,11 @@ func TestNewsResonance(t *testing.T) {
 		{"two posts per channel", strings.Count(top, "@bigpolitics") == 2},
 		{"big outlier second", strings.Contains(top, "| ×2.5 | 39.5K | @bigpolitics | Big opinion 5. |")},
 		{"five of the channel in full", strings.Count(news, "#### ") == 6 && strings.Contains(news, "Big opinion 5. Выборы")},
-		{"the quietest two as one line", strings.Contains(news, "### Ещё мнения (кратко)\n") &&
-			strings.Contains(news, "- 2026-10-22 — @bigpolitics — Политика США — Big opinion 4. — https://t.me/bigpolitics/4\n") &&
-			strings.Contains(news, "- 2026-10-19 — @bigpolitics — Политика США — Big opinion 1. — https://t.me/bigpolitics/1\n")},
+		// Over the limit: only counted in the agent's file (audit Q5), whole in the archive.
+		{"the quietest two counted", !strings.Contains(news, "Ещё мнения") && !strings.Contains(news, "Big opinion 4.") &&
+			strings.Contains(news, "Сверх лимита, в файл не вошли: @bigpolitics — 2; список — `archive/2026-W43/news_filtered.md`")},
+		{"the quietest two in the archive", strings.Contains(filtered, "## Мнения сверх лимита канала (в файле агента — только счётчик) — 2\n") &&
+			strings.Contains(filtered, "Big opinion 4.") && strings.Contains(filtered, "Big opinion 1.")},
 		{"stats", strings.Contains(news, "opinions: 6, opinions_brief: 2, news: 0 }")},
 		{"resonance in the header", strings.Contains(news, "— просмотры: 1.2K (×1.3)\nSmall loud opinion.")},
 		{"profile", strings.Contains(news, "| @bigpolitics | 7 | 88% | политический комментарий, факты не проверены |")},
@@ -357,5 +360,68 @@ func TestNewsResonance(t *testing.T) {
 			t.Errorf("%s:\n%s", c.name, news)
 			break
 		}
+	}
+}
+
+// A "Политика США" post with no market term and no word of another topic is
+// left out (audit B4: a poll on socialism); a market term, a word of
+// another topic or a surprise line keeps it; without market_terms nothing
+// is dropped.
+func TestNewsDropNonMarket(t *testing.T) {
+	compile := func(list ...string) []classify.Phrase {
+		var out []classify.Phrase
+		for _, s := range list {
+			out = append(out, classify.CompilePhrase(s))
+		}
+		return out
+	}
+	c := &newsCleaner{market: compile("ринок", "рынок", "ставк*", "бюджет*", "shutdown"), words: make([][]classify.Phrase, len(newsTopics))}
+	c.words[topicFed] = compile("ФРС")
+	c.words[topicPolitics] = compile("Трамп*")
+	post := func(body string) store.WeekPost { return store.WeekPost{Document: model.Document{Body: body}} }
+	for _, tc := range []struct {
+		body  string
+		topic int
+		drop  bool
+	}{
+		{"Опрос: 40% студентов поддерживают социализм. Трамп возмущён.", topicPolitics, true},
+		{"Трамп грозит ставками по кредитам.", topicPolitics, false},         // market term
+		{"Трамп снова критикует ФРС.", topicPolitics, false},                 // word of another topic
+		{"Опрос недели: рейтинг 41% (ожидание 43%).", topicPolitics, false},  // surprise line
+		{"Опрос: 40% студентов поддерживают социализм.", topicFiscal, false}, // another topic
+		{"Белый дом боится shutdown.", topicPolitics, false},                 // English term
+	} {
+		r, ok := c.drop(post(tc.body), tc.body, tc.topic)
+		if ok != tc.drop || (ok && r != dropNonMarket) {
+			t.Errorf("%q (topic %d): drop %v %v, want %v", tc.body, tc.topic, ok, r, tc.drop)
+		}
+	}
+	c.market = nil
+	if _, ok := c.drop(post("Опрос о социализме."), "Опрос о социализме.", topicPolitics); ok {
+		t.Error("dropped without market_terms")
+	}
+}
+
+// An article goes in whole paragraphs up to the limit, without a trailing
+// chart title, the rest counted (C8; W47 Liberty Street: "Three-month job
+// finding rate […]"); a short one goes in whole.
+func TestParagraphsUpTo(t *testing.T) {
+	p := strings.Repeat("A sentence of the post. ", 20) // 480 runes
+	body := p + "\n\n" + p + "\n\nThree-month job finding rate\n\n" + p + "\n\n" + p
+	got := paragraphsUpTo(body, 1100)
+	want := p[:len(p)-1] + "\n\n" + p[:len(p)-1] + "\n\n_Дальше — ещё 3 абз., полный текст по ссылке._"
+	if got != want {
+		t.Errorf("got\n%q\nwant\n%q", got, want)
+	}
+	if strings.Contains(got, "[…]") {
+		t.Error("cut with […]")
+	}
+	// The first paragraph goes in whole even over the limit.
+	if got := paragraphsUpTo(p+"\n\n"+p, 100); !strings.HasPrefix(got, p[:len(p)-1]+"\n\n_Дальше — ещё 1 абз.") {
+		t.Errorf("first paragraph: %q", got)
+	}
+	short := "One.\n\nChart title"
+	if got := paragraphsUpTo(short, 1000); got != short {
+		t.Errorf("short article %q", got)
 	}
 }

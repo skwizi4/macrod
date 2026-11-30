@@ -145,6 +145,69 @@ func TestMicroEmptyWeek(t *testing.T) {
 	if strings.Contains(body, "Q3 2026 | QoQ") {
 		t.Errorf("capex shows a quarter filed after the period:\n%s", body)
 	}
+	// A quiet week says so under the header (audit B2). Without last
+	// week's report of the agent section 6 stays whole.
+	quiet := "**Что изменилось:** новых 8-K и 10-Q/10-K за неделю нет; §2–§3 и §6 — как в 2026-W41."
+	if !strings.Contains(body, quiet) || !strings.Contains(body, "### 6.1 Прибыльность") {
+		t.Errorf("W42 micro without the quiet line or with section 6 folded:\n%s", body)
+	}
+	// With it, section 6 is folded (Q4); the JSON keeps it whole.
+	prev := filepath.Join(cfg.Export.ReportsDir, "usa", "2026-W41", "micro.md")
+	if err := os.MkdirAll(filepath.Dir(prev), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(prev, []byte("# Micro W41"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if files, _, err = x.Render(context.Background(), end); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		switch f.Path {
+		case filepath.Join("usa", "micro", "current_week.md"):
+			if !strings.Contains(f.Body, "## 6. Финансовые показатели\n\nБез изменений с 2026-W41: новых 10-Q/10-K нет.") ||
+				strings.Contains(f.Body, "### 6.1 Прибыльность") || !strings.Contains(f.Body, quiet) {
+				t.Errorf("W42 micro with last week's report: section 6 not folded:\n%s", f.Body)
+			}
+		case filepath.Join("json", "usa", "micro", "current_week.json"):
+			if !strings.Contains(f.Body, `"financials_folded": true`) || !strings.Contains(f.Body, `"rows": [`) {
+				t.Errorf("JSON lost section 6 or the flag")
+			}
+		}
+	}
+}
+
+// A week with a report and its 10-Q is not quiet: no line, section 6
+// whole even with last week's report of the agent.
+func TestMicroWeekWithReportNotQuiet(t *testing.T) {
+	t.Parallel()
+	cfg := testConfig(t)
+	st, err := store.Open(context.Background(), cfg.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	seedMicro(t, cfg, st)
+	prev := filepath.Join(cfg.Export.ReportsDir, "usa", "2026-W42", "micro.md")
+	if err := os.MkdirAll(filepath.Dir(prev), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(prev, []byte("# Micro W42"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	x := &Weekly{Store: st, Config: cfg, Now: func() time.Time { return ts("2026-10-25T14:00:04Z") }}
+	end, _ := PeriodEndOfWeek("2026-W43", cfg.Location)
+	files, _, err := x.Render(context.Background(), end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range mdFiles(files) {
+		if f.Path == filepath.Join("usa", "micro", "current_week.md") {
+			if strings.Contains(f.Body, "Что изменилось") || !strings.Contains(f.Body, "### 6.1 Прибыльность") {
+				t.Errorf("W43 (TSLA, META reported) is taken for a quiet week:\n%s", f.Body)
+			}
+		}
+	}
 }
 
 func TestMicroSizeLimit(t *testing.T) {
@@ -191,7 +254,7 @@ func TestMicroCallOutlook(t *testing.T) {
 	}
 	defer st.Close()
 	seedMicro(t, cfg, st)
-	page, err := os.ReadFile(filepath.Join("..", "..", "testdata", "ir", "msft_fy-2027_q1.html"))
+	page, err := os.ReadFile(filepath.Join("..", "..", "testdata", "ir", "msft_fy2027_q1.html"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,5 +401,21 @@ func TestMicroCapexGuidance(t *testing.T) {
 		"в конфиге — 2026 год, 195–205 млрд $, от 2026-04-24."
 	if body := render("2026-04-24"); !strings.Contains(body, stale) {
 		t.Errorf("no stale warning %q", stale)
+	}
+}
+
+// Section 6 is folded in any week without a new 10-Q/10-K, an 8-K or not,
+// when the agent has last week's report.
+func TestFoldFinancials(t *testing.T) {
+	eightK := []*company{{}, {}} // an 8-K week: no 10-Q/10-K filed in it
+	tenQ := []*company{{}, {filedInWeek: true}}
+	for _, c := range []struct {
+		cs   []*company
+		prev bool
+		want bool
+	}{{eightK, true, true}, {eightK, false, false}, {tenQ, true, false}, {nil, true, true}} {
+		if got := foldFinancials(c.cs, c.prev); got != c.want {
+			t.Errorf("filed %v, previous report %v: folded %v", anyFiledInWeek(c.cs), c.prev, got)
+		}
 	}
 }

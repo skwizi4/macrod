@@ -22,6 +22,7 @@ func newYahooClient(env *app.Env) *yahoo.Client {
 	h := httpx.New(httpx.WithLogger(log), httpx.WithInterval(time.Second))
 	c := yahoo.New(env.Config.Yahoo.Endpoint, h, log)
 	c.SetHourly(env.Config.Yahoo.HourlySymbols())
+	c.SetSnapshot(env.Config.Yahoo.IsEstrContract)
 	return c
 }
 

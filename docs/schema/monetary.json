@@ -159,6 +159,106 @@
       ],
       "type": "object"
     },
+    "ECBPathReport": {
+      "additionalProperties": false,
+      "properties": {
+        "dfr": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "estr": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "price_date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/ECBPathRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "spread_bp": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "price_date",
+        "estr",
+        "dfr",
+        "spread_bp",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "ECBPathRow": {
+      "additionalProperties": false,
+      "properties": {
+        "delta_bp": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "end": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "implied_dfr": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "implied_estr": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "meetings": {
+          "items": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "price": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "start": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "steps": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "start",
+        "end",
+        "meetings",
+        "price",
+        "implied_estr",
+        "implied_dfr",
+        "delta_bp",
+        "steps"
+      ],
+      "type": "object"
+    },
     "ECBTexts": {
       "additionalProperties": false,
       "properties": {
@@ -309,11 +409,27 @@
         "current": {
           "$ref": "#/$defs/Quantity"
         },
+        "forecast": {
+          "type": "string"
+        },
+        "forecast_post": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/PostRef"
+            }
+          ]
+        },
         "previous": {
           "$ref": "#/$defs/Quantity"
         },
         "previous_first": {
           "$ref": "#/$defs/Quantity"
+        },
+        "surprise": {
+          "type": "string"
         }
       },
       "required": [
@@ -491,6 +607,22 @@
         "documents",
         "held",
         "next"
+      ],
+      "type": "object"
+    },
+    "FormulaNote": {
+      "additionalProperties": false,
+      "properties": {
+        "formula": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "formula"
       ],
       "type": "object"
     },
@@ -794,6 +926,9 @@
             "null"
           ]
         },
+        "id": {
+          "type": "string"
+        },
         "kind": {
           "enum": [
             "index",
@@ -1029,6 +1164,9 @@
             "null"
           ]
         },
+        "ecb_path": {
+          "$ref": "#/$defs/ECBPathReport"
+        },
         "ecb_texts": {
           "anyOf": [
             {
@@ -1081,6 +1219,15 @@
         "fed_texts": {
           "$ref": "#/$defs/FedTexts"
         },
+        "formulas": {
+          "items": {
+            "$ref": "#/$defs/FormulaNote"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "growth": {
           "items": {
             "$ref": "#/$defs/GrowthRow"
@@ -1131,11 +1278,21 @@
             "array",
             "null"
           ]
+        },
+        "surveys": {
+          "items": {
+            "$ref": "#/$defs/SurveyRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         }
       },
       "required": [
         "header",
         "released",
+        "surveys",
         "growth",
         "sentiment",
         "labor",
@@ -1145,8 +1302,10 @@
         "credit",
         "fed_compare",
         "fed_path",
+        "ecb_path",
         "energy",
         "derived",
+        "formulas",
         "fed_texts",
         "missing"
       ],
@@ -1171,6 +1330,27 @@
         "from",
         "to",
         "tz"
+      ],
+      "type": "object"
+    },
+    "PostRef": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "type": "string"
+        },
+        "published_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "url",
+        "published_at"
       ],
       "type": "object"
     },
@@ -1572,6 +1752,47 @@
         "freq",
         "next_release",
         "next_date"
+      ],
+      "type": "object"
+    },
+    "SurveyRow": {
+      "additionalProperties": false,
+      "properties": {
+        "actual": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "forecast": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "previous": {
+          "type": "string"
+        },
+        "previous_ff": {
+          "type": "string"
+        },
+        "previous_nasdaq": {
+          "type": "string"
+        },
+        "surprise": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "name",
+        "actual",
+        "forecast",
+        "previous",
+        "previous_ff",
+        "previous_nasdaq",
+        "surprise"
       ],
       "type": "object"
     },

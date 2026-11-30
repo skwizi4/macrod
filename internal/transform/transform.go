@@ -32,13 +32,18 @@ const (
 	// earlier: a monthly YoY of a budget flow swings with the calendar
 	// (payments moved between months), the rolling sum does not.
 	Sum12MYoY = "sum12m_yoy"
-	Z         = "z"     // z-score of the level
-	MA50      = "ma50"  // % distance to the 50-observation average
-	MA200     = "ma200" // % distance to the 200-observation average
+	// YTDFlow is the month's own amount of a series published as a sum
+	// since the start of the year (the Finance Agency's borrowing,
+	// redemptions, interest; batch B18): January is the value itself,
+	// a later month the change on the month before.
+	YTDFlow = "ytd_flow"
+	Z       = "z"     // z-score of the level
+	MA50    = "ma50"  // % distance to the 50-observation average
+	MA200   = "ma200" // % distance to the 200-observation average
 )
 
 // Codes lists every valid transform code.
-var Codes = []string{Level, D, D1W, D4W, MoM, YoY, A3M, A6M, QoQA, QoQ, Diff, Avg3, Avg4W, Sum12M, Sum12MYoY, Z, MA50, MA200}
+var Codes = []string{Level, D, D1W, D4W, MoM, YoY, A3M, A6M, QoQA, QoQ, Diff, Avg3, Avg4W, Sum12M, Sum12MYoY, YTDFlow, Z, MA50, MA200}
 
 // MinZObservations is the smallest window for a z-score (§17.5).
 const MinZObservations = 20
@@ -264,6 +269,15 @@ func (s *series) compute(code string) Value {
 		return s.avgMonthlyChange(3)
 	case Avg4W:
 		return s.mean(t-3, t)
+	case YTDFlow:
+		if s.date(t).Month() == time.January {
+			return some(x)
+		}
+		base, gap, ok := s.back(1)
+		if !ok {
+			return gap
+		}
+		return some(x - base)
 	case Sum12M:
 		return s.sumMonths(12, 0)
 	case Sum12MYoY:

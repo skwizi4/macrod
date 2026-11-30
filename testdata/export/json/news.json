@@ -27,6 +27,7 @@
     "announce_dropped": 0,
     "caption_dropped": 0,
     "product_dropped": 0,
+    "non_market_dropped": 0,
     "eu_only": 0,
     "global_dropped": 0,
     "size_dropped": 0,
@@ -156,6 +157,7 @@
   "opinions": [
     {
       "title": "ФРС и ставки",
+      "brief": 0,
       "posts": [
         {
           "published": "2026-10-21T11:00:00+02:00",
@@ -179,7 +181,7 @@
             "value": null,
             "unit": "times"
           },
-          "text": "**The Maradona Theory of Interest Rates**\n\nWarsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. […]",
+          "text": "**The Maradona Theory of Interest Rates**\n\nWarsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are. Warsh says something hawkish now, something dovish later, and Fed Funds stay where they are.",
           "also": [],
           "url": "https://example.substack.com/p/warsh"
         },
@@ -196,12 +198,53 @@
           "url": "https://t.me/marketnews_ua/115"
         }
       ]
+    },
+    {
+      "title": "Фискал и госдолг",
+      "brief": 0,
+      "posts": []
+    },
+    {
+      "title": "Политика США",
+      "brief": 0,
+      "posts": []
+    },
+    {
+      "title": "Энергия и геополитика",
+      "brief": 0,
+      "posts": []
+    },
+    {
+      "title": "AI и техсектор",
+      "brief": 0,
+      "posts": []
+    },
+    {
+      "title": "Корпоративные отчёты",
+      "brief": 0,
+      "posts": []
+    },
+    {
+      "title": "Рынок и позиционирование",
+      "brief": 0,
+      "posts": []
+    },
+    {
+      "title": "Европа и ЕЦБ",
+      "brief": 0,
+      "posts": []
+    },
+    {
+      "title": "Глобально",
+      "brief": 0,
+      "posts": []
     }
   ],
   "brief": [],
   "news": [
     {
       "title": "ФРС и ставки",
+      "brief": 0,
       "posts": [
         {
           "published": "2026-10-19T09:30:00+02:00",
@@ -231,6 +274,7 @@
     },
     {
       "title": "Фискал и госдолг",
+      "brief": 0,
       "posts": [
         {
           "published": "2026-10-20T14:05:00+02:00",
@@ -248,6 +292,7 @@
     },
     {
       "title": "Политика США",
+      "brief": 0,
       "posts": [
         {
           "published": "2026-10-23T13:00:00+02:00",
@@ -265,6 +310,7 @@
     },
     {
       "title": "Энергия и геополитика",
+      "brief": 0,
       "posts": [
         {
           "published": "2026-10-23T12:00:00+02:00",
@@ -293,7 +339,23 @@
       ]
     },
     {
+      "title": "AI и техсектор",
+      "brief": 0,
+      "posts": []
+    },
+    {
+      "title": "Корпоративные отчёты",
+      "brief": 0,
+      "posts": []
+    },
+    {
+      "title": "Рынок и позиционирование",
+      "brief": 0,
+      "posts": []
+    },
+    {
       "title": "Европа и ЕЦБ",
+      "brief": 0,
       "posts": [
         {
           "published": "2026-10-23T10:00:00+02:00",
@@ -311,6 +373,7 @@
     },
     {
       "title": "Глобально",
+      "brief": 0,
       "posts": [
         {
           "published": "2026-10-23T15:00:00+02:00",
@@ -330,18 +393,22 @@
   "drops": [
     {
       "reason": "junk",
+      "title": "Мусор (классификатор)",
       "count": 1
     },
     {
       "reason": "duplicate",
+      "title": "Дубли и репосты",
       "count": 3
     },
     {
       "reason": "image_only",
+      "title": "Картинка без текста",
       "count": 2
     },
     {
       "reason": "calendar",
+      "title": "Анонсы календаря",
       "count": 1
     }
   ]

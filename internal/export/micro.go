@@ -3,6 +3,8 @@ package export
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -47,6 +49,7 @@ type company struct {
 	in                 transform.FinancialsInput
 	inst               []model.CompanyFact // XBRL instance facts: segments, RPO total (phase 5d)
 	rpoInstance        bool                // RPO from the instance, not company facts (AMZN)
+	filedInWeek        bool                // a 10-Q/10-K fact filed within the week
 }
 
 // microReport is a report of the week with its texts.
@@ -183,6 +186,9 @@ func (w *week) companies(ctx context.Context) ([]*company, error) {
 			}
 		}
 		c.fin, c.hasFin = transform.LatestFinancials(c.in)
+		weekStart := model.DayIn(w.from, w.loc)
+		filed := func(f model.CompanyFact) bool { return !f.Filed.Before(weekStart) }
+		c.filedInWeek = slices.ContainsFunc(facts, filed) || slices.ContainsFunc(c.inst, filed)
 		out = append(out, c)
 	}
 	return out, nil
@@ -612,6 +618,13 @@ type MicroReport struct {
 	Signals              []MicroSignal   `json:"signals"`
 	Financials           MicroFinancials `json:"financials"`
 	Missing              MicroMissing    `json:"missing"`
+	// Quiet: no 8-K and no 10-Q/10-K filed in the week (audit B2); the
+	// Markdown then says so under the header and, when the agent gets its
+	// previous_report.md, folds section 6 (FinancialsFolded, Q4). The JSON
+	// keeps section 6 whole.
+	Quiet            bool   `json:"quiet"`
+	PreviousWeek     string `json:"previous_week"`
+	FinancialsFolded bool   `json:"financials_folded"`
 }
 
 func microReportAt(m model.CompanyReport, et *time.Location) time.Time { return m.AcceptedAt.In(et) }
@@ -708,7 +721,32 @@ func (w *week) microModel(cs []*company, week []*microReport, sv seasonView, sig
 	}
 	m.Financials = w.microFinancials(cs)
 	m.Missing = w.microMissing(cs)
+	m.PreviousWeek = ISOWeek(w.from.Add(-time.Minute), w.loc)
+	m.Quiet = len(week) == 0 && !anyFiledInWeek(cs)
+	m.FinancialsFolded = foldFinancials(cs, w.hasPreviousReport(config.ReportMicro))
 	return m
+}
+
+func anyFiledInWeek(cs []*company) bool {
+	return slices.ContainsFunc(cs, func(c *company) bool { return c.filedInWeek })
+}
+
+// foldFinancials: section 6 is folded when no 10-Q/10-K was filed in the
+// week, an 8-K or not (an 8-K does not change the filed figures; W47:
+// NVDA's 8-K, section 6 as in W46), and the agent has last week's report.
+func foldFinancials(cs []*company, hasPrevious bool) bool {
+	return hasPrevious && !anyFiledInWeek(cs)
+}
+
+// hasPreviousReport reports whether the agent of report gets last week's
+// report as previous_report.md, as Run copies it.
+func (w *week) hasPreviousReport(report string) bool {
+	o, ok := w.region.Owner(report)
+	if !ok || o.Agent == nil {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(w.cfg.Export.ReportsDir, w.region.ID, ISOWeek(w.from.Add(-time.Minute), w.loc), o.Agent.ID+".md"))
+	return err == nil
 }
 
 func valueOf(q transform.Quarter, ok bool) transform.Value {

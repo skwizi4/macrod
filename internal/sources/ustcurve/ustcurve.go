@@ -10,7 +10,10 @@
 // is published in the evening (ET) of the day it covers, so in the
 // European morning the last value is the previous business day's.
 //
-// A series key is the element name: BC_1YEAR, BC_2YEAR, BC_10YEAR. One
+// A series key is the element name: BC_1YEAR, BC_2YEAR, BC_10YEAR. The
+// real par yield curve ("Daily Treasury Par Real Yield Curve Rates", from
+// 2003; LOOKUP 2026-11-23, batch B2) is a second feed of the same format
+// with TC_5YEAR … TC_30YEAR: the key's prefix picks the feed. One
 // request covers every maturity, so the parsed responses are kept for
 // cacheTTL and the series of one run share them.
 package ustcurve
@@ -37,9 +40,29 @@ import (
 // Source is the source name (observations.source, fetch_state prefix).
 const Source = "ust_curve"
 
+// feed is one of the two curves: its data key, element prefix and first year.
+type feed struct {
+	data   string
+	prefix string
+	first  int
+}
+
+var (
+	nominalCurve = feed{"daily_treasury_yield_curve", "BC_", 1990}
+	realCurve    = feed{"daily_treasury_real_yield_curve", "TC_", 2003}
+)
+
+// feedOf is the feed of a series key.
+func feedOf(key string) (feed, bool) {
+	for _, f := range []feed{nominalCurve, realCurve} {
+		if strings.HasPrefix(key, f.prefix) {
+			return f, true
+		}
+	}
+	return feed{}, false
+}
+
 const (
-	// dataKey is the feed of the par yield curve.
-	dataKey = "daily_treasury_yield_curve"
 	// monthWindow: a range starting at most this far back is read month by
 	// month (≈20 KB each) instead of by year (≈340 KB, ~18 s).
 	monthWindow = 62 * 24 * time.Hour
@@ -83,47 +106,55 @@ func New(endpoint string, h *httpx.Client, log *slog.Logger) *Client {
 // Name implements sources.NumericSource.
 func (c *Client) Name() string { return Source }
 
-// YearURL is the request for one calendar year.
-func (c *Client) YearURL(year int) string {
-	q := url.Values{"data": {dataKey}, "field_tdr_date_value": {strconv.Itoa(year)}}
+// YearURL is the request for one calendar year of the nominal curve.
+func (c *Client) YearURL(year int) string { return c.yearURL(nominalCurve, year) }
+
+// MonthURL is the request for the calendar month of t of the nominal curve.
+func (c *Client) MonthURL(t time.Time) string { return c.monthURL(nominalCurve, t) }
+
+func (c *Client) yearURL(f feed, year int) string {
+	q := url.Values{"data": {f.data}, "field_tdr_date_value": {strconv.Itoa(year)}}
 	return c.endpoint + "?" + q.Encode()
 }
 
-// MonthURL is the request for the calendar month of t.
-func (c *Client) MonthURL(t time.Time) string {
-	q := url.Values{"data": {dataKey}, "field_tdr_date_value_month": {t.Format("200601")}}
+func (c *Client) monthURL(f feed, t time.Time) string {
+	q := url.Values{"data": {f.data}, "field_tdr_date_value_month": {t.Format("200601")}}
 	return c.endpoint + "?" + q.Encode()
 }
 
-// URLs are the requests that cover since up to now: months for a recent
-// start, years otherwise. A zero since starts in 1990, the first year of the
-// feed.
-func (c *Client) URLs(since, now time.Time) []string {
-	if since.IsZero() {
-		since = time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC)
+// URLs are the requests of the nominal curve that cover since up to now.
+func (c *Client) URLs(since, now time.Time) []string { return c.urls(nominalCurve, since, now) }
+
+// urls are the requests of feed f that cover since up to now: months for a
+// recent start, years otherwise. A zero since (or one before the feed)
+// starts in the feed's first year.
+func (c *Client) urls(f feed, since, now time.Time) []string {
+	if first := time.Date(f.first, 1, 1, 0, 0, 0, 0, time.UTC); since.Before(first) {
+		since = first
 	}
 	var out []string
 	if now.Sub(since) <= monthWindow {
 		for m := time.Date(since.Year(), since.Month(), 1, 0, 0, 0, 0, time.UTC); !m.After(now); m = m.AddDate(0, 1, 0) {
-			out = append(out, c.MonthURL(m))
+			out = append(out, c.monthURL(f, m))
 		}
 		return out
 	}
 	for y := since.Year(); y <= now.Year(); y++ {
-		out = append(out, c.YearURL(y))
+		out = append(out, c.yearURL(f, y))
 	}
 	return out
 }
 
 // FetchSeries implements sources.NumericSource: the rates of one maturity
-// (key: BC_10YEAR …) from since on.
+// (key: BC_10YEAR … nominal, TC_10YEAR … real) from since on.
 func (c *Client) FetchSeries(ctx context.Context, key string, since time.Time) ([]model.Observation, error) {
-	if !strings.HasPrefix(key, "BC_") {
-		return nil, fmt.Errorf("ust_curve fetch %s: key must be a BC_ element", key)
+	f, ok := feedOf(key)
+	if !ok {
+		return nil, fmt.Errorf("ust_curve fetch %s: key must be a BC_ (nominal) or TC_ (real) element", key)
 	}
 	var out []model.Observation
 	now := c.now().UTC()
-	for _, u := range c.URLs(since, now) {
+	for _, u := range c.urls(f, since, now) {
 		ttl := cacheTTL
 		if !strings.HasSuffix(u, "="+strconv.Itoa(now.Year())) && strings.Contains(u, "field_tdr_date_value=") {
 			ttl = pastTTL
@@ -253,7 +284,7 @@ func (d *Day) set(name, raw string, null bool) error {
 			return fmt.Errorf("feed NEW_DATE %q: %w", raw, err)
 		}
 		d.Date = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
-	case strings.HasPrefix(name, "BC_") && !strings.HasSuffix(name, "DISPLAY"):
+	case (strings.HasPrefix(name, nominalCurve.prefix) || strings.HasPrefix(name, realCurve.prefix)) && !strings.HasSuffix(name, "DISPLAY"):
 		if null || raw == "" {
 			return nil
 		}

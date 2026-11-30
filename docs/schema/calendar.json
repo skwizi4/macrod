@@ -116,6 +116,9 @@
         "expiration": {
           "$ref": "#/$defs/Expiration"
         },
+        "forecasts": {
+          "type": "boolean"
+        },
         "header": {
           "$ref": "#/$defs/Header"
         },
@@ -159,6 +162,7 @@
         "usual_hour_diff",
         "hour_diffs",
         "rows",
+        "forecasts",
         "daily",
         "expiration",
         "missed"
@@ -168,8 +172,17 @@
     "CalendarRow": {
       "additionalProperties": false,
       "properties": {
+        "all_day": {
+          "type": "boolean"
+        },
+        "consensus": {
+          "type": "boolean"
+        },
         "et": {
           "format": "date-time",
+          "type": "string"
+        },
+        "forecast": {
           "type": "string"
         },
         "highlight": {
@@ -191,6 +204,9 @@
               "$ref": "#/$defs/CalendarPrevious"
             }
           ]
+        },
+        "previous_text": {
+          "type": "string"
         },
         "title": {
           "type": "string"

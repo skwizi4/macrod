@@ -71,20 +71,11 @@ func checkGolden(t *testing.T, name, got string) {
 	}
 }
 
-// bodyAfterHeader drops the front matter and the title line.
-func bodyAfterHeader(s string) string {
-	if i := strings.Index(s, "\n---\n"); i >= 0 {
-		s = s[i+5:]
-	}
-	if i := strings.Index(s, "\n## "); i >= 0 {
-		s = s[i:]
-	}
-	return s
-}
-
-// Phase 11, step 16: EU News is the shared news file (the same body as USA
-// News on the same posts, eu_* posts under «Европа и ЕЦБ») and its own
-// sentiment.md over European instruments; COT Euro FX is not repeated.
+// Phase 11, step 16: EU News reads the posts of both regions, eu_* posts
+// under «Европа и ЕЦБ», and has its own sentiment.md over European
+// instruments; COT Euro FX is not repeated. B9 (E4, user decision
+// 2026-11-20): a post with only usa_* tags is left out of EU News, as
+// «Только США»; global (energy_geopolitics) posts stay.
 func TestEuropeNewsAndSentimentGolden(t *testing.T) {
 	t.Setenv(config.EnvDataDir, t.TempDir())
 	cfg, err := presetConfigErr(t, "eu-equities", "eu", "")
@@ -161,7 +152,13 @@ func TestEuropeNewsAndSentimentGolden(t *testing.T) {
 	checkGolden(t, "eu_news_current_week.md", news)
 	checkGolden(t, "eu_news_sentiment.md", sent)
 
-	// The same posts through the USA preset: the same body.
+	// The EU preset has no US region: the drop row names the tag prefix.
+	const usOnly = "Ймовірність утримання ставки ФРС"
+	if strings.Contains(news, usOnly) || !strings.Contains(news, "| Только посты с тегами usa_* | 1 |") || !strings.Contains(news, "OPEC+") {
+		t.Error("EU News keeps the usa_* post, lacks its drop row or lost the global post")
+	}
+
+	// The same posts through the USA preset: every one of them in USA News.
 	t.Setenv(config.EnvDataDir, t.TempDir())
 	us := testConfig(t)
 	us.DBPath = cfg.DBPath
@@ -170,9 +167,38 @@ func TestEuropeNewsAndSentimentGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Only the file's title differs ("Число постов USA News …").
-	usBody := strings.ReplaceAll(bodyAfterHeader(renderedFile(t, ufiles, "usa/news/current_week.md")), "USA News", "EU News")
-	if got, want := usBody, bodyAfterHeader(news); got != want {
-		t.Errorf("USA News body differs from EU News:\n%s\n---\n%s", got, want)
+	usNews := renderedFile(t, ufiles, "usa/news/current_week.md")
+	for _, want := range []string{usOnly, "Бюджет Франції", "OPEC+"} {
+		if !strings.Contains(usNews, want) {
+			t.Errorf("USA News lacks %q", want)
+		}
+	}
+	if strings.Contains(usNews, "Только") {
+		t.Error("USA News drops a post of another region")
+	}
+}
+
+// With both regions configured the drop row of EU News names the US
+// region and its news report, from the config (no region literal in code).
+func TestDropTitleOtherRegion(t *testing.T) {
+	t.Setenv(config.EnvDataDir, t.TempDir())
+	cfg, err := config.LoadAt(filepath.Join(repoRoot, "testdata", "config", "us_eu.yaml"), repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eu, _ := cfg.Region("eu")
+	o, ok := eu.Owner(config.ReportNews)
+	if !ok {
+		t.Fatal("no EU News in us_eu.yaml")
+	}
+	o.Report.OtherTagPrefix = "usa_" // as in the personal config and the EU preset
+	w := &week{cfg: cfg, region: eu, agent: o.Agent, rep: o.Report}
+	us, _ := cfg.Region("usa")
+	uo, _ := us.Owner(config.ReportNews)
+	if got, want := w.dropTitle(dropOtherRegion), "Только "+us.TitleOf()+" (в "+uo.Report.Title+")"; got != want {
+		t.Errorf("drop title %q, want %q", got, want)
+	}
+	if got := w.dropTitle(dropJunk); got != dropTitles[dropJunk] {
+		t.Errorf("junk title %q", got)
 	}
 }

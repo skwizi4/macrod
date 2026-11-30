@@ -416,7 +416,7 @@ func TestEDGARTranscriptGuidanceCandidate(t *testing.T) {
 	cfg.EDGAR.GuidanceTickers = []string{"MSFT"}
 	cfg.EDGAR.Transcripts = config.Transcripts{Enabled: true, WindowDays: 4, Retry: time.Hour,
 		Companies: []config.TranscriptSource{{Ticker: "MSFT", Page: "https://ir.example/fy-{fy}/q{q}"}}}
-	page := readFixture(t, "../ir/googl_2026-Q3-Earnings-Call.html")
+	page := readFixture(t, "../ir/googl_fy2026_q3.html")
 	text, err := irtranscript.Text(page)
 	if err != nil {
 		t.Fatal(err)

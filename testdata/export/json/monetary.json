@@ -60,6 +60,13 @@
           "previous_first": {
             "value": 267608.653,
             "unit": "count"
+          },
+          "forecast": "198 тис. (пост)",
+          "surprise": "+70 тис.",
+          "forecast_post": {
+            "channel": "@marketnews_ua",
+            "url": "https://t.me/marketnews_ua/110",
+            "published_at": "2026-10-22T14:31:00+02:00"
           }
         }
       ],
@@ -195,6 +202,7 @@
       }
     }
   ],
+  "surveys": [],
   "growth": [
     {
       "id": "GDPC1",
@@ -203,7 +211,10 @@
       "date": "2026-04-01",
       "freq": "q",
       "kind": "bn",
-      "flags": [],
+      "flags": [
+        "YoY min с 2022-10",
+        "YoY снижение 6-й кв. подряд"
+      ],
       "quality": "official",
       "level": {
         "value": 30525.789,
@@ -237,7 +248,8 @@
       "freq": "q",
       "kind": "pct",
       "flags": [
-        "rev"
+        "rev",
+        "min за всю историю (с 2015-01)"
       ],
       "quality": "official",
       "level": {
@@ -271,7 +283,10 @@
       "date": "2026-04-01",
       "freq": "q",
       "kind": "bn",
-      "flags": [],
+      "flags": [
+        "YoY min с 2022-01",
+        "YoY снижение 8-й кв. подряд"
+      ],
       "quality": "official",
       "level": {
         "value": 39303.548,
@@ -370,7 +385,10 @@
       "date": "2026-04-01",
       "freq": "q",
       "kind": "bn",
-      "flags": [],
+      "flags": [
+        "YoY min с 2023-01",
+        "YoY снижение 6-й кв. подряд"
+      ],
       "quality": "official",
       "level": {
         "value": -1146.099,
@@ -426,6 +444,77 @@
       },
       "z": {
         "value": 2.0436358676131925,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "RSAFS",
+      "source": "fred",
+      "label": "Retail Sales",
+      "date": "2026-09-01",
+      "freq": "m",
+      "kind": "bn",
+      "flags": [
+        "YoY снижение 3-й мес. подряд"
+      ],
+      "quality": "official",
+      "level": {
+        "value": 957.179921,
+        "unit": "usd_bn"
+      },
+      "growth": {
+        "code": "mom",
+        "value": {
+          "value": -0.10063756855864803,
+          "unit": "percent"
+        }
+      },
+      "yoy": {
+        "value": 2.4817311160031386,
+        "unit": "percent"
+      },
+      "a3m": {
+        "value": null,
+        "unit": "percent"
+      },
+      "z": {
+        "value": null,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "RSFSXMV",
+      "source": "fred",
+      "label": "Retail Sales ex Autos",
+      "date": "2026-09-01",
+      "freq": "m",
+      "kind": "bn",
+      "flags": [
+        "YoY min с 2025-09",
+        "YoY снижение 5-й мес. подряд"
+      ],
+      "quality": "official",
+      "level": {
+        "value": 778.1682920000001,
+        "unit": "usd_bn"
+      },
+      "growth": {
+        "code": "mom",
+        "value": {
+          "value": -0.06794167190130596,
+          "unit": "percent"
+        }
+      },
+      "yoy": {
+        "value": 1.5327899434153247,
+        "unit": "percent"
+      },
+      "a3m": {
+        "value": null,
+        "unit": "percent"
+      },
+      "z": {
+        "value": null,
         "unit": "sigma"
       }
     }
@@ -514,7 +603,10 @@
       "date": "2026-09-01",
       "freq": "m",
       "kind": "thous",
-      "flags": [],
+      "flags": [
+        "YoY min с 2025-03",
+        "YoY снижение 8-й мес. подряд"
+      ],
       "quality": "official",
       "level": {
         "value": null,
@@ -744,7 +836,9 @@
       "date": "2026-08-01",
       "freq": "m",
       "kind": "thous",
-      "flags": [],
+      "flags": [
+        "YoY рост 5-й мес. подряд"
+      ],
       "quality": "official",
       "level": {
         "value": 6803.755,
@@ -774,7 +868,10 @@
       "date": "2026-09-01",
       "freq": "m",
       "kind": "usd",
-      "flags": [],
+      "flags": [
+        "YoY min с 2025-09",
+        "YoY снижение 5-й мес. подряд"
+      ],
       "quality": "official",
       "level": {
         "value": null,
@@ -804,16 +901,19 @@
       "date": "2026-04-01",
       "freq": "q",
       "kind": "index",
-      "flags": [],
+      "flags": [
+        "YoY min с 2024-10",
+        "YoY снижение 3-й кв. подряд"
+      ],
       "quality": "official",
       "level": {
         "value": null,
         "unit": "index"
       },
       "change": {
-        "code": "qoqa",
+        "code": "qoq",
         "value": {
-          "value": 2.1762637824496833,
+          "value": 0.5396813662070787,
           "unit": "percent"
         }
       },
@@ -834,7 +934,10 @@
       "date": "2026-04-01",
       "freq": "q",
       "kind": "index",
-      "flags": [],
+      "flags": [
+        "YoY max с 2023-07",
+        "YoY рост 5-й кв. подряд"
+      ],
       "quality": "official",
       "level": {
         "value": null,
@@ -858,7 +961,10 @@
       "date": "2026-04-01",
       "freq": "q",
       "kind": "index",
-      "flags": [],
+      "flags": [
+        "YoY min с 2022-10",
+        "YoY снижение 6-й кв. подряд"
+      ],
       "quality": "official",
       "level": {
         "value": null,
@@ -884,7 +990,9 @@
       "date": "2026-09-01",
       "freq": "m",
       "kind": "index",
-      "flags": [],
+      "flags": [
+        "YoY снижение 5-й мес. подряд"
+      ],
       "quality": "official",
       "yoy": {
         "value": 1.7481723879052113,
@@ -910,7 +1018,10 @@
       "date": "2026-09-01",
       "freq": "m",
       "kind": "index",
-      "flags": [],
+      "flags": [
+        "YoY max с 2025-03",
+        "YoY рост 8-й мес. подряд"
+      ],
       "quality": "official",
       "yoy": {
         "value": 3.360179919805484,
@@ -962,7 +1073,9 @@
       "date": "2026-09-01",
       "freq": "m",
       "kind": "index",
-      "flags": [],
+      "flags": [
+        "YoY снижение 5-й мес. подряд"
+      ],
       "quality": "official",
       "yoy": {
         "value": 1.6353835600169564,
@@ -1040,7 +1153,10 @@
       "date": "2026-09-01",
       "freq": "m",
       "kind": "index",
-      "flags": [],
+      "flags": [
+        "YoY max с 2025-07",
+        "YoY рост 6-й мес. подряд"
+      ],
       "quality": "official",
       "yoy": {
         "value": 2.7801112257158866,
@@ -1066,7 +1182,10 @@
       "date": "2026-09-01",
       "freq": "m",
       "kind": "index",
-      "flags": [],
+      "flags": [
+        "YoY max с 2025-06",
+        "YoY рост 7-й мес. подряд"
+      ],
       "quality": "official",
       "yoy": {
         "value": 3.0599742160946963,
@@ -1118,7 +1237,10 @@
       "date": "2026-08-01",
       "freq": "m",
       "kind": "index",
-      "flags": [],
+      "flags": [
+        "YoY min с 2025-03",
+        "YoY снижение 8-й мес. подряд"
+      ],
       "quality": "official",
       "yoy": {
         "value": 0.5697861081324529,
@@ -1564,6 +1686,22 @@
       "unit": "bp"
     }
   },
+  "ecb_path": {
+    "price_date": null,
+    "estr": {
+      "value": null,
+      "unit": "percent"
+    },
+    "dfr": {
+      "value": null,
+      "unit": "percent"
+    },
+    "spread_bp": {
+      "value": null,
+      "unit": "bp"
+    },
+    "rows": []
+  },
   "energy": [
     {
       "id": "CL=F",
@@ -1646,6 +1784,12 @@
         "value": -1.1747844566038763,
         "unit": "sigma"
       }
+    }
+  ],
+  "formulas": [
+    {
+      "label": "U/V",
+      "formula": "UNEMPLOY / JTSJOL"
     }
   ],
   "fed_texts": {

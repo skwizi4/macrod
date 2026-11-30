@@ -1,32 +1,33 @@
 {{define "monetary" -}}
 {{template "header" .Header -}}
 {{template "released" .Released -}}
+{{template "surveys" .Surveys -}}
 ## 2. Метрики по блокам
 
-Формат: значения — уровень на дату; `3mA`/`6mA` — динамика в годовом выражении; `z` — z-score (52 нед. для дневных/недельных, 5 лет для месячных/квартальных). Флаги: `stale` — последний релиз по календарю прошёл без новых данных (у рядов без календаря — данные старше ожидаемой частоты), `rev` — значение пересмотрено за неделю, `FRED fallback` — Yahoo недоступен, взят запасной ряд FRED.
+Формат: значения — уровень на дату; `3mA`/`6mA` — динамика в годовом выражении; `z` — z-score (52 нед. для дневных/недельных, 5 лет для месячных/квартальных). Флаги: `stale` — последний релиз по календарю прошёл без новых данных (у рядов без календаря — данные старше ожидаемой частоты), `rev` — значение пересмотрено за неделю, `FRED fallback` — Yahoo недоступен, взят запасной ряд FRED. Δ у GDPNow — в п.п., у сентимента (UMich) — в пунктах; Sticky CPI — г/г, Atlanta Fed. Маркеры истории (считает Go): `max/min с ГГГГ-ММ` — значение самое высокое/низкое с этого месяца (не меньше 12 мес.; `за всю историю` — с начала ряда), у трендовых рядов (индексы цен, суммы, долг, занятость) — по YoY; `рост/снижение N-й мес. (кв.) подряд` — серия от 3 периодов.
 
-### 2.1 Рост
+{{formulaLine .Formulas}}### 2.1 Рост
 | Показатель | Дата | Уровень | QoQa / MoM | YoY | 3mA | z | Флаги |
 |---|---|---|---|---|---|---|---|
-{{range .Growth}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{growthCell .Kind .Growth}} | {{pct1 .YoY}} | {{pct1 .A3M}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Growth}}
+{{range .Growth}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{growthCell .Kind .Growth}} | {{pct1 .YoY}} | {{pct1 .A3M}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Growth}}{{sourceLine .Growth}}
 ### 2.2 Сентимент
 | Показатель | Дата | Уровень | Δ | z | Флаги |
 |---|---|---|---|---|---|
-{{range .Sentiment}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change false}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Sentiment}}
+{{range .Sentiment}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change false}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Sentiment}}{{sourceLine .Sentiment}}
 UMich: FRED публикует с задержкой ~1 мес.
 
 ### 2.3 Рынок труда
 | Показатель | Дата | Уровень | Изменение | YoY | 3mA / 3m ср. | z | Флаги |
 |---|---|---|---|---|---|---|---|
-{{range .Labor}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{laborChange .Kind .Change}} | {{pct1 .YoY}} | {{laborAverage .Kind .Average}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Labor}}
+{{range .Labor}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{laborChange .Kind .Change}} | {{pct1 .YoY}} | {{laborAverage .Kind .Average}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Labor}}{{sourceLine .Labor}}
 ### 2.4 Инфляция
 | Показатель | Дата | YoY | MoM | 3mA | 6mA | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Inflation}}| {{.Label}} | {{obsDate .Date .Freq}} | {{pct1 .YoY}} | {{pct1 .MoM}} | {{pct1 .A3M}} | {{pct1 .A6M}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Inflation}}
+{{range .Inflation}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{pct1 .YoY}} | {{pct1 .MoM}} | {{pct1 .A3M}} | {{pct1 .A6M}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Inflation}}{{sourceLine .Inflation}}
 ### 2.5 Инфляционные ожидания
 {{template "rate_table" .Expectations}}
 ### 2.6 ФРС и ожидания рынка
@@ -35,14 +36,18 @@ UMich: FRED публикует с задержкой ~1 мес.
 ### 2.7 Энергия
 | Показатель | Дата | Уровень | Δ1w | Δ4w | YoY |
 |---|---|---|---|---|---|
-{{range .Energy}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{signedPct1 .Change1W}} | {{signedPct1 .Change4W}} | {{signedPct1 .YoY}} |
-{{end}}{{gapNotes .Energy}}
+{{range .Energy}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{signedPct1 .Change1W}} | {{signedPct1 .Change4W}} | {{signedPct1 .YoY}} |
+{{end}}{{gapNotes .Energy}}{{sourceLine .Energy}}
 ## 3. Производные
-| Показатель | Значение | Δ | z |
+{{$rest := notInTables .Derived .Growth .Sentiment .Labor .Inflation}}{{$where := derivedWhere .Derived "2.1" .Growth "2.2" .Sentiment "2.3" .Labor "2.4" .Inflation}}
+{{- if $rest}}| Показатель | Значение | Δ | z |
 |---|---|---|---|
-{{range .Derived}}| {{.Label}} | {{level .Kind .Level}} | {{change .Kind .Change false}} | {{z .Z}} |
-{{end}}{{if .FedPath.PathBP.Value}}| Траектория ставки до {{byMonth .FedPath.Horizon}} | {{signedWhole .FedPath.PathBP}} б.п. | {{pathChange .FedPath}} | — |
-{{end}}{{gapNotes .Derived}}
+{{range $rest}}| {{idLabel .}} | {{level .Kind .Level}} | {{change .Kind .Change false}} | {{z .Z}} |
+{{end}}{{gapNotes $rest}}{{if $where}}
+Уже в таблицах §2: {{$where}}{{if .FedPath.PathBP.Value}}, траектория ставки (ZQ) — §2.6{{end}}.
+{{end}}{{else if or $where .FedPath.PathBP.Value}}Все производные — в таблицах §2: {{$where}}{{if .FedPath.PathBP.Value}}{{if $where}}, {{end}}траектория ставки (ZQ) — §2.6{{end}}.
+{{else}}Производных показателей нет.
+{{end}}
 ## 4. Официальные тексты ФРС
 
 {{template "fed_texts" .FedTexts -}}
@@ -53,8 +58,8 @@ UMich: FRED публикует с задержкой ~1 мес.
 {{- define "rate_table" -}}
 | Показатель | Дата | Уровень | Δ1w (б.п.) | Δ4w (б.п.) |
 |---|---|---|---|---|
-{{range .}}| {{.Label}} | {{obsDate .Date .Freq}} | {{if isSet .Growth}}{{growthRates .Growth}} | — | —{{else}}{{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}}{{end}} |
-{{end}}{{gapNotes .}}{{end}}
+{{range .}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{if isSet .Growth}}{{growthRates .Growth}} | — | —{{else}}{{level .Kind .Level}} | {{change .Kind .Change1W false}} | {{change .Kind .Change4W false}}{{end}} |
+{{end}}{{gapNotes .}}{{sourceLine .}}{{end}}
 
 {{- define "fed_path" -}}
 **Траектория ставки из фьючерсов (ZQ)**
@@ -84,8 +89,6 @@ UMich: FRED публикует с задержкой ~1 мес.
 {{end}}
 
 {{- define "footer" -}}
----
-<!-- previous_report.md лежит рядом в папке проекта, если отчёт прошлой недели был сохранён -->
 {{end}}
 
 {{- /* EU Monetary & Macro (phase 11): the same report kind, the tables of
@@ -94,72 +97,89 @@ the European preset, the ECB texts instead of the Fed's. */ -}}
 {{template "header" .Header -}}
 ## 1. Что вышло за неделю
 
-{{if .Released}}| Дата (CET/CEST) | Релиз | Показатель | Факт | Пред. | Изменение | Ревизия пред. |
+{{if anyForecast .Released}}| Дата (CET/CEST) | Релиз | Показатель | Факт | Прогноз | Сюрприз | Пред. | Изменение | Ревизия пред. |
+|---|---|---|---|---|---|---|---|---|
+{{range .Released}}| {{releaseWhen .}} | {{.Name}} | {{.SeriesID}} | {{factCurrent .}} | {{factForecast .}} | {{factSurprise .}} | {{factPrevious .}} | {{factChange .}} | {{factRevision .}} |
+{{end}}{{gapNotes .Released}}
+{{consensusNote}}
+{{with postExpectSources .Released}}{{.}}
+{{end}}
+{{else if .Released}}| Дата (CET/CEST) | Релиз | Показатель | Факт | Пред. | Изменение | Ревизия пред. |
 |---|---|---|---|---|---|---|
 {{range .Released}}| {{releaseWhen .}} | {{.Name}} | {{.SeriesID}} | {{factCurrent .}} | {{factPrevious .}} | {{factChange .}} | {{factRevision .}} |
 {{end}}{{gapNotes .Released}}
 {{else}}Новых релизов за неделю не было.
 
 {{end -}}
+{{template "surveys" .Surveys -}}
 ## 2. Метрики по блокам
 
-Формат: значения — уровень на дату; кв/кв и м/м — изменение к прошлому периоду в % (ВВП — без пересчёта в годовой темп, как принято в Европе); `3mA` — динамика за 3 месяца в годовом выражении; `z` — z-score (52 нед. для дневных/недельных, 5 лет для месячных/квартальных). Флаги: `stale` — последний релиз по календарю прошёл без новых данных (у рядов без календаря — данные старше ожидаемой частоты), `rev` — значение пересмотрено за неделю, `ручной ввод` — значение введено вручную (Ifo).
+Формат: значения — уровень на дату; кв/кв и м/м — изменение к прошлому периоду в % (ВВП — без пересчёта в годовой темп, как принято в Европе); `3mA` — динамика за 3 месяца в годовом выражении; `z` — z-score (52 нед. для дневных/недельных, 5 лет для месячных/квартальных). Флаги: `stale` — последний релиз по календарю прошёл без новых данных (у рядов без календаря — данные старше ожидаемой частоты), `rev` — значение пересмотрено за неделю, `ручной ввод` — значение введено вручную (Ifo). Маркеры истории (считает Go): `max/min с ГГГГ-ММ` — значение самое высокое/низкое с этого месяца (не меньше 12 мес.; `за всю историю` — с начала ряда), у трендовых рядов (индексы цен, суммы, долг, занятость) — по YoY; `рост/снижение N-й мес. (кв.) подряд` — серия от 3 периодов.
 
-### 2.1 Рост и промышленность
+{{formulaLine .Formulas}}### 2.1 Рост и промышленность
 | Показатель | Дата | Уровень | Кв/кв / м/м | YoY | z | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Growth}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{growthCell .Kind .Growth}} | {{pct1 .YoY}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Growth}}
+{{range .Growth}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{growthCell .Kind .Growth}} | {{pct1 .YoY}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Growth}}{{sourceLine .Growth}}
 ### 2.2 Опросы
 | Показатель | Дата | Уровень | Δ | z | Флаги |
 |---|---|---|---|---|---|
-{{range .Sentiment}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change false}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Sentiment}}{{if .Labor}}
+{{range .Sentiment}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change false}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Sentiment}}{{sourceLine .Sentiment}}{{if .Labor}}
 ### 2.3 Рынок труда
 | Показатель | Дата | Уровень | Изменение | YoY | z | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Labor}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{laborChange .Kind .Change}} | {{pct1 .YoY}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Labor}}
+{{range .Labor}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{laborChange .Kind .Change}} | {{pct1 .YoY}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Labor}}{{sourceLine .Labor}}
 Безработица — % рабочей силы (Eurostat, SA); изменение — в п.п. к прошлому месяцу. Зарплаты и стоимость труда — г/г. Еженедельных заявок на пособие и увольнений по собственному желанию в Европе нет.
 {{end}}
 ### 2.4 Инфляция (HICP и цены производителей)
 | Показатель | Дата | YoY | MoM | 3mA | 6mA | Флаги |
 |---|---|---|---|---|---|---|
-{{range .Inflation}}| {{.Label}} | {{obsDate .Date .Freq}} | {{pct1 .YoY}} | {{pct1 .MoM}} | {{pct1 .A3M}} | {{pct1 .A6M}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Inflation}}
+{{range .Inflation}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{pct1 .YoY}} | {{pct1 .MoM}} | {{pct1 .A3M}} | {{pct1 .A6M}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Inflation}}{{sourceLine .Inflation}}
 Ряды без «(SA)» — без сезонной корректировки, по ним только YoY; м/м и 3mA — по рядам SA. HICP Германии содержит флеш-оценку: значение последнего месяца может обновиться при итоговой публикации.
 
 {{if .Expectations}}### 2.5 Инфляционные ожидания
 | Показатель | Дата | Уровень | Δ |
 |---|---|---|---|
-{{range .Expectations}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change false}} |
-{{end}}{{gapNotes .Expectations}}
+{{range .Expectations}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change false}} |
+{{end}}{{gapNotes .Expectations}}{{sourceLine .Expectations}}
 Рыночного 5y5y по инфляционным свопам в открытых данных ЕЦБ нет: ожидания — опросы потребителей (CES, медиана), прогнозистов (SPF) и Еврокомиссии.
 
 {{end}}### 2.6 ЕЦБ и денежный рынок
 | Показатель | Дата | Уровень | Δ1w | Δ4w |
 |---|---|---|---|---|
-{{range .Fed}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W true}} | {{change .Kind .Change4W true}} |
-{{end}}{{gapNotes .Fed}}{{if .FedCompare}}
+{{range .Fed}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{change .Kind .Change1W true}} | {{change .Kind .Change4W true}} |
+{{end}}{{gapNotes .Fed}}{{sourceLine .Fed}}{{if .FedCompare}}
 #### ФРС для сравнения
 | Метрика | Дата | Значение | Δ1w | Δ4w | z |
 |---|---|---|---|---|---|
-{{range .FedCompare}}| {{.Label}} | {{obsDate .Date .Freq}} | {{keyValue .}} | {{keyChange1W .}} | {{keyChange4W .}} | {{z .Z}} |
+{{range .FedCompare}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{keyValue .}} | {{keyChange1W .}} | {{keyChange4W .}} | {{z .Z}} |
 {{end}}{{gapNotes .FedCompare}}
 Те же ряды и расчёт, что в USA Monetary и key_metrics_usa: ставки — Δ в б.п.; траектория — число шагов по 25 б.п., заложенных во фьючерсы ZQ на 12 мес. вперёд.
+{{end}}{{if .ECBPath.Rows}}
+#### Ожидания по ставке ЕЦБ (фьючерсы CME на €STR)
+{{if .ECBPath.PriceDate.IsZero}}Котировок фьючерсов нет.{{else}}Цены на {{date .ECBPath.PriceDate}}.{{end}} Сейчас: €STR {{rate2 .ECBPath.ESTR}}, DFR {{rate2 .ECBPath.DFR}}, €STR − DFR {{bp .ECBPath.SpreadBP}} б.п.
+
+| Контракт | Период €STR | Заседания ЕЦБ в периоде | Implied €STR | Implied DFR | Δ к DFR, б.п. | Шаги по 25 б.п. |
+|---|---|---|---|---|---|---|
+{{range .ECBPath.Rows}}| {{.Symbol}} | {{ecbPeriod .Start .End}} | {{ecbMeetings .Meetings}} | {{rate2 .ImpliedEstr}} | {{rate2 .ImpliedDFR}} | {{bp .DeltaBP}} | {{ecbSteps .Steps}} |
+{{end}}
+Implied €STR = 100 − цена (компаундированный €STR за период контракта: от третьей среды месяца контракта до третьей среды через 3 месяца, конец не включён). Implied DFR = implied €STR − текущий спред €STR − DFR; Δ к DFR = (implied DFR − DFR) × 100 — то же, что (implied €STR − €STR) × 100, спред учтён один раз. Шаги: Δ / 25, «+» — повышения. Фьючерсы CME на €STR малоликвидны (основной рынок — Eurex, его данных нет), история копится с подключения (батч Б7); «—» — нет котировки на день цен. Форварды кривой AAA в таблице выше — прокси ожиданий (кривая гособлигаций со срочной премией), не OIS.
 {{end}}{{if .Credit}}
 ### 2.7 Деньги и кредит
 | Показатель | Дата | Уровень | Δ | z | Флаги |
 |---|---|---|---|---|---|
-{{range .Credit}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{growthCell .Kind .Growth}} | {{z .Z}} | {{flags .Flags}} |
-{{end}}{{gapNotes .Credit}}
+{{range .Credit}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{growthCell .Kind .Growth}} | {{z .Z}} | {{flags .Flags}} |
+{{end}}{{gapNotes .Credit}}{{sourceLine .Credit}}
 Кредиты — скорректированные (продажи и секьюритизация), г/г. BLS — взвешенный нетто-процент банков: > 0 — ужесточение стандартов / рост спроса за 3 месяца.
 {{end}}
 ### 2.8 Энергия и валюты
 | Показатель | Дата | Уровень | Δ1w | Δ4w | YoY |
 |---|---|---|---|---|---|
-{{range .Energy}}| {{.Label}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{signedPct1 .Change1W}} | {{signedPct1 .Change4W}} | {{signedPct1 .YoY}} |
-{{end}}{{gapNotes .Energy}}
+{{range .Energy}}| {{idLabel .}} | {{obsDate .Date .Freq}} | {{level .Kind .Level}} | {{signedPct1 .Change1W}} | {{signedPct1 .Change4W}} | {{signedPct1 .YoY}} |
+{{end}}{{gapNotes .Energy}}{{sourceLine .Energy}}
 ## 3. Официальные тексты ЕЦБ
 
 {{with .ECBTexts}}{{range .Documents}}### {{template "document" .}}{{else}}Документов ЕЦБ за неделю не было.

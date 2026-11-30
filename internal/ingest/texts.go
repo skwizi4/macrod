@@ -32,6 +32,9 @@ type TextResult struct {
 type Texts struct {
 	Store *store.Store
 	Log   *slog.Logger
+	// LogOf is the logger of a source by its name (its own source field);
+	// nil: Log for all.
+	LogOf func(srcName string) *slog.Logger
 	Now   func() time.Time // defaults to time.Now
 	// RegionOf is the region of a document whose source does not state one.
 	RegionOf func(model.Document) string
@@ -69,6 +72,7 @@ func (t *Texts) Stamp(d *model.Document) {
 // cancelled ctx is not.
 func (t *Texts) Run(ctx context.Context, src sources.TextSource) TextResult {
 	defer t.lock(src.Name())()
+	log := t.log(src.Name())
 	res := TextResult{Source: src.Name()}
 	st, _, err := t.Store.FetchStateOf(ctx, src.Name())
 	if err != nil {
@@ -79,11 +83,11 @@ func (t *Texts) Run(ctx context.Context, src sources.TextSource) TextResult {
 	if err != nil {
 		res.Err = err
 		if ctx.Err() == nil {
-			t.Log.Error("text source failed", "text_source", src.Name(), "err", err)
+			log.Error("text source failed", "text_source", src.Name(), "err", err)
 			if werr := t.Store.Write(ctx, func(tx *sql.Tx) error {
 				return store.SetFetchError(tx, src.Name(), err, t.now())
 			}); werr != nil {
-				t.Log.Error("record fetch error", "text_source", src.Name(), "err", werr)
+				log.Error("record fetch error", "text_source", src.Name(), "err", werr)
 			}
 		}
 		return res
@@ -104,7 +108,7 @@ func (t *Texts) Run(ctx context.Context, src sources.TextSource) TextResult {
 			case store.DocUpdated:
 				res.Updated++
 				if slices.Contains(t.WarnRevised, d.DocType) {
-					t.Log.Warn("document revised after publication", "text_source", src.Name(), "doc_type", d.DocType, "id", d.ExternalID)
+					log.Warn("document revised after publication", "text_source", src.Name(), "doc_type", d.DocType, "id", d.ExternalID)
 				}
 			default:
 				res.Unchanged++
@@ -117,9 +121,17 @@ func (t *Texts) Run(ctx context.Context, src sources.TextSource) TextResult {
 		return res
 	}
 	for _, d := range res.Inserted {
-		t.Log.Info("document stored", "text_source", src.Name(), "doc_type", d.DocType, "id", d.ExternalID, "title", d.Title)
+		log.Info("document stored", "text_source", src.Name(), "doc_type", d.DocType, "id", d.ExternalID, "title", d.Title)
 	}
 	return res
+}
+
+// log is the logger of the source named name.
+func (t *Texts) log(name string) *slog.Logger {
+	if t.LogOf != nil {
+		return t.LogOf(name)
+	}
+	return t.Log
 }
 
 func (t *Texts) now() time.Time {

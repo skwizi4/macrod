@@ -4,17 +4,22 @@
 
 | # | Метрика | Дата | Значение | Δ1w | Δ4w | z | Флаги |
 |---|---|---|---|---|---|---|---|
-{{range .Rows}}| {{.N}} | {{.Label}} | {{obsDate .Date .Freq}} | {{keyValue .}} | {{keyChange1W .}} | {{keyChange4W .}} | {{z .Z}} | {{flags .Flags}} |
+{{range .Rows}}| {{.N}} | {{idLabel .}} | {{obsDate .Date .Freq}} | {{keyValue .}} | {{keyChange1W .}} | {{keyChange4W .}} | {{z .Z}} | {{flags .Flags}} |
 {{end}}{{gapNotes .Rows}}{{end}}
 
 {{- define "calendar" -}}
 {{template "header" .Header -}}
 Время — {{.Header.Period.TZ}} (в скобках {{.TZLabel}}).{{calendarHourNote .HourDiffs .UsualHourDiff}} Важность: ★★★ high · ★★ medium · ★ low.
 
-{{if .Rows}}| Дата | Время ({{.TZLabel}}) | Событие | Важность | Прошлое значение |
+{{if .Rows}}{{if .Forecasts}}| Дата | Время ({{.TZLabel}}) | Событие | Важность | Прогноз | Прошлое значение |
+|---|---|---|---|---|---|
+{{range .Rows}}| {{weekday .Local}} {{dateOf .Local}} | {{calendarTime .}} | {{if .Highlight}}**{{.Title}}**{{else}}{{.Title}}{{end}} | {{stars .Importance}} | {{or .Forecast "—"}} | {{if .Previous}}{{calendarPrevious .Previous}}{{else}}{{or .PreviousText "—"}}{{end}} |
+{{end}}
+{{calendarConsensusNote}}
+{{else}}| Дата | Время ({{.TZLabel}}) | Событие | Важность | Прошлое значение |
 |---|---|---|---|---|
-{{range .Rows}}| {{weekday .Local}} {{dateOf .Local}} | {{clock .Local}} ({{clock .ET}}) | {{if .Highlight}}**{{.Title}}**{{else}}{{.Title}}{{end}} | {{stars .Importance}} | {{calendarPrevious .Previous}} |
-{{end}}{{gapNotes .Rows}}{{else}}Событий в календаре нет.
+{{range .Rows}}| {{weekday .Local}} {{dateOf .Local}} | {{calendarTime .}} | {{if .Highlight}}**{{.Title}}**{{else}}{{.Title}}{{end}} | {{stars .Importance}} | {{calendarPrevious .Previous}} |
+{{end}}{{end}}{{gapNotes .Rows}}{{else}}Событий в календаре нет.
 {{end}}{{if .Daily}}
 Ежедневно (в таблицу не выносятся): {{calendarDaily .Daily}}.
 {{end}}

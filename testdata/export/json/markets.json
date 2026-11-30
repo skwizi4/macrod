@@ -13,7 +13,10 @@
     "generated_at": "2026-10-25T16:00:04+01:00",
     "kind": "weekly",
     "sources_ok": [
-      "fred"
+      "fred",
+      "boc",
+      "mof",
+      "derived"
     ],
     "sources_failed": [
       "yahoo"
@@ -27,6 +30,16 @@
       },
       {
         "source": "fred",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "boc",
+        "freq": "d",
+        "date": "2026-10-23"
+      },
+      {
+        "source": "mof",
         "freq": "d",
         "date": "2026-10-23"
       }
@@ -157,6 +170,90 @@
       },
       "z": {
         "value": -0.344560417236406,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "^DJI",
+      "source": "yahoo",
+      "label": "Dow Jones",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "px",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 48042.22,
+        "unit": "index"
+      },
+      "change_1w": {
+        "value": -0.44107291546212624,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": -0.20935541836707428,
+        "unit": "percent"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": 1.2782870314681436,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "^RUT",
+      "source": "yahoo",
+      "label": "Russell 2000",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "px",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 2511.41,
+        "unit": "index"
+      },
+      "change_1w": {
+        "value": 0.05218915581053363,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": -0.11891504931594854,
+        "unit": "percent"
+      },
+      "from_ma50": {
+        "value": 0.7446020981140888,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": 1.1518126428105901,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": 2492.8482000000004,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": 2482.8126499999994,
+        "unit": "index"
+      },
+      "z": {
+        "value": 1.6384008511811712,
         "unit": "sigma"
       }
     },
@@ -329,6 +426,132 @@
       }
     },
     {
+      "id": "IEF",
+      "source": "yahoo",
+      "label": "IEF (UST 7–10 лет)",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "px",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 97.01,
+        "unit": "index"
+      },
+      "change_1w": {
+        "value": -0.185204239119241,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.27909861484392007,
+        "unit": "percent"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": -0.1529647501520337,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "SHY",
+      "source": "yahoo",
+      "label": "SHY (UST 1–3 года)",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "px",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 84.72,
+        "unit": "index"
+      },
+      "change_1w": {
+        "value": 1.2549300824668208,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.46246887228744704,
+        "unit": "percent"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": 1.156194384614587,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "TLT",
+      "source": "yahoo",
+      "label": "TLT (UST 20+ лет)",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "px",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 89.77,
+        "unit": "index"
+      },
+      "change_1w": {
+        "value": -1.2865625687266347,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": -0.077916295636693,
+        "unit": "percent"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": -0.3973356398929092,
+        "unit": "sigma"
+      }
+    },
+    {
       "id": "DTWEXBGS",
       "source": "fred",
       "label": "Dollar Broad (запас)",
@@ -369,6 +592,134 @@
       },
       "z": {
         "value": 1.8741178244999146,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "JPY=X",
+      "source": "yahoo",
+      "label": "USD/JPY",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "fx2",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 155.7065,
+        "unit": "index"
+      },
+      "change_1w": {
+        "value": -0.0775858417710884,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": -0.1453187296346914,
+        "unit": "percent"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": 1.5527669708324383,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "CAD=X",
+      "source": "yahoo",
+      "label": "USD/CAD",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "fx",
+      "flags": [
+        "max за всю историю (с 2025-06)"
+      ],
+      "quality": "official",
+      "level": {
+        "value": 1.439,
+        "unit": "index"
+      },
+      "change_1w": {
+        "value": 1.3308921906908022,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.26477146042362953,
+        "unit": "percent"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": 2.034451521579479,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "CHF=X",
+      "source": "yahoo",
+      "label": "USD/CHF",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "fx",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 0.811,
+        "unit": "index"
+      },
+      "change_1w": {
+        "value": 0.42100049529469885,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": 0.3961376578361042,
+        "unit": "percent"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "index"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "index"
+      },
+      "z": {
+        "value": 0.2630984958268676,
         "unit": "sigma"
       }
     },
@@ -415,6 +766,48 @@
       }
     },
     {
+      "id": "SI=F",
+      "source": "yahoo",
+      "label": "Silver",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "usd",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 50.89,
+        "unit": "usd"
+      },
+      "change_1w": {
+        "value": -0.9922178988326813,
+        "unit": "percent"
+      },
+      "change_4w": {
+        "value": -0.254802038416313,
+        "unit": "percent"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "usd"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "usd"
+      },
+      "z": {
+        "value": 0.7406703647992784,
+        "unit": "sigma"
+      }
+    },
+    {
       "id": "HG=F",
       "source": "yahoo",
       "label": "Copper",
@@ -457,27 +850,25 @@
       }
     },
     {
-      "id": "BTC-USD",
-      "source": "yahoo",
-      "label": "Bitcoin",
+      "id": "CA_2Y",
+      "source": "boc",
+      "label": "Canada 2Y (Bank of Canada)",
       "date": "2026-10-23",
       "freq": "d",
-      "kind": "usd0",
-      "flags": [
-        "нет close 10-24"
-      ],
+      "kind": "rate",
+      "flags": [],
       "quality": "official",
       "level": {
-        "value": 81074.19,
-        "unit": "usd"
+        "value": 2.54,
+        "unit": "percent"
       },
       "change_1w": {
-        "value": -0.5234488174687191,
-        "unit": "percent"
+        "value": 2.0000000000000018,
+        "unit": "bp"
       },
       "change_4w": {
-        "value": -3.5232139210699454,
-        "unit": "percent"
+        "value": 1.000000000000023,
+        "unit": "bp"
       },
       "from_ma50": {
         "value": null,
@@ -489,18 +880,1115 @@
       },
       "ma50": {
         "value": null,
-        "unit": "usd"
+        "unit": "percent"
       },
       "ma200": {
         "value": null,
-        "unit": "usd"
+        "unit": "percent"
       },
       "z": {
-        "value": -0.17813766401374173,
+        "value": 0.5476870856853142,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "JGB_2Y",
+      "source": "mof",
+      "label": "JGB 2Y (Минфин Японии)",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "rate",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 0.97,
+        "unit": "percent"
+      },
+      "change_1w": {
+        "value": 0,
+        "unit": "bp"
+      },
+      "change_4w": {
+        "value": -1.0000000000000009,
+        "unit": "bp"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "z": {
+        "value": 1.0901674220752338,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "UST_CA_2Y",
+      "source": "derived",
+      "label": "UST 2Y − Canada 2Y",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "bp",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 103.50000000000001,
+        "unit": "bp"
+      },
+      "change_1w": {
+        "value": -4.999999999999986,
+        "unit": "bp"
+      },
+      "change_4w": {
+        "value": -0.6000000000000227,
+        "unit": "bp"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "bp"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "bp"
+      },
+      "z": {
+        "value": -0.8327288228404952,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "UST_JGB_2Y",
+      "source": "derived",
+      "label": "UST 2Y − JGB 2Y",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "bp",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 260.50000000000006,
+        "unit": "bp"
+      },
+      "change_1w": {
+        "value": -2.999999999999943,
+        "unit": "bp"
+      },
+      "change_4w": {
+        "value": 1.400000000000034,
+        "unit": "bp"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "bp"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "bp"
+      },
+      "z": {
+        "value": -0.6438724742831138,
+        "unit": "sigma"
+      }
+    },
+    {
+      "id": "BOC_RATE",
+      "source": "boc",
+      "label": "Ставка Bank of Canada (overnight target)",
+      "date": "2026-10-23",
+      "freq": "d",
+      "kind": "rate",
+      "flags": [],
+      "quality": "official",
+      "level": {
+        "value": 2.25,
+        "unit": "percent"
+      },
+      "change_1w": {
+        "value": null,
+        "unit": "bp"
+      },
+      "change_4w": {
+        "value": null,
+        "unit": "bp"
+      },
+      "from_ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "from_ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma50": {
+        "value": null,
+        "unit": "percent"
+      },
+      "ma200": {
+        "value": null,
+        "unit": "percent"
+      },
+      "z": {
+        "value": null,
         "unit": "sigma"
       }
     }
   ],
+  "daily_closes": {
+    "days": [
+      "2026-10-19",
+      "2026-10-20",
+      "2026-10-21",
+      "2026-10-22",
+      "2026-10-23"
+    ],
+    "rows": [
+      {
+        "label": "NASDAQ 100",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 29529.35,
+            "unit": "index"
+          },
+          {
+            "value": 29490.28,
+            "unit": "index"
+          },
+          {
+            "value": 29822.52,
+            "unit": "index"
+          },
+          {
+            "value": 28958.69,
+            "unit": "index"
+          },
+          {
+            "value": 28957.53,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": 1.1710472444586895,
+            "unit": "percent"
+          },
+          {
+            "value": -0.13230904168225477,
+            "unit": "percent"
+          },
+          {
+            "value": 1.1266084960875222,
+            "unit": "percent"
+          },
+          {
+            "value": -2.896569438129315,
+            "unit": "percent"
+          },
+          {
+            "value": -0.004005706059218017,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 29822.52,
+          "unit": "index"
+        },
+        "low": {
+          "value": 28957.53,
+          "unit": "index"
+        }
+      },
+      {
+        "label": "S&P 500",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 7750.56,
+            "unit": "index"
+          },
+          {
+            "value": 7725.73,
+            "unit": "index"
+          },
+          {
+            "value": 7702.16,
+            "unit": "index"
+          },
+          {
+            "value": 7682.48,
+            "unit": "index"
+          },
+          {
+            "value": 7668.91,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": -0.29997890371346037,
+            "unit": "percent"
+          },
+          {
+            "value": -0.3203639478953857,
+            "unit": "percent"
+          },
+          {
+            "value": -0.305084438622627,
+            "unit": "percent"
+          },
+          {
+            "value": -0.25551273928352547,
+            "unit": "percent"
+          },
+          {
+            "value": -0.17663566973165068,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 7750.56,
+          "unit": "index"
+        },
+        "low": {
+          "value": 7668.91,
+          "unit": "index"
+        }
+      },
+      {
+        "label": "NVDA",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 217.09,
+            "unit": "index"
+          },
+          {
+            "value": 216.47,
+            "unit": "index"
+          },
+          {
+            "value": 221.97,
+            "unit": "index"
+          },
+          {
+            "value": 212.21,
+            "unit": "index"
+          },
+          {
+            "value": 210.96,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": 1.3823378321580426,
+            "unit": "percent"
+          },
+          {
+            "value": -0.28559583582845605,
+            "unit": "percent"
+          },
+          {
+            "value": 2.540767773825481,
+            "unit": "percent"
+          },
+          {
+            "value": -4.396990584313187,
+            "unit": "percent"
+          },
+          {
+            "value": -0.5890391593233124,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 221.97,
+          "unit": "index"
+        },
+        "low": {
+          "value": 210.96,
+          "unit": "index"
+        }
+      },
+      {
+        "label": "MSFT",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 533.52,
+            "unit": "index"
+          },
+          {
+            "value": 531.87,
+            "unit": "index"
+          },
+          {
+            "value": 532.95,
+            "unit": "index"
+          },
+          {
+            "value": 521.08,
+            "unit": "index"
+          },
+          {
+            "value": 524.51,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": 0.8449106889708125,
+            "unit": "percent"
+          },
+          {
+            "value": -0.30926675663517367,
+            "unit": "percent"
+          },
+          {
+            "value": 0.2030571380224666,
+            "unit": "percent"
+          },
+          {
+            "value": -2.227225818557088,
+            "unit": "percent"
+          },
+          {
+            "value": 0.6582482536270806,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 533.52,
+          "unit": "index"
+        },
+        "low": {
+          "value": 521.08,
+          "unit": "index"
+        }
+      },
+      {
+        "label": "AAPL",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 342.94,
+            "unit": "index"
+          },
+          {
+            "value": 339.5,
+            "unit": "index"
+          },
+          {
+            "value": 343.99,
+            "unit": "index"
+          },
+          {
+            "value": 348.22,
+            "unit": "index"
+          },
+          {
+            "value": 347.73,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": -0.15140045420135584,
+            "unit": "percent"
+          },
+          {
+            "value": -1.003090919694405,
+            "unit": "percent"
+          },
+          {
+            "value": 1.3225331369661308,
+            "unit": "percent"
+          },
+          {
+            "value": 1.2296869095031804,
+            "unit": "percent"
+          },
+          {
+            "value": -0.14071563953822475,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 348.22,
+          "unit": "index"
+        },
+        "low": {
+          "value": 339.5,
+          "unit": "index"
+        }
+      },
+      {
+        "label": "AMZN",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 262.45,
+            "unit": "index"
+          },
+          {
+            "value": 262.63,
+            "unit": "index"
+          },
+          {
+            "value": 262.37,
+            "unit": "index"
+          },
+          {
+            "value": 250.38,
+            "unit": "index"
+          },
+          {
+            "value": 248,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": 4.979999999999984,
+            "unit": "percent"
+          },
+          {
+            "value": 0.06858449228424046,
+            "unit": "percent"
+          },
+          {
+            "value": -0.09899859117389331,
+            "unit": "percent"
+          },
+          {
+            "value": -4.569882227388811,
+            "unit": "percent"
+          },
+          {
+            "value": -0.9505551561626358,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 262.63,
+          "unit": "index"
+        },
+        "low": {
+          "value": 248,
+          "unit": "index"
+        }
+      },
+      {
+        "label": "GOOGL",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 344.18,
+            "unit": "index"
+          },
+          {
+            "value": 340.28,
+            "unit": "index"
+          },
+          {
+            "value": 334.76,
+            "unit": "index"
+          },
+          {
+            "value": 324.22,
+            "unit": "index"
+          },
+          {
+            "value": 320.21,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": 1.0540532605185282,
+            "unit": "percent"
+          },
+          {
+            "value": -1.1331280144110778,
+            "unit": "percent"
+          },
+          {
+            "value": -1.622193487715995,
+            "unit": "percent"
+          },
+          {
+            "value": -3.1485243159278142,
+            "unit": "percent"
+          },
+          {
+            "value": -1.2368145086669724,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 344.18,
+          "unit": "index"
+        },
+        "low": {
+          "value": 320.21,
+          "unit": "index"
+        }
+      },
+      {
+        "label": "META",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 705.44,
+            "unit": "index"
+          },
+          {
+            "value": 694.25,
+            "unit": "index"
+          },
+          {
+            "value": 697.52,
+            "unit": "index"
+          },
+          {
+            "value": 648.85,
+            "unit": "index"
+          },
+          {
+            "value": 642.62,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": -0.5484048327294766,
+            "unit": "percent"
+          },
+          {
+            "value": -1.586244046269003,
+            "unit": "percent"
+          },
+          {
+            "value": 0.47101188332732136,
+            "unit": "percent"
+          },
+          {
+            "value": -6.977577703865112,
+            "unit": "percent"
+          },
+          {
+            "value": -0.9601602835786371,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 705.44,
+          "unit": "index"
+        },
+        "low": {
+          "value": 642.62,
+          "unit": "index"
+        }
+      },
+      {
+        "label": "AVGO",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 334.59,
+            "unit": "index"
+          },
+          {
+            "value": 334.37,
+            "unit": "index"
+          },
+          {
+            "value": 337.8,
+            "unit": "index"
+          },
+          {
+            "value": 323.24,
+            "unit": "index"
+          },
+          {
+            "value": 321.68,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": 1.7764258555132972,
+            "unit": "percent"
+          },
+          {
+            "value": -0.06575211452821694,
+            "unit": "percent"
+          },
+          {
+            "value": 1.0258097317343173,
+            "unit": "percent"
+          },
+          {
+            "value": -4.3102427471876865,
+            "unit": "percent"
+          },
+          {
+            "value": -0.48261353792847794,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 337.8,
+          "unit": "index"
+        },
+        "low": {
+          "value": 321.68,
+          "unit": "index"
+        }
+      },
+      {
+        "label": "TSLA",
+        "kind": "px",
+        "closes": [
+          {
+            "value": 368.06,
+            "unit": "index"
+          },
+          {
+            "value": 373.71,
+            "unit": "index"
+          },
+          {
+            "value": 386.47,
+            "unit": "index"
+          },
+          {
+            "value": 374.58,
+            "unit": "index"
+          },
+          {
+            "value": 372.22,
+            "unit": "index"
+          }
+        ],
+        "changes": [
+          {
+            "value": 3.760712674785749,
+            "unit": "percent"
+          },
+          {
+            "value": 1.5350758028582323,
+            "unit": "percent"
+          },
+          {
+            "value": 3.414412244788756,
+            "unit": "percent"
+          },
+          {
+            "value": -3.0765648045126492,
+            "unit": "percent"
+          },
+          {
+            "value": -0.6300389769875459,
+            "unit": "percent"
+          }
+        ],
+        "high": {
+          "value": 386.47,
+          "unit": "index"
+        },
+        "low": {
+          "value": 368.06,
+          "unit": "index"
+        }
+      }
+    ]
+  },
+  "megacaps": {
+    "rows": [
+      {
+        "id": "NVDA",
+        "source": "yahoo",
+        "label": "NVDA",
+        "date": "2026-10-23",
+        "freq": "d",
+        "kind": "px",
+        "flags": [
+          "rev"
+        ],
+        "quality": "official",
+        "level": {
+          "value": 210.96,
+          "unit": "index"
+        },
+        "change_1w": {
+          "value": -1.4804090972773465,
+          "unit": "percent"
+        },
+        "change_4w": {
+          "value": -6.269160705558264,
+          "unit": "percent"
+        },
+        "from_ma50": {
+          "value": -4.808660715252588,
+          "unit": "percent"
+        },
+        "from_ma200": {
+          "value": 3.768213606297177,
+          "unit": "percent"
+        },
+        "ma50": {
+          "value": 221.6167999999999,
+          "unit": "index"
+        },
+        "ma200": {
+          "value": 203.29924999999992,
+          "unit": "index"
+        },
+        "z": {
+          "value": 0.7128781042392174,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "MSFT",
+        "source": "yahoo",
+        "label": "MSFT",
+        "date": "2026-10-23",
+        "freq": "d",
+        "kind": "px",
+        "flags": [
+          "rev"
+        ],
+        "quality": "official",
+        "level": {
+          "value": 524.51,
+          "unit": "index"
+        },
+        "change_1w": {
+          "value": -0.8581419525564571,
+          "unit": "percent"
+        },
+        "change_4w": {
+          "value": 1.6157467501017209,
+          "unit": "percent"
+        },
+        "from_ma50": {
+          "value": 3.0524557452662693,
+          "unit": "percent"
+        },
+        "from_ma200": {
+          "value": 12.75471169202158,
+          "unit": "percent"
+        },
+        "ma50": {
+          "value": 508.9737999999999,
+          "unit": "index"
+        },
+        "ma200": {
+          "value": 465.1778999999996,
+          "unit": "index"
+        },
+        "z": {
+          "value": 0.8978864043634344,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "AAPL",
+        "source": "yahoo",
+        "label": "AAPL",
+        "date": "2026-10-23",
+        "freq": "d",
+        "kind": "px",
+        "flags": [
+          "rev"
+        ],
+        "quality": "official",
+        "level": {
+          "value": 347.73,
+          "unit": "index"
+        },
+        "change_1w": {
+          "value": 1.2432306527689008,
+          "unit": "percent"
+        },
+        "change_4w": {
+          "value": 1.9526783358255084,
+          "unit": "percent"
+        },
+        "from_ma50": {
+          "value": 5.736846522388039,
+          "unit": "percent"
+        },
+        "from_ma200": {
+          "value": 16.66078995723481,
+          "unit": "percent"
+        },
+        "ma50": {
+          "value": 328.8635999999999,
+          "unit": "index"
+        },
+        "ma200": {
+          "value": 298.06929999999994,
+          "unit": "index"
+        },
+        "z": {
+          "value": 2.1988661830183167,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "AMZN",
+        "source": "yahoo",
+        "label": "AMZN",
+        "date": "2026-10-23",
+        "freq": "d",
+        "kind": "px",
+        "flags": [
+          "rev"
+        ],
+        "quality": "official",
+        "level": {
+          "value": 248,
+          "unit": "index"
+        },
+        "change_1w": {
+          "value": -0.8000000000000007,
+          "unit": "percent"
+        },
+        "change_4w": {
+          "value": -0.6688829254616002,
+          "unit": "percent"
+        },
+        "from_ma50": {
+          "value": -2.77643834026835,
+          "unit": "percent"
+        },
+        "from_ma200": {
+          "value": 0.3942295178061661,
+          "unit": "percent"
+        },
+        "ma50": {
+          "value": 255.0822,
+          "unit": "index"
+        },
+        "ma200": {
+          "value": 247.02614999999986,
+          "unit": "index"
+        },
+        "z": {
+          "value": 0.3091084225235159,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "GOOGL",
+        "source": "yahoo",
+        "label": "GOOGL",
+        "date": "2026-10-23",
+        "freq": "d",
+        "kind": "px",
+        "flags": [
+          "rev"
+        ],
+        "quality": "official",
+        "level": {
+          "value": 320.21,
+          "unit": "index"
+        },
+        "change_1w": {
+          "value": -5.983734108458849,
+          "unit": "percent"
+        },
+        "change_4w": {
+          "value": -6.8940451267736735,
+          "unit": "percent"
+        },
+        "from_ma50": {
+          "value": -6.307403941754419,
+          "unit": "percent"
+        },
+        "from_ma200": {
+          "value": -3.664355676217057,
+          "unit": "percent"
+        },
+        "ma50": {
+          "value": 341.76660000000004,
+          "unit": "index"
+        },
+        "ma200": {
+          "value": 332.38995,
+          "unit": "index"
+        },
+        "z": {
+          "value": -0.010907063986436528,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "META",
+        "source": "yahoo",
+        "label": "META",
+        "date": "2026-10-23",
+        "freq": "d",
+        "kind": "px",
+        "flags": [
+          "rev"
+        ],
+        "quality": "official",
+        "level": {
+          "value": 642.62,
+          "unit": "index"
+        },
+        "change_1w": {
+          "value": -9.404649457939184,
+          "unit": "percent"
+        },
+        "change_4w": {
+          "value": -14.50655881648617,
+          "unit": "percent"
+        },
+        "from_ma50": {
+          "value": -3.3515775491469,
+          "unit": "percent"
+        },
+        "from_ma200": {
+          "value": 1.3017803714598264,
+          "unit": "percent"
+        },
+        "ma50": {
+          "value": 664.9048000000001,
+          "unit": "index"
+        },
+        "ma200": {
+          "value": 634.3620000000001,
+          "unit": "index"
+        },
+        "z": {
+          "value": 0.13934745083810318,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "AVGO",
+        "source": "yahoo",
+        "label": "AVGO",
+        "date": "2026-10-23",
+        "freq": "d",
+        "kind": "px",
+        "flags": [
+          "rev"
+        ],
+        "quality": "official",
+        "level": {
+          "value": 321.68,
+          "unit": "index"
+        },
+        "change_1w": {
+          "value": -2.1505703422053157,
+          "unit": "percent"
+        },
+        "change_4w": {
+          "value": -8.823446047447636,
+          "unit": "percent"
+        },
+        "from_ma50": {
+          "value": -9.632326501258525,
+          "unit": "percent"
+        },
+        "from_ma200": {
+          "value": -14.24633651541769,
+          "unit": "percent"
+        },
+        "ma50": {
+          "value": 355.96799999999996,
+          "unit": "index"
+        },
+        "ma200": {
+          "value": 375.121,
+          "unit": "index"
+        },
+        "z": {
+          "value": -1.6994221868858244,
+          "unit": "sigma"
+        }
+      },
+      {
+        "id": "TSLA",
+        "source": "yahoo",
+        "label": "TSLA",
+        "date": "2026-10-23",
+        "freq": "d",
+        "kind": "px",
+        "flags": [
+          "rev"
+        ],
+        "quality": "official",
+        "level": {
+          "value": 372.22,
+          "unit": "index"
+        },
+        "change_1w": {
+          "value": 4.933468651330619,
+          "unit": "percent"
+        },
+        "change_4w": {
+          "value": 0.0295611512724836,
+          "unit": "percent"
+        },
+        "from_ma50": {
+          "value": 1.810666405543504,
+          "unit": "percent"
+        },
+        "from_ma200": {
+          "value": -5.339607066036378,
+          "unit": "percent"
+        },
+        "ma50": {
+          "value": 365.6002000000002,
+          "unit": "index"
+        },
+        "ma200": {
+          "value": 393.21619999999973,
+          "unit": "index"
+        },
+        "z": {
+          "value": -0.8183812297185387,
+          "unit": "sigma"
+        }
+      }
+    ],
+    "best": "TSLA",
+    "worst": "META"
+  },
   "missing": {
     "stale": [],
     "manual": [],

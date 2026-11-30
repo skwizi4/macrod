@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -12,7 +13,10 @@ import (
 	"macro-collector/internal/collect"
 	"macro-collector/internal/delivery"
 	"macro-collector/internal/ingest"
+	"macro-collector/internal/logging"
 	"macro-collector/internal/sources/edgar"
+	"macro-collector/internal/sources/httpx"
+	"macro-collector/internal/sources/irtranscript"
 	"macro-collector/internal/store"
 )
 
@@ -71,4 +75,22 @@ func runEDGAR(env *app.Env, mode ingest.Mode) error {
 		return fmt.Errorf("%d companies failed", n)
 	}
 	return nil
+}
+
+// recordTranscript saves the call transcript page of a company's fiscal
+// quarter (and its IR feed, if any) into dir.
+func recordTranscript(env *app.Env, dir, ticker string, fy, q int) error {
+	t := env.Config.EDGAR.Transcripts
+	if ticker == "" || fy == 0 || q < 1 || q > 4 {
+		return fmt.Errorf("record-fixtures --source %s needs --ticker, --fy and --q 1–4", irtranscript.Source)
+	}
+	src, ok := t.Transcript(strings.ToUpper(ticker))
+	if !ok {
+		return fmt.Errorf("%s has no transcript source in edgar.transcripts (enabled: %v)", ticker, t.Enabled)
+	}
+	log := logging.For(env.Root, irtranscript.Source)
+	h := httpx.New(httpx.WithLogger(log), httpx.WithUserAgent(env.Config.EDGAR.UserAgent), httpx.WithInterval(t.Interval))
+	files, err := irtranscript.New(h, log).RecordFixtures(context.Background(), dir, src.Ticker, src.Page, src.Feed, fy, q)
+	fmt.Printf("%s: %v in %s\n", irtranscript.Source, files, dir)
+	return err
 }

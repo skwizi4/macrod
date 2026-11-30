@@ -102,6 +102,10 @@ func (f *Feed) document(feed *gofeed.Feed, it *gofeed.Item) (model.Document, boo
 		f.log.Warn("feed item without id or date skipped", "feed", f.cfg.Name, "title", it.Title)
 		return model.Document{}, false
 	}
+	if !f.cfg.Keeps(it.Title) {
+		f.log.Debug("feed item outside keep_if_contains skipped", "feed", f.cfg.Name, "title", it.Title)
+		return model.Document{}, false
+	}
 	body := it.Content
 	if strings.TrimSpace(body) == "" {
 		body = it.Description

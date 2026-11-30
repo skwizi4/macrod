@@ -776,6 +776,9 @@
         "financials": {
           "$ref": "#/$defs/MicroFinancials"
         },
+        "financials_folded": {
+          "type": "boolean"
+        },
         "guidance": {
           "items": {
             "$ref": "#/$defs/GuidanceItem"
@@ -796,6 +799,12 @@
         },
         "one_off_rate_change_pp": {
           "type": "number"
+        },
+        "previous_week": {
+          "type": "string"
+        },
+        "quiet": {
+          "type": "boolean"
         },
         "season": {
           "$ref": "#/$defs/SeasonSection"
@@ -840,7 +849,10 @@
         "guidance",
         "signals",
         "financials",
-        "missing"
+        "missing",
+        "quiet",
+        "previous_week",
+        "financials_folded"
       ],
       "type": "object"
     },
